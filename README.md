@@ -1,13 +1,17 @@
 # Shoo for YouTube
 
-Block YouTube channels and title keywords you choose. Imports BlockTube and Channel Blocker lists.
+Shoo for YouTube is a free, open-source Chrome extension that blocks the YouTube channels you pick, in search results and next to the player. It also hides videos by words in their title, and it imports BlockTube and Channel Blocker lists.
 
-Free, open source (GPL-3.0), Chrome only for now. [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl)
+It makes no network requests and doesn't touch the player: it hides cards on the page and adds its own button. YouTube's ad-blocker warning usually appears when an extension blocks requests or rewrites the data YouTube sends, and Shoo does neither.
+
+[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl) · GPL-3.0 · Chrome only for now
+
+Status, 2026-12-06: automated end-to-end tests run in a signed-out browser, on live YouTube and on saved copies of its pages, including a check that the extension sends no network requests. Last full run: 2026-11-17. Signed-in pages and video playback are checked by hand: Subscriptions on 2026-11-17 and 2026-11-24, playback after hiding on 2026-11-17, Home not yet.
 
 ## What it does
 
 - Hover a video in search results or next to the player and press ⊘. Every video from that channel is hidden on the page at once, and stays hidden on later pages. Playlists and mixes you open are the exception: Shoo leaves them as they are, on the playlist page and in their list next to the player. Videos from that channel can still show up and play there. The slot shows "Shoo hid videos from <channel>" and Undo.
-- Home and Subscriptions use the same cards; they have not been checked with a signed-in account yet.
+- Home and Subscriptions: the automated tests press ⊘ on saved copies of both grids and on the live /podcasts page.
 - On a watch page or a channel page, "Hide this channel's videos" sits next to Subscribe. The video keeps playing.
 - Words: add plain words or phrases. They are matched against video titles only. A word also hides longer words that start with it ("alpha" hides "alphas"). Words of 3 letters or fewer match whole words only ("AI" hides "AI tools", not "air"). No regex.
 - Collabs ("A and B"): hidden if any channel whose name YouTube shows matches.
@@ -21,6 +25,10 @@ Free, open source (GPL-3.0), Chrome only for now. [Install from the Chrome Web S
 - The Shorts shelf in search shows only titles, so only words work there.
 - Channels with an ID but no name are matched where YouTube shows channel IDs (hashtag pages, a few search cards) until Shoo sees their name. To teach it sooner, open the channel from Shoo's list page: on the channel's page Shoo learns its name.
 - It doesn't hide comments, Shorts in the Shorts player, or single videos. It doesn't detect AI videos.
+
+## Known issues
+
+- On Subscriptions, one of three clicks on ⊘ in a hand check on 2026-11-24 opened the video instead of hiding the channel; the next two clicks worked. Tracked for 0.1.1.
 
 ## Privacy
 
