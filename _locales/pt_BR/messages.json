@@ -281,7 +281,13 @@
   "listMisses": {
     "message": "Ao lado do player e em colaborações, o YouTube mostra só o nome do canal, então o Shoo compara pelo nome. Ali ele pode ocultar outro canal com o mesmo nome e deixar passar um canal que mudou de nome, até ver um vídeo dele na pesquisa. Canais adicionados só pelo nome (nomes colados, importações do Channel Blocker, canais ocultados ao lado do player) são comparados pelo nome em todo lugar. Se mudarem de nome, o Shoo não fica sabendo. Se uma colaboração cita alguns canais e só conta o resto, o Shoo não vê os contados. Playlists e mixes que você abre ficam como estão, na página da playlist e ao lado do player. Na prateleira de Shorts da pesquisa, só as palavras funcionam."
   },
+  "noButtonHint": {
+    "message": "Se o ⊘ não aparecer ao passar o mouse num vídeo, abra o canal dele e clique em \"Ocultar vídeos deste canal\". Shorts só podem ser ocultados por palavras."
+  },
   "listEmpty": {
     "message": "A lista está vazia. Oculte um canal a partir de um vídeo dele no YouTube ou adicione uma palavra acima."
+  },
+  "rateShoo": {
+    "message": "Avaliar o Shoo na Chrome Web Store"
   }
 }

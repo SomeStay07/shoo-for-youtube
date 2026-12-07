@@ -85,6 +85,12 @@ for (const loc of WANT) {
       return { lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)) };
     });
     check(`${loc} ${scheme}: welcome fits 420 px (with an import result), title in <= 2 lines`, wo.docWidth <= 420 && wo.bad.length === 0 && wo.lang.startsWith(loc.slice(0, 2)) && title.lines <= 2, { ...wo, ...title });
+    const wHint = await welcome.evaluate(() => {
+      const p = document.querySelector('[data-i18n="noButtonHint"]');
+      const r = p.getBoundingClientRect();
+      return { chars: p.textContent.length, visible: p.checkVisibility(), right: Math.round(r.right), afterHowTo: p.previousElementSibling?.id === "howto" };
+    });
+    check(`${loc} ${scheme}: welcome 'no ⊘' hint right after the how-to, whole and inside 420 px`, wHint.visible && wHint.afterHowTo && wHint.chars === M.noButtonHint.message.length && wHint.right <= 420, wHint);
     const b = await welcome.evaluate((text) => {
       const h = document.querySelector("h1");
       h.textContent = text;
@@ -114,10 +120,12 @@ for (const loc of WANT) {
       const help = await listPage.evaluate(() => {
         const p = document.querySelector('[data-i18n="listMisses"]');
         const r = p.getBoundingClientRect();
-        return { chars: p.textContent.length, visible: p.checkVisibility(), right: Math.round(r.right), lines: Math.round(r.height / parseFloat(getComputedStyle(p).lineHeight)) };
+        const h = document.querySelector('[data-i18n="noButtonHint"]');
+        const hr = h.getBoundingClientRect();
+        return { chars: p.textContent.length, visible: p.checkVisibility(), right: Math.round(r.right), lines: Math.round(r.height / parseFloat(getComputedStyle(p).lineHeight)), hint: { chars: h.textContent.length, visible: h.checkVisibility(), right: Math.round(hr.right), lines: Math.round(hr.height / parseFloat(getComputedStyle(h).lineHeight)) } };
       });
       await listPage.screenshot({ path: join(OUT, `list-${loc}-${scheme}-${width}.png`), fullPage: true });
-      check(`${loc} ${scheme}: list page ${width} px fits, the 'what it can't do' help line included`, lo.docWidth <= width && lo.bad.length === 0 && help.visible && help.chars === M.listMisses.message.length && help.right <= width, { ...lo, help });
+      check(`${loc} ${scheme}: list page ${width} px fits, the 'what it can't do' help line and the 'no ⊘' hint included`, lo.docWidth <= width && lo.bad.length === 0 && help.visible && help.chars === M.listMisses.message.length && help.right <= width && help.hint.visible && help.hint.chars === M.noButtonHint.message.length && help.hint.right <= width, { ...lo, help });
     }
     await finish(ctx, check);
   }

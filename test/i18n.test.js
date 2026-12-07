@@ -68,3 +68,18 @@ const missing = REQUIRED.filter((loc) => !locales.includes(loc));
 test("all five locales are present (en, ru, es, pt_BR, de)", { skip: missing.length ? `waiting for the copywriter: ${missing.join(", ")}` : false }, () => {
   assert.deepEqual(missing, []);
 });
+
+test("noButtonHint is in every locale and quotes that locale's pageHide label", () => {
+  for (const loc of locales) {
+    const hint = messages[loc].noButtonHint?.message;
+    assert.ok(hint?.trim(), `${loc} is missing noButtonHint`);
+    assert.ok(hint.includes(`"${messages[loc].pageHide.message}"`), `${loc}.noButtonHint quotes pageHide`);
+  }
+});
+
+test("noButtonHint follows the how-to on the welcome page and stands next to listMisses on the list page, outside #empty", () => {
+  assert.match(read("welcome.html"), /<p id="howto" data-i18n="welcomeHowTo"><\/p>\s*<p[^>]*data-i18n="noButtonHint"[^>]*><\/p>/);
+  const list = read("list.html");
+  assert.match(list, /<p[^>]*data-i18n="listMisses"[^>]*><\/p>\s*<p[^>]*data-i18n="noButtonHint"[^>]*><\/p>|<p[^>]*data-i18n="noButtonHint"[^>]*><\/p>\s*<p[^>]*data-i18n="listMisses"[^>]*><\/p>/);
+  assert.doesNotMatch(list, /id="empty"[^>]*noButtonHint|noButtonHint[^>]*id="empty"/);
+});

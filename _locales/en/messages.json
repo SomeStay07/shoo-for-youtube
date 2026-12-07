@@ -1,6 +1,6 @@
 {
   "extName": {
-    "message": "Shoo for YouTube: Block Channels & Title Keywords"
+    "message": "Shoo for YouTube: Block Channels & Filter by Title Keywords"
   },
   "extNameShort": {
     "message": "Shoo for YouTube: Block Channels"
@@ -281,7 +281,13 @@
   "listMisses": {
     "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere and aren't updated after a rename. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player. In the row of Shorts in search, only words work."
   },
+  "noButtonHint": {
+    "message": "If a video shows no ⊘ when you hover it, open its channel and click \"Hide this channel's videos\". Shorts can be hidden only by words."
+  },
   "listEmpty": {
     "message": "The list is empty. Hide a channel from one of its videos on YouTube, or add a word above."
+  },
+  "rateShoo": {
+    "message": "Rate Shoo in the Chrome Web Store"
   }
 }

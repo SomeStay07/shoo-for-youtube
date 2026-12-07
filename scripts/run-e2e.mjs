@@ -33,6 +33,7 @@ const SUITES = {
     ["r3-fixes", "r3"],
     ["back-forward", "r4"],
     ["grid-live", "r4", { nt: /NOT TESTABLE live: / }],
+    ["grid-press", "0.1.1"],
   ],
   long: [
     ["stick", "3", { env: { CYCLES: "6" }, timeoutMs: 60 * 60 * 1000 }],
@@ -47,7 +48,7 @@ if (!plan.length) {
   process.exit(2);
 }
 const only = new Set((process.env.E2E_ONLY || "").split(",").filter(Boolean));
-const stale = distStale();
+const stale = distStale(process.env.EXT);
 if (stale.length) {
   console.log(`FAIL dist/chrome is older than the sources (${stale.join(", ")}): run npm run build`);
   process.exit(1);

@@ -673,13 +673,35 @@
     const left = rtl ? point.left : point.left - MENU_SIZE;
     return { left, right: left + MENU_SIZE, top: point.top, bottom: point.top + MENU_SIZE };
   }
-  function pinSpot({ rtl = false, box, row, end, buttons = [] }) {
+  const PIN_UNDER = 6;
+  const PIN_SPILL = 8;
+  const PIN_ROW_CLEAR = 8;
+  const AVATAR_MIN = 24;
+  const AVATAR_MAX = 48;
+  const AVATAR_RISE = 4;
+  function avatarBeside(m, row, { rtl = false, head = null } = {}) {
+    const w = m.right - m.left;
+    const h = m.bottom - m.top;
+    if (w < AVATAR_MIN || w > AVATAR_MAX || Math.abs(w - h) > 2) return false;
+    if (Number.isFinite(head) && m.top < head - AVATAR_RISE) return false;
+    return rtl ? m.left >= row.right : m.right <= row.left;
+  }
+  function pinSpot({ rtl = false, box, row, end, avatar = null, next = null, buttons = [], below = 0 }) {
+    const clear = (s) => buttons.every((b) => rectGap(s, b) >= PIN_CLEAR);
+    const out = (s) => (rtl ? { kind: "pin", right: Math.round(box.right - s.right), top: Math.round(s.top - box.top) } : { kind: "pin", left: Math.round(s.left - box.left), top: Math.round(s.top - box.top) });
+    if (avatar) {
+      const left = Math.round(avatar.left + (avatar.right - avatar.left - PIN_SIZE) / 2);
+      const top = Math.round(avatar.bottom + PIN_UNDER);
+      const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
+      const spill = Math.max(PIN_SPILL, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
+      if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s)) return out(s);
+    }
     const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
     const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
     const spot = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-    const fits = spot.left >= box.left && spot.right <= box.right && buttons.every((b) => rectGap(spot, b) >= PIN_CLEAR);
-    if (!fits) return { kind: "corner" };
-    return rtl ? { kind: "pin", right: Math.round(box.right - spot.right), top: Math.round(top - box.top) } : { kind: "pin", left: Math.round(left - box.left), top: Math.round(top - box.top) };
+    const roomy = !next || (rtl ? spot.left - PIN_AFTER >= next.right : spot.right + PIN_AFTER <= next.left);
+    if (spot.left >= box.left && spot.right <= box.right && roomy && clear(spot)) return out(spot);
+    return { kind: "none" };
   }
 
   function channelOfPage(pathname, { docPath = "", metaId = "", headerHandle = "" } = {}) {
@@ -769,6 +791,7 @@
     pageKey,
     pinSpot,
     menuSlot,
+    avatarBeside,
     translator,
     localizeDocument,
     browserLabel,

@@ -1,11 +1,11 @@
-import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, consent, forceWatchGrid } from "./harness.mjs";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, consent, forceWatchGrid, CARD_JS } from "./harness.mjs";
 
 const { check } = reporter("grid-live");
 const RUNS = [
   { key: "/podcasts", url: "https://www.youtube.com/podcasts", width: 1000 },
-  { key: "/podcasts", url: "https://www.youtube.com/podcasts", width: 1280 },
+  { key: "/podcasts", url: "https://www.youtube.com/podcasts", width: 1280, click: true },
   { key: "/podcasts", url: "https://www.youtube.com/podcasts", width: 1728 },
-  { key: "watch-page grid (kevlar_watch_grid)", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", width: 1280, grid: true },
+  { key: "watch-page grid (kevlar_watch_grid)", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", width: 1280, grid: true, click: true },
 ];
 const MAX = 12;
 
@@ -25,7 +25,7 @@ const layout = (page, sel) => page.evaluate((s) => {
 const geometry = (page, sel) => page.evaluate((s) => {
   const c = document.querySelector(s);
   const btn = c.querySelector(".shoo-btn");
-  if (!btn || !btn.checkVisibility({ opacityProperty: true })) return { placed: false };
+  if (!btn || !btn.checkVisibility({ opacityProperty: true })) return { placed: false, name: (c.querySelector("yt-content-metadata-view-model [role=group]")?.textContent || "").trim().slice(0, 40), corner: Boolean(btn?.classList.contains("shoo-float")) };
   const row = c.querySelector("yt-content-metadata-view-model [role=group]");
   const r = row.getBoundingClientRect();
   const b = btn.getBoundingClientRect();
@@ -46,14 +46,16 @@ const geometry = (page, sel) => page.evaluate((s) => {
     kind: btn.classList.contains("shoo-pin") ? "after-name" : btn.classList.contains("shoo-float") ? "corner" : "inline",
     coversName: covers(name),
     coversBadge: covers(badge),
+    coversRow: kids.filter((x) => x !== nameNode && x !== badgeNode).map((x) => x.getBoundingClientRect()).map((x) => ({ left: Math.max(x.left, r.left), right: Math.min(x.right, r.right), top: x.top, bottom: x.bottom })).some((x) => x.right - x.left > 0 && b.left < x.right + 4 && b.right > x.left - 4 && b.top < x.bottom && b.bottom > x.top),
     minGap: others.length ? Math.min(...others.map((o) => o.gap)) : null,
     buttons: others.length,
     onTop: Boolean(at && btn.contains(at)),
+    at: { btn: [Math.round(b.left), Math.round(b.right)], name: [Math.round(name.left), Math.round(name.right)], badge: badge ? [Math.round(badge.left), Math.round(badge.right)] : null },
     inCard: b.left >= k.left - 0.5 && b.right <= k.right + 0.5 && b.top >= k.top - 4 && b.bottom <= k.bottom + 4,
   };
 }, sel);
 
-for (const run of RUNS) {
+for (const run of process.env.FLOAT_ONLY ? [] : RUNS) {
   const label = `${run.key} at ${run.width} px`;
   const ctx = await launch({ name: `grid-live-${run.width}${run.grid ? "-grid" : ""}`, width: run.width, height: 1000 });
   await closeWelcome(ctx);
@@ -84,13 +86,23 @@ for (const run of RUNS) {
     const shift = Math.max(0, ...before.xy.flatMap((p, j) => p.map((x, q) => Math.abs(x - (during.xy[j]?.[q] ?? Infinity)))));
     rows.push({ i, ...g.value, shift, height: before.height === during.height });
   }
-  const bad = rows.filter((r) => !r.placed || !r.onTop || !r.inCard || r.coversName || r.coversBadge || (r.minGap !== null && r.minGap < 24));
-  const kinds = rows.reduce((a, r) => ({ ...a, [r.kind]: (a[r.kind] || 0) + 1 }), {});
-  check(`${label}: ${rows.length} cards — ⊘ visible, covers neither the channel name nor its badge, ≥ 24 px from every YouTube button (${JSON.stringify(kinds)})`, rows.length >= 3 && bad.length === 0, bad.length ? bad : rows.map((r) => `${r.name}: ${r.kind}, gap ${r.minGap}`));
+  const corner = await page.evaluate(() => document.querySelectorAll("ytd-rich-item-renderer .shoo-btn.shoo-float, ytd-watch-grid .shoo-btn.shoo-float").length);
+  const bad = rows.filter((r) => r.kind === "corner" || r.corner || (r.placed && (!r.onTop || !r.inCard || r.coversName || r.coversBadge || r.coversRow || (r.minGap !== null && r.minGap < 24))));
+  const kinds = rows.reduce((a, r) => ({ ...a, [r.placed ? r.kind : "none"]: (a[r.placed ? r.kind : "none"] || 0) + 1 }), {});
+  check(`${label}: ${rows.length} cards — never a ⊘ in the thumbnail corner (no ⊘ where nothing fits); every ⊘ shown is on top, covers neither the channel name, its badge nor the views and date after them, ≥ 24 px from every YouTube button (${JSON.stringify(kinds)})`, rows.length >= 3 && bad.length === 0 && corner === 0, bad.length ? bad : rows.map((r) => `${r.name}: ${r.placed ? r.kind : "none"}, gap ${r.minGap}`));
   const moved = rows.filter((r) => r.shift !== 0 || !r.height);
   check(`${label}: showing ⊘ moves no text and keeps the card height`, moved.length === 0, moved);
 
-  const target = rows.find((r) => r.placed) || rows[0];
+  if (!run.click) {
+    await finish(ctx, check);
+    continue;
+  }
+  const target = rows.find((r) => r.placed);
+  if (!target) {
+    check(`${label}: a click at the centre of ⊘ lists that channel`, null, "NOT TESTABLE live: no card with room for ⊘ today");
+    await finish(ctx, check);
+    continue;
+  }
   const sel = `[data-qa-live="${target.i}"]`;
   await page.mouse.move(1, 1);
   await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "center" }), sel);
@@ -104,5 +116,74 @@ for (const run of RUNS) {
   const got = listed.value?.channels || [];
   check(`${label}: a click at the centre of ⊘ on "${target.name}" lists that channel and opens no ⋮ menu`, Boolean(box) && got.length === 1 && (got[0].name || "").startsWith(target.name.replace(/…$/, "").slice(0, 12)) && menus === 0, { box, got, menus });
   await setList(ctx, null);
+  await finish(ctx, check);
+}
+
+const SWEEP = [
+  { key: "search for an artist (artist card)", url: "https://www.youtube.com/results?search_query=taylor+swift" },
+  { key: "search for a band", url: "https://www.youtube.com/results?search_query=imagine+dragons" },
+  { key: "a /hashtag/ page", url: "https://www.youtube.com/hashtag/music", all: true },
+  { key: "the watch sidebar", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", sidebar: true },
+];
+const SWEEP_MAX = 40;
+for (const run of SWEEP) {
+  const label = `float sweep, ${run.key}`;
+  const ctx = await launch({ name: "grid-live-sweep", width: 1280, height: 1000 });
+  await closeWelcome(ctx);
+  await setList(ctx, null);
+  const page = ctx.context.pages().find((p) => !p.url().startsWith("chrome-extension://")) || (await ctx.context.newPage());
+  await page.goto(run.url, { waitUntil: "domcontentloaded" });
+  await consent(page);
+  const markAll = () => page.evaluate(([cardJs, sidebar, all]) => {
+    const CARD = new Function(`${cardJs} return CARD;`)();
+    const SHORT = "ytm-shorts-lockup-view-model, ytd-reel-item-renderer";
+    const scope = document.querySelector(sidebar ? "ytd-watch-flexy #secondary" : "ytd-page-manager > :not([hidden])");
+    if (!scope) return { n: 0, tags: {} };
+    const cards = [...scope.querySelectorAll(CARD)].filter((c) => !c.parentElement.closest(CARD) && !c.matches(SHORT) && !c.closest(all ? "ytd-playlist-panel-renderer" : "ytd-rich-item-renderer, ytd-watch-grid, ytd-playlist-panel-renderer") && c.checkVisibility() && c.getBoundingClientRect().height > 20);
+    const tags = {};
+    cards.forEach((c, i) => {
+      c.setAttribute("data-qa-sweep", String(i));
+      tags[c.tagName.toLowerCase()] = (tags[c.tagName.toLowerCase()] || 0) + 1;
+    });
+    return { n: cards.length, tags };
+  }, [CARD_JS, Boolean(run.sidebar), Boolean(run.all)]);
+  const found = await until(markAll, (v) => v.n >= 3, 20000, 500);
+  if (!found.ok) {
+    check(`${label}: cards on the page`, null, `NOT TESTABLE live: ${found.value.n} cards`);
+    await finish(ctx, check);
+    continue;
+  }
+  await sleep(1500);
+  const { n, tags } = await markAll();
+  const seen = { float: [], none: 0, other: 0, nothing: 0 };
+  for (let i = 0; i < Math.min(n, SWEEP_MAX); i++) {
+    const sel = `[data-qa-sweep="${i}"]`;
+    await page.mouse.move(1, 1);
+    const pts = await page.evaluate((s) => {
+      const c = document.querySelector(s);
+      if (!c) return [];
+      c.scrollIntoView({ block: "center" });
+      const r = c.getBoundingClientRect();
+      const t = c.querySelector("#video-title, h3, #title, #channel-title, #text")?.getBoundingClientRect();
+      return [t && t.width ? [t.left + Math.min(20, t.width / 2), t.top + t.height / 2] : null, [r.left + r.width / 2, r.top + Math.min(r.height / 2, 60)]].filter(Boolean);
+    }, sel);
+    let got = null;
+    for (const [x, y] of pts) {
+      await page.mouse.move(x, y, { steps: 3 });
+      await sleep(400);
+      got = await page.evaluate((s) => {
+        const b = document.querySelector(".shoo-btn");
+        if (!b || !b.closest(s)) return null;
+        return { float: b.classList.contains("shoo-float"), none: b.classList.contains("shoo-none"), tag: document.querySelector(s).tagName.toLowerCase(), name: (document.querySelector(s).textContent || "").trim().replace(/\s+/g, " ").slice(0, 50) };
+      }, sel);
+      if (got) break;
+    }
+    if (!got) seen.nothing++;
+    else if (got.float) seen.float.push(`${got.tag}: ${got.name}`);
+    else if (got.none) seen.none++;
+    else seen.other++;
+  }
+  const floats = await page.evaluate(() => document.querySelectorAll(".shoo-btn.shoo-float").length);
+  check(`${label}: ${Math.min(n, SWEEP_MAX)} cards ${run.all ? "" : "outside grids "}hovered ${JSON.stringify(tags)} — never a ⊘ in the thumbnail corner (shoo-float)`, seen.float.length === 0 && floats === 0 && seen.other + seen.none > 0, { floats: seen.float, none: seen.none, placed: seen.other, noButton: seen.nothing, leftFloat: floats });
   await finish(ctx, check);
 }

@@ -150,4 +150,14 @@ const empty = await until(() => page.evaluate(() => !document.getElementById("em
 check("empty list shows the empty line", empty.value === ctx.msg("listEmpty"), empty.value);
 const help = await page.evaluate(() => [...document.querySelectorAll("p")].some((p) => p.dataset.i18n === "listMisses" && p.textContent.length > 10));
 check("help line on the known misses", help);
+const foot = await page.evaluate(() => {
+  const f = document.querySelector("main > footer:last-child");
+  const [report, rate] = f ? [...f.querySelectorAll("a")] : [];
+  const one = (a) => a && { text: a.textContent, href: a.getAttribute("href"), target: a.target, rel: a.rel, visible: a.checkVisibility() && a.getBoundingClientRect().width > 0 };
+  return f && { text: f.innerText.replace(/\s+/g, " ").trim(), report: one(report), rate: one(rate), outside: document.querySelectorAll('a[href^="http"]').length, version: chrome.runtime.getManifest().version };
+});
+const rep = foot?.report?.href ? new URL(foot.report.href) : null;
+check("footer reads 'Report a problem · Rate Shoo in the Chrome Web Store'", foot?.text === `${ctx.msg("report")} · ${ctx.msg("rateShoo")}`, foot?.text);
+check("footer: Rate Shoo is a plain link to the store reviews, new tab, no opener", foot?.rate?.text === ctx.msg("rateShoo") && foot.rate.href === "https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl/reviews" && foot.rate.target === "_blank" && foot.rate.rel === "noopener" && foot.rate.visible, foot?.rate);
+check("footer: Report a problem opens the same prefilled form as the popup (this version, page 'list'), new tab", foot?.report?.visible && foot.report.text === ctx.msg("report") && rep?.origin === "https://docs.google.com" && rep.searchParams.get("entry.1038899811") === foot.version && rep.searchParams.get("entry.820481797") === "list" && foot.report.target === "_blank" && foot.report.rel === "noopener" && foot.outside === 2, foot?.report);
 await finish(ctx, check);

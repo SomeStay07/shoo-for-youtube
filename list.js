@@ -110,6 +110,11 @@ function exportFile() {
 
 async function init() {
   L.localizeDocument(document, t, LANG);
+  const report = L.reportUrl({ version: chrome.runtime.getManifest().version, browser: L.browserLabel(navigator, LANG), page: "list" });
+  if (report) {
+    $("report").href = report;
+    $("report").hidden = false;
+  }
   const importer = createImporter(t, $("result"));
   $("importFile").replaceChildren(importer.fileButton(t("listImport")));
   const { box } = importer.pasteBox();

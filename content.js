@@ -331,7 +331,10 @@
     }
     if (removed.size) syncRemoved(box);
     if (slots.size || box.hasAttribute(SLOT)) syncSlot(box);
-    if (current && current.card === card) labelButton(info);
+    if (current && current.card === card) {
+      if (holding() && channelSig(info) !== current.sig) dropButton();
+      else labelButton(info);
+    }
   }
 
   function unhideBox(box) {
@@ -450,12 +453,33 @@
     return svg;
   }
 
+  let pressing = false;
+  let placeLate = false;
+  const holding = () => Boolean(shared) && (pressing || shared.matches(":hover"));
+  function released() {
+    pressing = false;
+    setTimeout(settle, 0);
+  }
+  const settle = timed(function settle() {
+    if (!placeLate || holding()) return;
+    placeLate = false;
+    if (current?.card.isConnected) placeButton(current.card);
+  });
+
   function sharedButton() {
     if (!shared) {
       shared = button("", () => {
         if (current?.box.isConnected) onCardButton(current.box, current.card);
       }, { class: "shoo-btn" });
       shared.append(glyph());
+      shared.addEventListener("pointerdown", (e) => {
+        if (e.button === 0) pressing = true;
+      });
+      shared.addEventListener("pointerleave", released);
+      shared.addEventListener("focusout", released);
+      document.addEventListener("pointerup", released, true);
+      document.addEventListener("pointercancel", released, true);
+      window.addEventListener("blur", released);
     }
     return shared;
   }
@@ -467,7 +491,7 @@
       if (name) {
         let after = name;
         while (after.nextElementSibling?.matches("span[aria-label]:not([role])") && !text(after.nextElementSibling)) after = after.nextElementSibling;
-        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after } };
+        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null } };
       }
       if (row) return { node: row, append: true, kind: "shoo-lockup" };
     }
@@ -478,8 +502,35 @@
     for (const name of card.querySelectorAll("ytd-channel-name")) if (!name.hidden && !name.parentElement?.closest("[hidden]")) return { node: name };
     const named = card.querySelector("#author-text") || (card.matches("yt-official-card-view-model") && card.querySelector("h1"));
     if (named) return { node: named };
-    return { node: box, append: true, kind: "shoo-float" };
+    return { node: box, append: true, kind: "shoo-none" };
   }
+
+  function avatarOf(box, row, rtl, r) {
+    const head = box.querySelector("h3")?.getBoundingClientRect().top ?? null;
+    for (const node of box.querySelectorAll(`${CHANNEL_LINK}, yt-avatar-shape`)) {
+      if (row.contains(node) || node.closest(`button, [role=button], ${OWN}`)) continue;
+      if (L.avatarBeside(node.getBoundingClientRect(), r, { rtl, head })) return node;
+    }
+    return null;
+  }
+
+  function nextIn(after, r, rtl) {
+    for (let n = after.nextElementSibling; n; n = n.nextElementSibling) {
+      const m = n.getBoundingClientRect();
+      if (!m.width) continue;
+      return (rtl ? m.right > r.left : m.left < r.right) ? m : null;
+    }
+    return null;
+  }
+
+  const titleLink = (card) => card.querySelector("h3 a[href], a#video-title-link, a#video-title");
+  const keyed = () => Boolean(shared) && document.activeElement === shared && shared.matches(":focus-visible");
+  function keepFocus(btn, card) {
+    const to = btn.classList.contains("shoo-none") ? titleLink(card) : btn;
+    if (to && document.activeElement !== to) to.focus({ preventScroll: true });
+  }
+
+  const channelSig = (info) => JSON.stringify(L.cardChannels(info));
 
   function labelButton(info) {
     if (!shared || !alive()) return;
@@ -493,6 +544,8 @@
 
   function dropButton() {
     sizes.disconnect();
+    pressing = false;
+    placeLate = false;
     closeMenus();
     current?.box.removeAttribute("data-shoo-card");
     current = null;
@@ -509,31 +562,43 @@
     if (box.hasAttribute(HIDE)) return false;
     const info = readCard(card);
     if (!L.cardChannels(info).length) return false;
+    if (current?.box === box && shared?.parentElement && holding()) {
+      if (channelSig(info) !== current.sig) {
+        dropButton();
+        return false;
+      }
+      current.card = card;
+      placeLate = true;
+      labelButton(info);
+      return true;
+    }
     const btn = sharedButton();
-    if (current?.box !== box) {
+    const same = current?.box === box;
+    if (!same) {
       closeMenus();
       current?.box.removeAttribute("data-shoo-card");
       box.setAttribute("data-shoo-card", "");
     }
     const anchor = anchorOf(card, box);
-    current = { card, box, pin: anchor.pin || null };
+    current = { card, box, pin: anchor.pin || null, sig: channelSig(info) };
     const focused = document.activeElement === btn;
+    const keep = same && focused && keyed();
     if (anchor.append) {
       if (anchor.node.lastElementChild !== btn) anchor.node.append(btn);
     } else if (anchor.node.nextElementSibling !== btn) anchor.node.after(btn);
     sizes.disconnect();
     if (anchor.pin) {
-      pin(btn, box, anchor.pin);
-      for (const node of new Set([box, anchor.pin.row, anchor.pin.name, anchor.pin.after])) sizes.observe(node);
+      pin(btn, box, anchor.pin, keep);
+      for (const node of new Set([box, anchor.pin.row, anchor.pin.name, anchor.pin.after, anchor.pin.avatar].filter(Boolean))) sizes.observe(node);
     } else setKind(btn, anchor.kind);
-    if (focused && document.activeElement !== btn) btn.focus({ preventScroll: true });
+    if (focused) keepFocus(btn, card);
     labelButton(info);
     return true;
   }
 
   function setKind(btn, kind, spot = null) {
     btn.classList.toggle("shoo-lockup", kind === "shoo-lockup");
-    btn.classList.toggle("shoo-float", kind === "shoo-float");
+    btn.classList.toggle("shoo-none", kind === "shoo-none");
     btn.classList.toggle("shoo-pin", Boolean(spot));
     for (const side of ["left", "right", "top"]) {
       if (spot && side in spot) btn.style.setProperty(side, `${spot[side]}px`);
@@ -541,26 +606,38 @@
     }
   }
 
-  function pin(btn, box, { row, after }) {
+  const touchOnly = matchMedia("(hover: none)");
+  function pin(btn, box, p, keep = false) {
+    const { row, after } = p;
+    const rtl = getComputedStyle(row).direction === "rtl";
+    const r = row.getBoundingClientRect();
+    const avatar = (p.avatar = avatarOf(box, row, rtl, r));
     const buttons = [];
     for (const b of box.querySelectorAll("button, [role=button]")) {
-      if (b === btn || b.closest(OWN)) continue;
+      if (b === btn || b.closest(OWN) || avatar?.contains(b)) continue;
       const m = b.getBoundingClientRect();
       if (m.width && m.height) buttons.push(m);
     }
-    const rtl = getComputedStyle(row).direction === "rtl";
     for (const slot of box.querySelectorAll("yt-lockup-metadata-view-model > :empty")) {
       const m = slot.getBoundingClientRect();
       if (!m.width && !m.height && getComputedStyle(slot).position === "absolute") buttons.push(L.menuSlot(m, rtl));
     }
-    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: row.getBoundingClientRect(), end: after.getBoundingClientRect(), buttons });
+    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: avatar?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: avatar && !touchOnly.matches ? parseFloat(getComputedStyle(box).marginBottom) : 0 });
     if (spot.kind === "pin") setKind(btn, "shoo-lockup", spot);
-    else setKind(btn, "shoo-float");
+    else if (keep) placeLate = true;
+    else setKind(btn, "shoo-none");
   }
 
   const sizes = new ResizeObserver(timed(() => repin()));
   function repin() {
-    if (current?.pin && shared?.parentElement === current.box && current.pin.row.isConnected) pin(shared, current.box, current.pin);
+    if (!current?.pin || shared?.parentElement !== current.box || !current.pin.row.isConnected) return;
+    if (holding()) {
+      placeLate = true;
+      return;
+    }
+    const focused = document.activeElement === shared;
+    pin(shared, current.box, current.pin, focused && keyed());
+    if (focused) keepFocus(shared, current.card);
   }
 
   let pointerTimer = 0;
@@ -592,7 +669,7 @@
 
   function focusButton(box) {
     const card = innerOf(box);
-    if (card && placeButton(card)) shared.focus({ preventScroll: true });
+    if (card && placeButton(card)) keepFocus(shared, card);
   }
 
   let openMenu = null;

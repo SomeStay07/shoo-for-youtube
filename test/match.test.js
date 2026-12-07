@@ -214,22 +214,87 @@ test("Back/Forward between channel pages: a move first seen at yt-navigate-finis
 });
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
-test("grid ⊘ spot: right after the name and badge, never on them, at least 24 px from every YouTube button", () => {
+test("grid ⊘ spot without an avatar: right after the name and badge, never on them, at least 24 px from every YouTube button; nothing fits → no ⊘ (never the thumbnail corner)", () => {
   const box = rect(96, 340, 315, 660);
   const row = rect(96, 596, 234, 616);
   const end = rect(219, 600, 231, 612);
   assert.deepEqual(L.pinSpot({ box, row, end, buttons: [] }), { kind: "pin", left: 139, top: 254 }, "free: 4 px after the badge, centred on the row");
   assert.deepEqual(L.pinSpot({ box, row, end, buttons: [rect(285, 566, 325, 606)] }), { kind: "pin", left: 139, top: 254 }, "⋮ 26 px away");
-  assert.equal(L.pinSpot({ box, row, end, buttons: [rect(275, 566, 315, 606)] }).kind, "corner", "⋮ 16 px away");
-  assert.equal(L.pinSpot({ box: rect(813, 357, 976, 642), row: rect(813, 578, 976, 598), end: rect(962, 581, 976, 595), buttons: [rect(946, 526, 986, 566)] }).kind, "corner", "/podcasts at 1000: ⋮ above-right, 10 px from where ⊘ would go");
-  assert.equal(L.pinSpot({ box: rect(813, 357, 976, 642), row: rect(813, 578, 976, 598), end: rect(962, 581, 976, 595), buttons: [] }).kind, "corner", "no room inside the card after the badge");
-  assert.equal(L.pinSpot({ box: rect(16, 377, 299, 624), row: rect(16, 586, 299, 604), end: rect(233, 588, 247, 602), buttons: [rect(259, 584, 299, 624)] }).kind, "corner", "watch grid: ⋮ level with the name row");
+  assert.equal(L.pinSpot({ box, row, end, buttons: [rect(275, 566, 315, 606)] }).kind, "none", "⋮ 16 px away");
+  assert.equal(L.pinSpot({ box: rect(813, 357, 976, 642), row: rect(813, 578, 976, 598), end: rect(962, 581, 976, 595), buttons: [rect(946, 526, 986, 566)] }).kind, "none", "/podcasts at 1000: ⋮ above-right, 10 px from where ⊘ would go");
+  assert.equal(L.pinSpot({ box: rect(813, 357, 976, 642), row: rect(813, 578, 976, 598), end: rect(962, 581, 976, 595), buttons: [] }).kind, "none", "no room inside the card after the badge");
+  assert.equal(L.pinSpot({ box: rect(16, 377, 299, 624), row: rect(16, 586, 299, 604), end: rect(233, 588, 247, 602), buttons: [rect(259, 584, 299, 624)] }).kind, "none", "watch grid: ⋮ level with the name row");
   assert.deepEqual(L.pinSpot({ box: rect(16, 377, 299, 624), row: rect(16, 565, 254, 583), end: rect(43, 567, 57, 581), buttons: [rect(259, 563, 299, 603)] }), { kind: "pin", left: 45, top: 185 });
   assert.deepEqual(L.pinSpot({ box, row: rect(96, 596, 234, 616), end: rect(150, 600, 400, 612), buttons: [] }).kind, "pin", "a name clipped by its row: after the row's visible end");
   const menu = L.menuSlot({ left: 325, top: 566, right: 325, bottom: 566 });
   assert.deepEqual(menu, { left: 285, right: 325, top: 566, bottom: 606 }, "⋮ not drawn yet: its empty slot marks where it will be");
-  assert.equal(L.pinSpot({ box, row, end, buttons: [L.menuSlot({ left: 315, top: 566 })] }).kind, "corner", "an undrawn ⋮ 16 px away counts like a drawn one");
+  assert.equal(L.pinSpot({ box, row, end, buttons: [L.menuSlot({ left: 315, top: 566 })] }).kind, "none", "an undrawn ⋮ 16 px away counts like a drawn one");
   assert.deepEqual(L.pinSpot({ rtl: true, box: rect(100, 0, 400, 300), row: rect(200, 200, 400, 220), end: rect(250, 200, 300, 220), buttons: [] }), { kind: "pin", right: 154, top: 198 });
+});
+
+test("grid ⊘ spot under the channel avatar first: centred 6 px below it, inside the card, at most 8 px below the card when no gap is known, 24 px from every button", () => {
+  const box = rect(16, 100, 300, 360);
+  const row = rect(64, 300, 250, 320);
+  const end = rect(200, 303, 214, 317);
+  const avatar = rect(16, 300, 52, 336);
+  assert.deepEqual(L.pinSpot({ box: rect(16, 100, 300, 380), row, end, avatar, buttons: [rect(268, 270, 308, 310)] }), { kind: "pin", left: 6, top: 242 }, "under the avatar, ⋮ far away");
+  assert.deepEqual(L.pinSpot({ box: rect(16, 100, 300, 358), row, end, avatar, buttons: [] }), { kind: "pin", left: 6, top: 242 }, "may hang 8 px below the card (row gap)");
+  assert.deepEqual(L.pinSpot({ box: rect(16, 100, 300, 357), row, end, avatar, buttons: [] }), { kind: "pin", left: 202, top: 198 }, "9 px below the card: falls back to after the name");
+  assert.deepEqual(L.pinSpot({ box, row, end, avatar, buttons: [rect(16, 300, 52, 336)] }), { kind: "pin", left: 202, top: 198 }, "the avatar is part of a button (collab stack): after the name");
+  assert.deepEqual(L.pinSpot({ box: rect(30, 100, 300, 360), row, end, avatar, buttons: [] }), { kind: "pin", left: 188, top: 198 }, "the spot would stick out of the card: after the name");
+  assert.deepEqual(L.pinSpot({ box: rect(16, 100, 300, 340), row: rect(64, 300, 300, 320), end: rect(280, 303, 300, 317), avatar, buttons: [] }), { kind: "none" }, "neither fits: no ⊘");
+  assert.deepEqual(L.pinSpot({ rtl: true, box: rect(16, 100, 300, 360), row: rect(66, 300, 252, 320), end: rect(100, 303, 114, 317), avatar: rect(264, 300, 300, 336), buttons: [] }), { kind: "pin", right: 6, top: 242 }, "RTL: centred under the avatar on the right");
+});
+
+test("under-avatar ⊘ may hang into the gap below the card (the card's margin-bottom) while it keeps 8 px clear of the next row; without a known gap, 8 px at most", () => {
+  const box = rect(96, 1917, 622, 2268);
+  const avatar = rect(96, 2225, 132, 2261);
+  const row = rect(140, 2249, 510, 2269);
+  const end = rect(140, 2251, 206, 2267);
+  const next = rect(210, 2253, 222, 2265);
+  const kebab = rect(591, 2219, 631, 2259);
+  const live = { box, row, end, avatar, next, buttons: [kebab] };
+  const s = L.pinSpot({ ...live, below: 32 });
+  assert.deepEqual(s, { kind: "pin", left: 6, top: 350 }, "live Subs RU, one-line title, 32 px row gap: ⊘ 6 px under the avatar, 23 px into the gap");
+  assert.ok(box.bottom + 32 - (box.top + s.top + 24) >= 8, "…at least 8 px clear of the next row");
+  assert.deepEqual(L.pinSpot({ ...live, below: 31 }), { kind: "pin", left: 6, top: 350 }, "31 px gap: exactly 8 px clear");
+  assert.deepEqual(L.pinSpot({ ...live, below: 30 }), { kind: "none" }, "30 px gap: 7 px clear is too close to the next row");
+  assert.deepEqual(L.pinSpot({ ...live, below: 0 }), { kind: "none" }, "no gap below the card: at most 8 px below it, as before");
+  assert.deepEqual(L.pinSpot(live), { kind: "none" }, "gap unknown: at most 8 px below the card");
+  assert.deepEqual(L.pinSpot({ ...live, below: NaN }), { kind: "none" }, "unreadable gap counts as none");
+  assert.deepEqual(L.pinSpot({ ...live, below: 32, buttons: [kebab, avatar] }), { kind: "none" }, "collab stack (the avatar is a button): still no ⊘");
+  assert.deepEqual(L.pinSpot({ ...live, box: rect(96, 1917, 622, 2321), below: 32, buttons: [kebab, rect(140, 2277, 340, 2313)] }), { kind: "none" }, "premiere with a «Прислать уведомление» button under the row: still no ⊘");
+  assert.deepEqual(L.pinSpot({ rtl: true, box: rect(96, 1917, 622, 2268), row: rect(208, 2249, 578, 2269), end: rect(512, 2251, 578, 2267), avatar: rect(586, 2225, 622, 2261), next: rect(496, 2253, 508, 2265), buttons: [rect(87, 2219, 127, 2259)], below: 32 }), { kind: "pin", right: 6, top: 350 }, "RTL: the same under the avatar on the right");
+});
+
+test("after-name ⊘ never covers the rest of a one-line row (name · views · date): it needs PIN_AFTER clear on both sides, else no ⊘", () => {
+  const box = rect(1179, 148, 1704, 521);
+  const row = rect(1223, 479, 1660, 499);
+  const end = rect(1223, 481, 1290, 497);
+  assert.deepEqual(L.pinSpot({ box, row, end, next: rect(1294, 482, 1308, 496), buttons: [] }), { kind: "none" }, "live Subs 1728 px: the ▷ views icon starts 4 px after the name");
+  assert.deepEqual(L.pinSpot({ box, row, end, next: rect(1314, 481, 1360, 497), buttons: [] }), { kind: "none" }, "views text 24 px after the name: ⊘ would touch it");
+  assert.deepEqual(L.pinSpot({ box, row, end, next: rect(1322, 481, 1360, 497), buttons: [] }), { kind: "pin", left: 115, top: 329 }, "32 px free after the name: fits with 4 px on both sides");
+  assert.deepEqual(L.pinSpot({ box, row, end, next: null, buttons: [] }), { kind: "pin", left: 115, top: 329 }, "nothing after the name in the row");
+  const avatar = rect(1179, 455, 1215, 491);
+  assert.deepEqual(L.pinSpot({ box, row, end, avatar, next: rect(1294, 482, 1308, 496), buttons: [] }), { kind: "pin", left: 6, top: 349 }, "under the avatar still wins on that row");
+  assert.deepEqual(L.pinSpot({ rtl: true, box: rect(100, 0, 400, 300), row: rect(200, 200, 400, 220), end: rect(250, 200, 300, 220), next: rect(230, 202, 246, 218), buttons: [] }), { kind: "none" }, "RTL: views just left of the name");
+  assert.deepEqual(L.pinSpot({ rtl: true, box: rect(100, 0, 400, 300), row: rect(200, 200, 400, 220), end: rect(250, 200, 300, 220), next: rect(200, 202, 218, 218), buttons: [] }), { kind: "pin", right: 154, top: 198 }, "RTL: 32 px free");
+});
+
+test("the avatar for the under-avatar ⊘: a 24–48 px square beside the name row, level with the title or below it, never a square link up in the thumbnail", () => {
+  const row = rect(64, 300, 250, 320);
+  const head = 270;
+  assert.equal(L.avatarBeside(rect(16, 270, 52, 306), row, { head }), true, "36 px avatar level with the title");
+  assert.equal(L.avatarBeside(rect(16, 266, 52, 302), row, { head }), true, "4 px above the title still counts");
+  assert.equal(L.avatarBeside(rect(16, 265, 52, 301), row, { head }), false, "5 px above the title: not the lockup avatar");
+  assert.equal(L.avatarBeside(rect(16, 110, 48, 142), row, { head }), false, "a square channel link in the thumbnail corner");
+  assert.equal(L.avatarBeside(rect(16, 270, 36, 290), row, { head }), false, "20 px: too small");
+  assert.equal(L.avatarBeside(rect(16, 270, 66, 320), row, { head }), false, "50 px: too big");
+  assert.equal(L.avatarBeside(rect(16, 270, 52, 300), row, { head }), false, "not square");
+  assert.equal(L.avatarBeside(rect(40, 270, 76, 306), row, { head }), false, "overlaps the row");
+  assert.equal(L.avatarBeside(rect(264, 270, 300, 306), row, { rtl: true, head }), true, "RTL: right of the row");
+  assert.equal(L.avatarBeside(rect(16, 270, 52, 306), row, { rtl: true, head }), false, "RTL: left of the row is not beside it");
+  assert.equal(L.avatarBeside(rect(16, 110, 48, 142), row, {}), true, "no title found: only the side and size count");
 });
 
 test("page kinds: a /playlist page is its own kind, not a channel page or a surface", () => {

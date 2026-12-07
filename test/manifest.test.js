@@ -32,9 +32,58 @@ test("shipped JS makes no network requests and never reads YouTube's page data",
   }
 });
 
-test("HTML pages load only local scripts and styles", () => {
-  for (const file of fs.readdirSync(root).filter((f) => f.endsWith(".html"))) {
+const REVIEWS = "https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl/reviews";
+const pages = fs.readdirSync(root).filter((f) => f.endsWith(".html"));
+
+test("HTML pages load nothing from outside: every src/href/srcset/data/poster/action is local, except the one reviews link in list.html", () => {
+  for (const file of pages) {
     const text = fs.readFileSync(path.join(root, file), "utf8");
-    for (const [, ref] of text.matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(!/^(https?:)?\/\//.test(ref), `${file} loads ${ref}`);
+    for (const [, attr, ref] of text.matchAll(/\b(src|href|srcset|data|poster|action)="([^"]+)"/g)) {
+      if (file === "list.html" && attr === "href" && ref === REVIEWS) continue;
+      assert.ok(!/(^|[\s,])(https?:)?\/\//.test(ref), `${file} ${attr}="${ref}"`);
+    }
   }
+});
+
+test("the only outside link is Rate Shoo in the list page footer: exact reviews URL, new tab, no opener", () => {
+  const outside = [];
+  for (const file of pages) {
+    const text = fs.readFileSync(path.join(root, file), "utf8");
+    for (const [tag] of text.matchAll(/<a\b[^>]*>/g)) if (/href="(https?:)?\/\//.test(tag)) outside.push({ file, tag });
+  }
+  assert.equal(outside.length, 1, JSON.stringify(outside));
+  const [{ file, tag }] = outside;
+  assert.equal(file, "list.html");
+  assert.equal(/href="([^"]+)"/.exec(tag)[1], REVIEWS);
+  assert.match(tag, /target="_blank"/);
+  assert.match(tag, /rel="noopener"/);
+  assert.match(tag, /data-i18n="rateShoo"/);
+  const list = fs.readFileSync(path.join(root, "list.html"), "utf8");
+  const footer = /<footer\b[^>]*>([\s\S]*?)<\/footer>/.exec(list);
+  assert.ok(footer && footer[1].includes(REVIEWS), "the link sits in <footer>");
+  const links = [...footer[1].matchAll(/<a\b[^>]*>/g)].map(([a]) => a);
+  assert.equal(links.length, 2, "footer: Report a problem · Rate Shoo");
+  assert.match(links[0], /id="report"/);
+  assert.match(links[0], /data-i18n="report"/);
+  assert.match(links[0], /target="_blank"/);
+  assert.match(links[0], /rel="noopener"/);
+  assert.doesNotMatch(links[0], /href=/, "the report link gets its address from L.reportUrl, like the popup");
+  assert.match(links[1], /data-i18n="rateShoo"/);
+  assert.match(fs.readFileSync(path.join(root, "list.js"), "utf8"), /L\.reportUrl\(/);
+  for (const file of ["list.js", "lib.js", "importui.js", "popup.js", "background.js", "content.js", "welcome.js"]) assert.ok(!fs.readFileSync(path.join(root, file), "utf8").includes("rateShoo"), `${file} must not show or trigger the rate link`);
+});
+
+test("version 0.1.1 in manifest.json, package.json and package-lock.json", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
+  assert.equal(manifest.version, "0.1.1");
+  assert.equal(pkg.version, manifest.version);
+  assert.equal(lock.version, manifest.version);
+  assert.equal(lock.packages[""].version, manifest.version);
+});
+
+test("store name (en) is the one chosen for 0.1.1", () => {
+  const en = JSON.parse(fs.readFileSync(path.join(root, "_locales/en/messages.json"), "utf8"));
+  assert.equal(en.extName.message, "Shoo for YouTube: Block Channels & Filter by Title Keywords");
+  assert.equal(en.extNameShort.message, "Shoo for YouTube: Block Channels");
 });
