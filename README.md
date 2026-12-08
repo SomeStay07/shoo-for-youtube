@@ -6,7 +6,7 @@ It makes no network requests and doesn't touch the player: it hides cards on the
 
 [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl) · GPL-3.0 · Chrome only for now
 
-Status, 2026-12-06: automated end-to-end tests run in a signed-out browser, on live YouTube and on saved copies of its pages, including a check that the extension sends no network requests. Last full run: 2026-11-17. Signed-in pages and video playback are checked by hand: Subscriptions on 2026-11-17 and 2026-11-24, playback after hiding on 2026-11-17, Home not yet.
+Status, 2026-12-07: automated end-to-end tests run in a signed-out browser, on live YouTube and on saved copies of its pages, including a check that the extension sends no network requests. Last full run: 2026-11-17. Signed-in pages and video playback are checked by hand: Subscriptions on 2026-11-17, 2026-11-24 and 2026-12-07, playback after hiding on 2026-11-17, Home not yet.
 
 ## What it does
 
@@ -25,10 +25,11 @@ Status, 2026-12-06: automated end-to-end tests run in a signed-out browser, on l
 - The Shorts shelf in search shows only titles, so only words work there.
 - Channels with an ID but no name are matched where YouTube shows channel IDs (hashtag pages, a few search cards) until Shoo sees their name. To teach it sooner, open the channel from Shoo's list page: on the channel's page Shoo learns its name.
 - It doesn't hide comments, Shorts in the Shorts player, or single videos. It doesn't detect AI videos.
+- In video grids, such as Home, Subscriptions and the grid some people get next to the player, ⊘ goes under the channel avatar or after the channel name. If neither spot has room, that video has no ⊘. This happens more in a narrow window: at 1000 px wide, 4 of 5 videos on /podcasts had none (2026-12-07). In Home and Subscriptions, videos by two or more channels and upcoming premieres with a reminder button have no ⊘ either. Open the channel and use "Hide this channel's videos" next to Subscribe instead.
 
 ## Known issues
 
-- On Subscriptions, one of three clicks on ⊘ in a hand check on 2026-11-24 opened the video instead of hiding the channel; the next two clicks worked. Tracked for 0.1.1.
+- Resolved in 0.1.1, in the Chrome Web Store as of 2026-12-08. On Subscriptions, one of three clicks on ⊘ in a hand check on 2026-11-24 opened the video instead of hiding the channel; the next two clicks worked. The likely cause: when a card had no room after the channel name, ⊘ went to the thumbnail corner, where YouTube's hover preview can cover it. Version 0.1.1 never puts ⊘ there. That build was checked by hand on Subscriptions while signed in on 2026-12-07. Both clicks on ⊘, one during the hover preview, hid the channel without opening the video, and Undo brought it back.
 
 ## Privacy
 
