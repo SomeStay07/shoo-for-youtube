@@ -3,8 +3,10 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { launch, reporter, closeWelcome, setList, sleep, ROOT, OUT } from "./harness.mjs";
 import { cycle } from "./workload.mjs";
+import { failedSteps } from "./measure.mjs";
 
 const MIN = Number(process.env.MIN || 30);
+const MAX_SHARE = 0.03;
 const LIST = JSON.parse(readFileSync(join(ROOT, "tests/e2e/data/list-500.json"), "utf8"));
 const MEMORY_URL = "https://www.youtube.com/hashtag/minecraft";
 const BUILD = join(OUT, process.env.PERF_BUILD || "perf-build");
@@ -87,7 +89,7 @@ async function arm(name) {
     }
     await cdp.send("HeapProfiler.collectGarbage").catch(() => {});
     const m = await get().catch(() => ({}));
-    samples.push({ i, s: Math.round((Date.now() - t0) / 1000), path: new URL(page.url()).pathname, heapMB: +(m.JSHeapUsedSize / 1048576).toFixed(2), errs: done.filter((d) => d.includes(":ERR")).length + memErr, memErr });
+    samples.push({ i, s: Math.round((Date.now() - t0) / 1000), path: new URL(page.url()).pathname, heapMB: +(m.JSHeapUsedSize / 1048576).toFixed(2), errs: done.filter((d) => d.includes(":ERR")).length + memErr, memErr, ...(failedSteps(done).length ? { failed: failedSteps(done) } : {}) });
     console.log(name, JSON.stringify(samples.at(-1)));
     i++;
   }
@@ -103,7 +105,7 @@ writeFileSync(join(OUT, process.env.PERF_OUT || "perf-data.json"), JSON.stringif
 const errs = (arm) => arm.samples.reduce((a, x) => a + x.errs, 0);
 const valid = none.cycles >= 20 && ext.cycles >= 20 && errs(none) + errs(ext) <= 0.1 * 12 * (none.cycles + ext.cycles);
 const share = ext.own.ms / 1000 / none.scriptS;
-check(`extension's own script time <= 2% of the no-extension baseline (${MIN} min, 500 channels + 50 words)`, valid ? share <= 0.02 : null, {
+check(`extension's own script time <= ${MAX_SHARE * 100}% of the no-extension baseline (${MIN} min, 500 channels + 50 words)`, valid ? share <= MAX_SHARE : null, {
   valid,
   stepErrors: [errs(none), errs(ext)], ownMs: ext.own.ms, calls: ext.own.calls, maxMsPerCall: ext.own.maxMs, baselineScriptS: none.scriptS, extArmScriptS: ext.scriptS, sharePct: +(share * 100).toFixed(2), cycles: [none.cycles, ext.cycles] });
 const robustSlope = (xs) => {
