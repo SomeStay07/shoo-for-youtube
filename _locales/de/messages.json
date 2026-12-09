@@ -488,7 +488,7 @@
     "message": "gta*: auch längere Wörter, etwa GTA6"
   },
   "wordsExampleApostrophe": {
-    "message": "Apostrophe erkennt Shoo von selbst: here's findet auch Titel mit typografischem Apostroph"
+    "message": "Apostrophe erkennt Shoo selbst: here's findet auch Titel mit gebogenem Apostroph"
   },
   "checkTitle": {
     "message": "Titel prüfen"

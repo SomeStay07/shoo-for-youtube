@@ -488,7 +488,7 @@
     "message": "gta*: también palabras más largas, como GTA6"
   },
   "wordsExampleApostrophe": {
-    "message": "Shoo reconoce los apóstrofos por su cuenta: here's también encuentra títulos con apóstrofo curvo"
+    "message": "Shoo reconoce apóstrofos sin ayuda: here's también halla títulos con apóstrofo curvo"
   },
   "checkTitle": {
     "message": "Probar un título"
