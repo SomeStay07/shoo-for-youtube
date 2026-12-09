@@ -271,7 +271,7 @@
     if (!m.allow) return { kind: "word", word };
     const channels = cardChannels(card);
     if (channels.some((c) => matchSlot(m.allow, c))) return null;
-    return { kind: "word", word, channel: channels[0] || null };
+    return { kind: "word", word, channel: channels[0] && !matchSlot(m, channels[0]) ? channels[0] : null };
   }
 
   function findIn(entries, key) {
@@ -395,9 +395,22 @@
 
   const readAs = (c) => (c?.handle ? "handle" : c?.id ? "link" : "name");
 
+  const blockedNow = (list, e) => findDuplicate(list.channels, e) >= 0;
+
   function restoreAllow(stored, entry, index) {
     const list = readList(stored);
-    return shaped(list, putBack(list.allow || [], entry, index));
+    const clean = cleanEntry(entry);
+    if (!clean || blockedNow(list, clean)) return list;
+    return shaped(list, putBack(list.allow || [], clean, index));
+  }
+
+  function restoreBlocks(list, taken) {
+    let out = { ...list, channels: putBackAll(list.channels, taken) };
+    for (const t of Array.isArray(taken) ? taken : []) {
+      const c = cleanEntry(t?.entry);
+      if (c && out.allow) out = shaped(out, takeOut(out.allow, c).entries);
+    }
+    return out;
   }
 
   function unallow(stored, { key, prev = null, index, blockTaken = [] } = {}) {
@@ -408,13 +421,14 @@
     const [removed] = allow.splice(i, 1);
     const kept = prev ? putBack(allow, prev, index) : allow;
     const out = shaped(list, kept);
-    return { list: blockTaken?.length ? { ...out, channels: putBackAll(out.channels, blockTaken) } : out, removed, index: i };
+    return { list: blockTaken?.length ? restoreBlocks(out, blockTaken) : out, removed, index: i };
   }
 
   function undoBlock(stored, { key, prev = null, index, allowTaken = [] } = {}) {
     const { list } = removeChannel(stored, key);
     const back = prev ? restoreChannel(list, prev, index) : list;
-    return allowTaken?.length ? shaped(back, putBackAll(back.allow || [], allowTaken)) : back;
+    const free = (Array.isArray(allowTaken) ? allowTaken : []).filter((t) => t?.entry && cleanEntry(t.entry) && !blockedNow(back, cleanEntry(t.entry)));
+    return free.length ? shaped(back, putBackAll(back.allow || [], free)) : back;
   }
 
   function removeChannel(stored, key) {
@@ -428,7 +442,10 @@
 
   function restoreChannel(stored, entry, index) {
     const list = readList(stored);
-    return { ...list, channels: putBack(list.channels, entry, index) };
+    const clean = cleanEntry(entry);
+    if (!clean) return list;
+    const out = { ...list, channels: putBack(list.channels, clean, index) };
+    return out.allow ? shaped(out, takeOut(out.allow, clean).entries) : out;
   }
 
   function patchChannel(stored, key, patch) {
@@ -628,7 +645,7 @@
     return { add, find };
   }
 
-  function mergeImport(stored, parsed, now) {
+  function mergeImport(stored, parsed, now, features = FEATURES) {
     const list = readList(stored);
     const lists = { channels: [...list.channels], allow: [...(list.allow || [])] };
     const index = { channels: entryIndex(lists.channels), allow: entryIndex(lists.allow) };
@@ -637,8 +654,12 @@
     const undo = { channels: [], words: [], filled: [], allow: [], allowFilled: [] };
     let idOnly = 0;
     let nameOnly = 0;
-    let conflicts = 0;
-    for (const kind of ["channels", "allow"]) {
+    const conflicts = { hidden: { names: [], count: 0 }, allowed: { names: [], count: 0 } };
+    const conflict = (into, c) => {
+      into.count++;
+      if (into.names.length < 3) into.names.push(c.name || c.handle || c.id);
+    };
+    for (const kind of ["allow", "channels"]) {
       const entries = lists[kind];
       const known = entries.length;
       const filled = new Map();
@@ -656,8 +677,8 @@
           }
           continue;
         }
-        if (index[other[kind]].find(c) >= 0) {
-          conflicts++;
+        if (features.allow && index[other[kind]].find(c) >= 0) {
+          conflict(kind === "allow" ? conflicts.hidden : conflicts.allowed, c);
           continue;
         }
         const entry = orderEntry(c);
@@ -707,7 +728,13 @@
 
   const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"];
   const count = (v) => (Array.isArray(v) ? v.length : 0);
-  const listSize = (list) => count(list?.channels) + count(list?.words) + count(list?.allow);
+  function listSize(list) {
+    const allow = Array.isArray(list?.allow) ? list.allow : [];
+    if (!allow.length) return count(list?.channels) + count(list?.words);
+    const channels = Array.isArray(list?.channels) ? list.channels : [];
+    const blocked = entryIndex(channels.filter((e) => e && typeof e === "object"));
+    return channels.length + count(list?.words) + allow.filter((e) => !(e && typeof e === "object" && blocked.find(e) >= 0)).length;
+  }
   const shrinks = (op, before, next) => !SHRINK_OPS.includes(op) && listSize(next) < listSize(before);
 
   function exportList(stored) {

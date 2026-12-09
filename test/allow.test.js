@@ -163,13 +163,13 @@ test("A1.3: Channel Blocker sample: one exception into the section; skipped.othe
 test("A1-15: nothing moves between lists on import; each conflict is counted", () => {
   const list = { v: 1, channels: [e({ handle: "@blocked", name: "Blocked" })], words: [], allow: [e({ name: "Dust" })] };
   const shoo = JSON.stringify({ format: "shoo-list", version: 1, channels: [{ handle: "@dust", name: "DUST" }, { handle: "@new" }], words: [], allow: [{ handle: "@blocked" }, { name: "Fresh" }] });
-  const r = L.mergeImport(list, L.parseImport(shoo, ON), 7);
-  assert.equal(r.conflicts, 2);
+  const r = L.mergeImport(list, L.parseImport(shoo, ON), 7, ON);
+  assert.equal(r.conflicts.hidden.count + r.conflicts.allowed.count, 2);
   assert.deepEqual(r.list.channels.map((c) => c.handle), ["@blocked", "@new"]);
   assert.deepEqual(r.list.allow.map((c) => c.name), ["Dust", "Fresh"]);
   assert.deepEqual(r.added, { channels: 1, words: 0, allow: 1 });
-  const cb = L.mergeImport({ v: 1, channels: [e({ name: "Good Channel" })], words: [] }, L.parseImport(sample("ChannelBlocker-2026-11-15.save"), ON), 7);
-  assert.equal(cb.conflicts, 1, "Channel Blocker exception already blocked: left blocked, counted");
+  const cb = L.mergeImport({ v: 1, channels: [e({ name: "Good Channel" })], words: [] }, L.parseImport(sample("ChannelBlocker-2026-11-15.save"), ON), 7, ON);
+  assert.equal(cb.conflicts.hidden.count, 1, "Channel Blocker exception already blocked: left blocked, counted");
   assert.equal("allow" in cb.list, false);
 });
 
@@ -223,7 +223,7 @@ test("A1-20: with the flag off a stored section is kept as it is through every r
 });
 
 test("strings that name the section quote each locale's listAllowed heading exactly", () => {
-  const keys = ["cardHiddenWasAllowed", "allowRemovedNote", "importAllowed", "importAllowedChannelBlocker", "importConflicts", ...(L.FEATURES.allow ? ["listWordHint"] : [])];
+  const keys = ["cardHiddenWasAllowed", "importAllowed", "importAllowedChannelBlocker", "importConflictsHidden", "importConflictsAllowed", ...(L.FEATURES.allow ? ["listWordHint"] : [])];
   for (const loc of fs.readdirSync(path.join(root, "_locales"))) {
     const m = JSON.parse(fs.readFileSync(path.join(root, "_locales", loc, "messages.json"), "utf8"));
     for (const k of keys) assert.ok(m[k].message.includes(`"${m.listAllowed.message}"`), `${loc}.${k}`);
@@ -274,4 +274,49 @@ test("A1-02 / L1-07 'Paste a list': a paste that adds one channel says how it wa
   assert.equal(await one(JSON.stringify({ format: "shoo-list", version: 1, channels: [{ handle: "@x" }], words: [] })), null, "files keep the report lines");
   const bg = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [e({ handle: "@solo" })], words: [] } });
   assert.equal((await bg.send({ type: "import", text: "@solo" })).one, null, "nothing added, nothing to echo");
+});
+
+test("code r1 #1: no 'Don't hide X by words' while X is blocked (its own channel page exempts its cards, a word still hides them)", () => {
+  const m = L.compile({ channels: [e({ handle: "@own", name: "Own" })], words: ["gta"] }, ON);
+  const v = L.cardVerdict(m, card({ links: [{ handle: "@own" }], nameText: "Own", title: "GTA" }), { exempt: "h:own" });
+  assert.equal(v.kind, "word");
+  assert.equal(v.channel, null);
+});
+
+test("code r1 #3: a block wins on every Undo path; the both-lists state is never left behind, and if storage has it, block and allow still go through", async () => {
+  const both = { v: 1, channels: [e({ handle: "@x", name: "X" })], words: [], allow: [] };
+  assert.equal("allow" in L.restoreAllow(both, e({ handle: "@x" }), 0), false, "restoreAllow skips a channel that is blocked now");
+  const r = L.restoreChannel({ v: 1, channels: [], words: [], allow: [e({ handle: "@x" }), e({ handle: "@y" })] }, e({ handle: "@x" }), 0);
+  assert.deepEqual([r.channels.map((c) => c.handle), r.allow.map((c) => c.handle)], [["@x"], ["@y"]], "restoreChannel takes it out of the section");
+  const blocked = L.addChannel({ v: 1, channels: [], words: [], allow: [e({ handle: "@z" })] }, { handle: "@z" }, "card", 1, ON);
+  const allowedMeanwhile = L.allowChannel(blocked.list, { handle: "@z" }, "list", 2).list;
+  const onBoth = (l) => l.channels.some((c) => c.handle === "@z") && (l.allow || []).some((c) => c.handle === "@z");
+  const reblocked = L.addChannel(allowedMeanwhile, { handle: "@z" }, "card", 3, ON).list;
+  assert.equal(onBoth(L.undoBlock(reblocked, blocked)), false, "undoBlock of an old block never leaves @z on both lists");
+  assert.equal(onBoth(L.unallow(L.restoreChannel(allowedMeanwhile, e({ handle: "@z" }), 0), { key: "h:z", blockTaken: [{ entry: e({ handle: "@z" }), index: 0 }] }).list), false, "unallow with a block to put back");
+  assert.equal(onBoth(L.undoBlock({ v: 1, channels: [e({ handle: "@z" }), e({ handle: "@k" })], words: [] }, { key: "h:k", allowTaken: [{ entry: e({ handle: "@z" }), index: 0 }] })), false, "undoBlock never restores a section entry whose channel is blocked meanwhile");
+  const tampered = { v: 1, channels: [e({ handle: "@x", name: "X" })], words: [], allow: [e({ handle: "@x", name: "X" })] };
+  assert.equal(L.shrinks("block", tampered, L.addChannel(tampered, { handle: "@x", name: "X" }, "card", 4, ON).list), false, "a block of a channel stored on both lists is not refused");
+  assert.equal(L.shrinks("allow", tampered, L.allowChannel(tampered, { handle: "@x", name: "X" }, "list", 4).list), false, "nor an allow");
+  assert.equal(L.listSize(tampered), 1, "a channel on both lists counts once");
+  const bg = loadBackground({ lib: LIB_ON, list: tampered });
+  assert.notEqual(await bg.send({ type: "block", slot: { handle: "@x", name: "X" }, source: "card" }, { id: "shoo-test", tab: { id: 1 } }), null);
+  assert.deepEqual([bg.store.list.channels.length, bg.store.list.allow?.length ?? 0], [1, 0]);
+});
+
+test("code r1 #6: with the flag off, import never checks the section for conflicts", () => {
+  const list = { v: 1, channels: [], words: [], allow: [e({ handle: "@a" })] };
+  const r = L.mergeImport(list, { channels: [{ handle: "@a" }], words: [] }, 1, OFF);
+  assert.deepEqual([r.added.channels, r.conflicts.hidden.count + r.conflicts.allowed.count], [1, 0]);
+});
+
+test("UX r1 W3: a channel in both lists of one file goes to 'Words don't hide' (Channel Blocker's exception wins); conflict lines name up to 3 channels and count the rest", () => {
+  const file = JSON.stringify({ version: "1.0", blockedChannels: ["Both One", "Plain"], excludedChannels: ["Both One", "Only Kept"], blockedVideoTitles: {}, blockedChannelsRegExp: {}, blockedComments: {} });
+  const r = L.mergeImport(L.emptyList(), L.parseImport(file, ON), 1, ON);
+  assert.deepEqual(r.list.channels.map((c) => c.name), ["Plain"]);
+  assert.deepEqual(r.list.allow.map((c) => c.name), ["Both One", "Only Kept"]);
+  assert.deepEqual(r.conflicts, { hidden: { names: [], count: 0 }, allowed: { names: ["Both One"], count: 1 } });
+  const list = { v: 1, channels: ["A", "B", "C", "D", "E"].map((n) => e({ name: `Hidden ${n}` })), words: [], allow: [e({ name: "Kept" })] };
+  const many = L.mergeImport(list, { channels: [{ name: "Kept" }], words: [], allow: ["A", "B", "C", "D", "E"].map((n) => ({ name: `Hidden ${n}` })) }, 1, ON);
+  assert.deepEqual(many.conflicts, { hidden: { names: ["Hidden A", "Hidden B", "Hidden C"], count: 5 }, allowed: { names: ["Kept"], count: 1 } });
 });

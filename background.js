@@ -44,7 +44,7 @@ const PAGE_OPS = {
   import: (m) =>
     mutate(m, (l) => {
       const parsed = L.parseImport(String(m.text ?? ""), L.FEATURES);
-      const merged = L.mergeImport(l, parsed, Date.now());
+      const merged = L.mergeImport(l, parsed, Date.now(), L.FEATURES);
       const one = parsed.format === "lines" && parsed.channels.length === 1 && merged.added.channels === 1 ? L.readAs(parsed.channels[0]) : null;
       return { list: merged.list, report: { format: parsed.format, one, found: parsed.channels.length + parsed.words.length + parsed.allow.length, added: merged.added, idOnly: merged.idOnly, nameOnly: merged.nameOnly, conflicts: merged.conflicts, converted: parsed.converted || 0, namesExact: parsed.namesExact || 0, titlesWhole: parsed.titlesWhole || 0, skipped: parsed.skipped, undo: merged.undo } };
     }).then((r) => ({ ...r.report, hadList: r.raw !== undefined })),
