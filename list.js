@@ -298,16 +298,17 @@ async function init() {
 
 const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong"), empty: () => t("warnEmpty"), tooShort: () => t("warnTooShort") };
 const READ_KIND = { se: (w) => t("readWhole", w), s: (w) => t("readLonger", w), e: (w) => t("readEnd", w), sub: (w) => t("readInside", w) };
-function readingLines(word) {
+function readingLines(word, { plain = false, warn = true } = {}) {
   if (!L.FEATURES.marks) return [];
-  const r = L.readWord(word);
+  const r = L.readWord(word, { plain });
   if (!r) return [];
   const lines = [];
   if (READ_KIND[r.kind]) lines.push(el("p", {}, t("wordReads", READ_KIND[r.kind](r.term))));
-  if (READ_WARN[r.warn]) lines.push(el("p", { class: "warn" }, READ_WARN[r.warn]()));
+  if (warn && READ_WARN[r.warn]) lines.push(el("p", { class: "warn" }, READ_WARN[r.warn]()));
   return lines;
 }
 
+const WARN_AFTER_MS = 500;
 let readingIds = 0;
 function wordReading(word, input) {
   const lines = readingLines(word);
@@ -323,15 +324,30 @@ function addPreview() {
   $("addWordForm").after(box);
   const input = $("addWord");
   input.setAttribute("aria-describedby", `${input.getAttribute("aria-describedby") || ""} addReads`.trim());
-  return () => box.replaceChildren(...readingLines(input.value));
+  let timer = 0;
+  const show = (warn) => box.replaceChildren(...readingLines(input.value, { plain: true, warn }));
+  input.addEventListener("blur", () => {
+    clearTimeout(timer);
+    show(true);
+  });
+  return () => {
+    clearTimeout(timer);
+    show(false);
+    timer = setTimeout(() => show(true), WARN_AFTER_MS);
+  };
 }
 
 function showWord(line) {
-  const filter = $("filter");
-  filter.value = line;
-  filter.dispatchEvent(new Event("input"));
-  const row = [...document.querySelectorAll("#words .row")].find((r) => r.dataset.word === line);
-  row?.querySelector("input")?.focus();
+  const find = () => [...document.querySelectorAll("#words .row")].find((r) => r.dataset.word === line);
+  let row = find();
+  if (!row && $("filter").value) {
+    $("filter").value = "";
+    $("filter").dispatchEvent(new Event("input"));
+    row = find();
+  }
+  if (!row) return;
+  row.scrollIntoView({ block: "center" });
+  row.querySelector(":scope > button")?.focus({ preventScroll: true });
 }
 
 function fineTune() {
