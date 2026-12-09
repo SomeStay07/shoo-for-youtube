@@ -9,7 +9,13 @@
   const EXPORT_FORMAT = "shoo-list";
   const IMPORT_MAX_CHARS = 5_000_000;
   const IMPORT_MAX_ENTRIES = 20_000;
-  const UC = /^UC[\w-]{22}$/;
+  const UC_ID = "UC[\\w-]{22}";
+  const UC = new RegExp(`^${UC_ID}$`);
+  const PATH_FORMS = { handle: "@[^/]+", id: `channel/${UC_ID}`, custom: "c/[^/]+", user: "user/[^/]+" };
+  const pathRoot = (...forms) => new RegExp(`^/(${forms.map((f) => PATH_FORMS[f]).join("|")})(?=/|$)`);
+  const CHANNEL_PAGE_ROOT = pathRoot("handle", "id", "custom", "user");
+  const NAMED_ROOT = pathRoot("handle", "id");
+  const HREF = new RegExp(`^(?:https?://(?:www\\.|m\\.)?youtube\\.com)?/(?:(@[^/?#\\s]+)|channel/(${UC_ID}))(?=$|[/?#])`);
 
   function norm(s) {
     return String(s ?? "")
@@ -28,7 +34,7 @@
   }
 
   function parseChannelHref(href) {
-    const m = /^(?:https?:\/\/(?:www\.|m\.)?youtube\.com)?\/(?:(@[^/?#\s]+)|channel\/(UC[\w-]{22}))(?=$|[/?#])/.exec(String(href ?? "").trim());
+    const m = HREF.exec(String(href ?? "").trim());
     if (!m) return null;
     if (m[2]) return { id: m[2] };
     let handle = m[1];
@@ -636,18 +642,18 @@
     if (p.startsWith("/feed/subscriptions")) return "subs";
     if (p.startsWith("/hashtag/")) return "hashtag";
     if (p === "/playlist") return "playlist";
-    if (/^\/(@[^/]+|channel\/UC[\w-]{22}|c\/[^/]+|user\/[^/]+)(\/|$)/.test(p)) return "channel";
+    if (CHANNEL_PAGE_ROOT.test(p)) return "channel";
     if (p.startsWith("/shorts/")) return "shorts";
     return "other";
   }
 
   function channelOfPath(pathname) {
-    const m = /^\/(@[^/]+|channel\/UC[\w-]{22})(?=\/|$)/.exec(String(pathname || ""));
+    const m = NAMED_ROOT.exec(String(pathname || ""));
     return m ? parseChannelHref(`/${m[1]}`) : null;
   }
 
   function channelRoot(pathname) {
-    const m = /^\/(@[^/]+|channel\/UC[\w-]{22}|c\/[^/]+|user\/[^/]+)(?=\/|$)/.exec(String(pathname || ""));
+    const m = CHANNEL_PAGE_ROOT.exec(String(pathname || ""));
     return m ? m[1].toLowerCase() : null;
   }
 
@@ -815,6 +821,8 @@
     identityMissing,
     reportUrl,
     pageOf,
+    channelOfPath,
+    channelFromText,
     channelOfPage,
     headerSlot,
     channelRoot,
