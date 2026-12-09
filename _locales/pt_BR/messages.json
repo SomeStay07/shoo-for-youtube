@@ -166,7 +166,7 @@
     }
   },
   "shortsStopped": {
-    "message": "O Shoo parou de pular depois de 3 Shorts seguidos da sua lista, para o feed não ficar pulando sem parar. Ele volta a pular depois de um Short de um canal fora da sua lista ou quando você voltar aos Shorts."
+    "message": "O Shoo parou de pular depois de 3 Shorts seguidos de canais da sua lista. Ele volta a pular depois de um Short de um canal fora da sua lista ou quando você abrir os Shorts de novo."
   },
   "report": {
     "message": "Relatar um problema"

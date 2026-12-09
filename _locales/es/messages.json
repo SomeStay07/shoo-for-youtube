@@ -166,7 +166,7 @@
     }
   },
   "shortsStopped": {
-    "message": "Shoo dejó de saltar tras 3 Shorts seguidos de tu lista, para que el feed no salte sin parar. Vuelve a saltar después de un Short de un canal que no está en tu lista o cuando regreses a Shorts."
+    "message": "Shoo dejó de saltar tras 3 Shorts seguidos de canales de tu lista. Vuelve a saltar después de un Short de un canal que no está en tu lista o cuando abras Shorts de nuevo."
   },
   "report": {
     "message": "Informar de un problema"

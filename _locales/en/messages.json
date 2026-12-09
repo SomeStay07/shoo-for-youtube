@@ -166,7 +166,7 @@
     }
   },
   "shortsStopped": {
-    "message": "Shoo stopped skipping after 3 Shorts in a row from your list, so the feed doesn't keep jumping. It starts again after a Short from a channel not on your list, or when you go back to Shorts."
+    "message": "Shoo stopped after 3 Shorts in a row from channels on your list. It skips again after a Short from a channel not on your list, or when you open Shorts again."
   },
   "report": {
     "message": "Report a problem"

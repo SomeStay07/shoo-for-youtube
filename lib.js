@@ -630,17 +630,17 @@
     return confirmed.length ? { report: confirmed, pending: null } : { report: null, pending: missing };
   }
 
-  const SHORTS = Object.freeze({ FAST_MS: 400, DECIDE_MS: 1500, FIRE_MS: 50, MAX_IN_ROW: 3, BROKEN_AFTER: 5, PICK_MS: 5000 });
+  const SHORTS = Object.freeze({ FAST_MS: 400, DECIDE_MS: 1500, FIRE_MS: 50, MAX_IN_ROW: 3, BROKEN_AFTER: 5, MISMATCH_BANG: 2, LATE_MS: 1200, PICK_MS: 5000 });
   const SHORTS_ID = /^\/shorts\/([\w-]+)/;
   const shortsId = (pathname) => SHORTS_ID.exec(String(pathname || ""))?.[1] || null;
   const reelKey = (c) => (c?.handle ? `h:${normHandle(c.handle)}` : c?.id ? `i:${c.id}` : null);
 
-  function reelChannel({ now, since, panelBase = null, panel = null, panelAt = null, bar = null, barFresh = false, ad = false }) {
+  function reelChannel({ now, since, panelBase = null, panel = null, panelAt = null, panelOk = true, bar = null, barFresh = false, barAt = null, barAfter = -Infinity, ad = false }) {
     const late = now - since >= SHORTS.DECIDE_MS;
     if (ad) return late ? { state: "none", ad: true } : { state: "wait" };
-    const p = panel ? parseChannelHref(panel) : null;
+    const p = panelOk && panel ? parseChannelHref(panel) : null;
     if (p && panelAt !== null && panelAt <= since + SHORTS.FAST_MS && reelKey(p) !== reelKey(panelBase ? parseChannelHref(panelBase) : null)) return { state: "known", channel: p, via: "panel" };
-    const b = barFresh && bar ? parseChannelHref(bar) : null;
+    const b = barFresh && bar && (barAt === null || barAt >= barAfter) ? parseChannelHref(bar) : null;
     if (b) return { state: "known", channel: b, via: "bar" };
     return late ? { state: "none", ad: false } : { state: "wait" };
   }
@@ -660,8 +660,12 @@
     return (channel.handle && m.keys.get(reelKey({ handle: channel.handle }))) || (channel.id && m.keys.get(reelKey({ id: channel.id }))) || null;
   }
 
-  function shortsVisit({ picked = null, fromChannel = false, misses = 0 } = {}) {
-    return { picked, fromChannel, spared: null, seen: [], inRow: 0, stopped: false, skipped: 0, misses, mismatches: 0 };
+  function shortsVisit({ picked = null, fromChannel = false, spared = null, misses = 0, mismatches = 0 } = {}) {
+    return { picked, fromChannel, spared, seen: [], inRow: 0, stopped: false, skipped: 0, misses, mismatches, barOnly: false };
+  }
+
+  function shortsLeave(visit, id) {
+    return visit.seen.includes(id) ? visit : { ...visit, seen: [...visit.seen, id] };
   }
 
   function health(prev, next) {
@@ -676,12 +680,12 @@
     v.seen.push(reel.id);
     if (reel.ad) return out("play", "ad");
     if (!reel.channel) {
+      if (reel.uncounted) return out("play", "unknown");
       v.misses = visit.misses + 1;
       return out("play", "unknown", { health: health(visit.misses, v.misses) });
     }
     v.misses = 0;
-    v.mismatches = 0;
-    const h = visit.misses >= SHORTS.BROKEN_AFTER || visit.mismatches >= SHORTS.BROKEN_AFTER ? "good" : null;
+    const h = visit.misses >= SHORTS.BROKEN_AFTER && visit.mismatches < SHORTS.MISMATCH_BANG ? "good" : null;
     const key = reelKey(reel.channel);
     if (reel.picked || reel.id === v.picked) {
       if (v.fromChannel && !v.spared) v.spared = key;
@@ -704,14 +708,14 @@
   }
 
   function shortsCheck(visit, agree) {
-    if (agree) return { visit, health: null };
-    const v = { ...visit, mismatches: visit.mismatches + 1 };
-    return { visit: v, health: v.mismatches >= SHORTS.BROKEN_AFTER ? "bad" : null };
+    if (agree) return { visit: { ...visit, mismatches: 0 }, health: visit.mismatches >= SHORTS.MISMATCH_BANG && visit.misses < SHORTS.BROKEN_AFTER ? "good" : null };
+    const v = { ...visit, mismatches: visit.mismatches + 1, barOnly: true };
+    return { visit: v, health: v.mismatches >= SHORTS.MISMATCH_BANG ? "bad" : null };
   }
 
-  function shortsFire(pending, { urlId, listed, alive, hidden, clicked }) {
+  function shortsFire(pending, { urlId, listed, alive, hidden, clicked, navigating = false }) {
     if (!alive) return "dead";
-    if (urlId !== pending.id) return "moved";
+    if (navigating || urlId !== pending.id) return "moved";
     if (!listed) return "unlisted";
     if (clicked) return "done";
     if (hidden) return "hidden";
@@ -722,15 +726,16 @@
     const bare = (p) => /^\/shorts\/?$/.test(String(p || ""));
     if (click && now - click.at <= SHORTS.PICK_MS) {
       const id = shortsId(click.path);
-      if (id) return { picked: id, fromChannel: pageOf(click.from) === "channel" };
-      if (bare(click.path)) return { picked: null, fromChannel: false };
+      const fromChannel = pageOf(click.from) === "channel";
+      if (id) return { picked: id, fromChannel, spared: fromChannel ? reelKey(channelOfPath(click.from)) : null };
+      if (bare(click.path)) return { picked: null, fromChannel: false, spared: null };
     }
     if (docPath) {
       const id = shortsId(docPath);
-      if (id) return { picked: id, fromChannel: false };
-      if (bare(docPath)) return { picked: null, fromChannel: false };
+      if (id) return { picked: id, fromChannel: false, spared: null };
+      if (bare(docPath)) return { picked: null, fromChannel: false, spared: null };
     }
-    return { picked: "first", fromChannel: false };
+    return { picked: "first", fromChannel: false, spared: null };
   }
 
   function identityMissing(counts) {
@@ -903,6 +908,7 @@
     shortsMatcher,
     reelListed,
     shortsVisit,
+    shortsLeave,
     shortsStep,
     shortsCheck,
     shortsFire,

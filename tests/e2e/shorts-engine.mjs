@@ -11,6 +11,7 @@ const attrs = (html) => /^\s*<ytd-shorts\b([^>]*)>/.exec(html)[1];
 export const reelId = (tag, n) => `${tag}${n}`.padEnd(11, "x").slice(0, 11);
 
 const LAYOUT = `
+html { font-size: 10px; }
 html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
 html[dark] body { background: #0f0f0f; }
 ytd-app { display: block; }
@@ -32,7 +33,7 @@ ytd-shorts #navigation-button-up button, ytd-shorts #navigation-button-down butt
 `;
 
 const ENGINE = `(() => {
-  const E = (window.__eng = { reels: [], i: -1, clicks: [], media: { pause: 0, volumechange: 0, ratechange: 0, seeking: 0 }, scrolls: 0, log: [], opt: { urlMs: 282, panelMs: 20, barMs: 1000, adPanelMs: 40, adBarMs: 65, lingerMs: 0, deadNext: false }, timers: [] });
+  const E = (window.__eng = { reels: [], i: -1, clicks: [], media: { pause: 0, volumechange: 0, ratechange: 0, seeking: 0 }, scrolls: 0, log: [], opt: { urlMs: 282, panelMs: 20, barMs: 1000, adPanelMs: 40, adBarMs: 65, lingerMs: 0, deadNext: false, late: true }, timers: [] });
   const $ = (s) => document.querySelector(s);
   const T = (name) => document.getElementById("snap-" + name);
   const fire = (type) => document.dispatchEvent(new CustomEvent(type, { bubbles: true }));
@@ -122,9 +123,9 @@ const ENGINE = `(() => {
   E.go = (i, how = "user") => {
     const r = E.reels[i];
     if (!r) return false;
-    for (const id of E.timers) clearTimeout(id);
-    E.timers = [];
     const o = { ...E.opt, ...(r.opt || {}) };
+    if (!o.late) for (const id of E.timers) clearTimeout(id);
+    if (!o.late) E.timers = [];
     fire("yt-navigate-start");
     later(o.urlMs - 8, () => fire("yt-navigate-finish"));
     later(o.urlMs, () => {
@@ -189,6 +190,11 @@ const ENGINE = `(() => {
       E.arrive(link.dataset.how);
       return;
     }
+    if (e.target.closest?.("ytd-mini-guide-renderer a")) {
+      e.preventDefault();
+      if (location.pathname.startsWith("/shorts")) E.go(E.i + 1, "guide");
+      return;
+    }
     if (!down && !up) return;
     E.clicks.push({ at: performance.now(), id: E.reels[E.i]?.id, i: E.i, trusted: e.isTrusted, dir: down ? "down" : "up" });
     if (E.opt.deadNext && down) return;
@@ -216,5 +222,5 @@ export function shortsDoc({ reels, opt = {}, start = "shorts", dark = false, sna
   const spa = start !== "shorts";
   const links = spa ? `<div id="spa-start"><a data-how="link" href="/shorts/${reels[0].id}">Short</a><a data-how="guide" href="/shorts/">Shorts</a></div>` : "";
   const templates = Object.entries(SNAPSHOTS).map(([k, v]) => `<template id="snap-${k}">${inner(v)}</template>`).join("");
-  return `<!doctype html><html lang="en"${dark ? " dark" : ""}><head><meta charset="utf-8"><style>${LAYOUT}</style></head><body><ytd-app><ytd-mini-guide-renderer></ytd-mini-guide-renderer><ytd-page-manager>${pre}${links}<ytd-shorts${attrs(base)}${spa ? " hidden" : ""}>${inner(base)}</ytd-shorts></ytd-page-manager></ytd-app>${templates}<script>${ENGINE}\n__eng.init(${JSON.stringify(reels)}, ${JSON.stringify(opt)});</script></body></html>`;
+  return `<!doctype html><html lang="en"${dark ? " dark" : ""}><head><meta charset="utf-8"><style>${LAYOUT}</style></head><body><ytd-app><ytd-mini-guide-renderer><a id="guide-shorts" href="/shorts/" style="display:block;height:56px;font-size:12px">Shorts</a></ytd-mini-guide-renderer><ytd-page-manager>${pre}${links}<ytd-shorts${attrs(base)}${spa ? " hidden" : ""}>${inner(base)}</ytd-shorts></ytd-page-manager></ytd-app>${templates}<script>${ENGINE}\n__eng.init(${JSON.stringify(reels)}, ${JSON.stringify(opt)});</script></body></html>`;
 }

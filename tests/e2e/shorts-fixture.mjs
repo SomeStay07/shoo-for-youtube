@@ -20,13 +20,14 @@ if (process.env.SHORTS_NAIVE === "1") {
   patch("shorts.js", "barFresh: cur.barOk && Boolean(bar) && stamps.get(bar) === cur.epoch", "barFresh: Boolean(bar)");
   patch("shorts.js", "panelAt: cur.panelAt,", "panelAt: null,");
 }
+if (process.env.SHORTS_OLD) for (const file of ["shorts.js", "lib.js"]) writeFileSync(join(EXT, file), execFileSync("git", ["show", `${process.env.SHORTS_OLD}:${file}`], { cwd: ROOT, encoding: "utf8" }));
 for (const red of (process.env.SHORTS_RED || "").split(",").filter(Boolean)) {
-  if (red === "skip") patch("content.js", '    if (page === "shorts") return;\n', "");
+  if (red === "skip") patch("content.js", '    if (page === "shorts" && L.FEATURES.shortsSkip) return;\n', "");
   else if (red === "announce") patch("shorts.js", "    announce();\n  }\n\n  function open(", "  }\n\n  function open(");
   else throw new Error(`unknown SHORTS_RED ${red}`);
 }
 const FEATURES = /FEATURES = Object\.freeze\((\{[^)]*\})\)/.exec(readFileSync(join(EXT, "lib.js"), "utf8"))[1];
-check(`(note) build ${process.env.SHORTS_NAIVE === "1" ? "NAIVE (bar read at the URL change, no freshness, no panel)" : "as shipped + test hooks"}${process.env.SHORTS_RED ? `, RED without: ${process.env.SHORTS_RED}` : ""}; flags ${FEATURES}`, true);
+check(`(note) build ${process.env.SHORTS_NAIVE === "1" ? "NAIVE (bar read at the URL change, no freshness, no panel)" : process.env.SHORTS_OLD ? `RED: shorts.js + lib.js from ${process.env.SHORTS_OLD}` : "as shipped + test hooks"}; engine: late renders of the previous reel land after the next navigate-start${process.env.SHORTS_RED ? `, RED without: ${process.env.SHORTS_RED}` : ""}; flags ${FEATURES}`, true);
 if (!/shortsSkip: true/.test(FEATURES)) {
   check("shortsSkip is off in this build: shorts.js returns before creating anything (flags-off covers the rest)", true);
   process.exit(0);
@@ -240,6 +241,91 @@ const before = await storageSnap();
 }
 
 {
+  const reels = R("Y", [["@farm"], ["@ok", { opt: { panelMs: 300 } }], ["@ok"]]);
+  await open("https://www.youtube.com/?shoo=flick", { reels, start: "home", opt: { barMs: 1000, late: true } });
+  await page.click('#spa-start a[data-how="guide"]');
+  await until(() => eng().then((e) => e.i), (i) => i === 0, 3000, 20);
+  await sleep(250);
+  await user(1);
+  await sleep(3500);
+  const e = await eng();
+  tally(e);
+  check("review #2: a fast flick off the arrival reel (@farm, listed, not yet judged); its late panel (700 ms) and bar (1000 ms) land after the next reel's navigate-start: the next reel (@ok) is not skipped", shooClicks(e).length === 0 && e.i === 1, { clicks: shooClicks(e), at: e.id, log: (await shoo()).log.slice(-4) });
+}
+
+{
+  const reels = R("P", [["@ok"], ["@farm"], ["@ok"], ["@ok"]]);
+  await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels, opt: { barMs: 30 } });
+  await sleep(1500);
+  await page.evaluate(() => {
+    __eng.reels[1].after = () => setTimeout(() => __eng.go(2, "user"), 40);
+  });
+  await user(1);
+  await sleep(2500);
+  const e = await eng();
+  tally(e);
+  check("review #3: the user moves on 40 ms after Shoo judged a listed reel (before the 50 ms press): no Next on top, one jump only", shooClicks(e).length === 0 && e.id === reels[2].id, { clicks: shooClicks(e), at: e.id });
+}
+
+{
+  const reels = R("Q", [["@ok"], ["@farm", { opt: { panel: false } }], ["@ok"]]);
+  await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels, opt: { barMs: 1000 } });
+  await sleep(1500);
+  await user(1);
+  await sleep(400);
+  await user(1);
+  await sleep(1800);
+  await user(-1);
+  await sleep(2500);
+  const e = await eng();
+  tally(e);
+  check("review #4: a listed reel left before it was judged, then reached again by going back up: never skipped", shooClicks(e).length === 0 && e.id === reels[1].id, { clicks: shooClicks(e), at: e.id, moves: e.log.map((l) => `${l.how}:${l.id.slice(0, 2)}`) });
+}
+
+{
+  const reels = R("K0", [[null], ["@farm"], ["@spam"], ["@ok"]]).map((r, i) => (i === 0 ? { id: r.id, missing: true } : r));
+  await open("https://www.youtube.com/@farm/shorts?shoo=k0", { reels, start: "channel", opt: { barMs: 30 } });
+  await page.click('#spa-start a[data-how="link"]');
+  const e = await drive(reels.length - 1);
+  tally(e);
+  check("review #6: opened from @farm's channel page and the first reel's channel never read: @farm is still spared, @spam is skipped", JSON.stringify(shooClicks(e)) === JSON.stringify([reels[2].id]), { clicks: shooClicks(e) });
+}
+
+{
+  const tab = await tabId();
+  const reels = R("S", [["@ok"], ["@ok"], ["@ok"], ["@ok"], ["@ok"], ["@ok"], ["@ok"]]).map((r, i) => (i ? { ...r, opt: { urlMs: 3500 } } : r));
+  await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels, opt: { barMs: 1000 } });
+  await sleep(1500);
+  for (let i = 1; i < reels.length; i++) {
+    await user(1);
+    await sleep(3500 + 2000);
+  }
+  const h = await health(tab);
+  const s = await shoo();
+  const judged = s.log.filter((l) => l.act);
+  check("review #9: navigations slower than 3 s (same channel, panel unchanged): reels are still judged by their new bar and no false '!'", h.badge !== "!" && judged.filter((l) => l.via === "bar").length >= 5, { badge: h.badge, judged: judged.map((l) => `${l.via}:${l.why}`) });
+}
+
+{
+  const reels = R("G4", [["@farm"], ["@farm"], ["@farm"], ["@farm"], ["@farm"], ["@ok"]]);
+  await open("https://www.youtube.com/shorts/", { reels, opt: { barMs: 30 } }, { after: () => __eng.arrive("bare") });
+  await drive(3);
+  await page.click("ytd-mini-guide-renderer a#guide-shorts");
+  const e = await drive(5);
+  tally(e);
+  const n = e.notices.filter((x) => x.on);
+  check("F5: after the stop, opening Shorts again from the guide starts a new visit: the next listed reel is skipped with the full notice", JSON.stringify(shooClicks(e)) === JSON.stringify([1, 2, 3, 5].map((k) => reels[k - 1].id)) && n.at(-1)?.kind === "first", { clicks: shooClicks(e), notices: n.map((x) => x.kind) });
+}
+
+{
+  const reels = R("R", [["@ok"]]);
+  await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels });
+  await sleep(1200);
+  const live = await page.evaluate(() => [...document.querySelectorAll(".shoo-toast")].map((t) => ({ role: t.getAttribute("role"), live: t.getAttribute("aria-live"), text: t.textContent, on: t.classList.contains("shoo-on") })));
+  check("F6: the empty live region exists from the start of the visit, before any notice", live.length === 1 && live[0].live === "polite" && live[0].role === "status" && live[0].text === "" && !live[0].on, live);
+}
+
+{
   const tab = await tabId();
   const reels = Array.from({ length: 7 }, (_, i) => ({ id: reelId("W", i + 1), missing: true }));
   await open("https://www.youtube.com/shorts/", { reels, opt: { barMs: 30 } });
@@ -389,6 +475,7 @@ for (const [w, h, dark] of [[1280, 800, false], [1280, 800, true], [1000, 700, f
       return { toast: r(".shoo-toast"), reel: r("ytd-shorts #reel-overlay-container"), up: r("#navigation-button-up"), down: r("#navigation-button-down"), guide: r("ytd-mini-guide-renderer"), inReel: t.classList.contains("shoo-in-reel"), text: t.textContent, lines: Math.round(t.getBoundingClientRect().height / 20) };
     });
     const hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    if (kind === "first") geo.push({ w, h, dark, kind: "first-text", inReel: g.inReel, ok: g.text === msg("shortSkippedFirst", "@shoodemo") });
     const ok = g.inReel ? g.toast.left >= g.reel.left && g.toast.right <= g.reel.right && g.toast.top >= g.reel.top + 52 && !hit(g.toast, g.up) && !hit(g.toast, g.down) : !hit(g.toast, g.reel) && !hit(g.toast, g.up) && !hit(g.toast, g.down) && !hit(g.toast, g.guide);
     geo.push({ w, h, dark, kind, ok, inReel: g.inReel, toast: g.toast });
     const file = join(SHOTS, `s1-${kind}-${w}x${h}-${dark ? "dark" : "light"}.png`);

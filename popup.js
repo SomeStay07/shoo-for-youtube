@@ -66,7 +66,7 @@ async function renderHere(tab, list) {
     return;
   }
   if (!res.count) {
-    if ((list.channels.length || list.words.length) && !/^https:\/\/www\.youtube\.com\/shorts(?:[/?#]|$)/.test(tab.url)) node.append(el("p", { id: "nothing", class: "muted" }, t("popupNothingHere")));
+    if ((list.channels.length || list.words.length) && !(L.FEATURES.shortsSkip && /^https:\/\/www\.youtube\.com\/shorts(?:[/?#]|$)/.test(tab.url))) node.append(el("p", { id: "nothing", class: "muted" }, t("popupNothingHere")));
     return;
   }
   node.append(

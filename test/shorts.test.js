@@ -5,7 +5,7 @@ const path = require("node:path");
 const L = require("../lib.js");
 
 const root = path.join(__dirname, "..");
-const { FAST_MS, DECIDE_MS, MAX_IN_ROW, BROKEN_AFTER, PICK_MS } = L.SHORTS;
+const { FAST_MS, DECIDE_MS, MAX_IN_ROW, PICK_MS } = L.SHORTS;
 const list = (channels, extra = {}) => ({ v: 1, channels: channels.map((c) => ({ added: 1, source: "card", ...c })), words: ["farm"], ...extra });
 const M = L.shortsMatcher(list([{ handle: "@farm", name: "Farm" }, { handle: "@spam" }, { name: "Only A Name" }, { id: "UCaaaaaaaaaaaaaaaaaaaaaa" }]));
 const farm = { handle: "@farm" };
@@ -22,7 +22,7 @@ function play(visit, reels, m = M) {
 }
 
 test("timing constants: 400 ms fast window, 1500 ms decision timeout, stop after 3, '!' after 5", () => {
-  assert.deepEqual([FAST_MS, DECIDE_MS, MAX_IN_ROW, BROKEN_AFTER], [400, 1500, 3, 5]);
+  assert.deepEqual([FAST_MS, DECIDE_MS, MAX_IN_ROW, L.SHORTS.BROKEN_AFTER], [400, 1500, 3, 5]);
   assert.ok(Object.isFrozen(L.SHORTS));
 });
 
@@ -155,13 +155,54 @@ test("H1-01/H1-02/H1-03: '!' after 5 non-ad reels in a row with no channel; ads 
   assert.equal(r.visit.misses, 0);
 });
 
-test("H1: a bar that disagrees with the panel decision counts as a bad read, never as a second action", () => {
-  let v = play(L.shortsVisit(), [{ id: "1", channel: ok }]).visit;
-  for (let i = 0; i < BROKEN_AFTER - 1; i++) v = L.shortsCheck(v, false).visit;
-  assert.equal(L.shortsCheck(v, true).health, null, "agreement changes nothing");
-  const bad = L.shortsCheck(v, false);
-  assert.equal(bad.health, "bad");
-  assert.equal(bad.visit.mismatches, BROKEN_AFTER);
+test("review #1: the mismatch alarm replayed in runtime order (step, then the bar's cross-check, per reel): a later reel's step doesn't wipe it; 1 mismatch turns the panel off for the visit; 2 raise '!'; a matching check clears", () => {
+  let v = L.shortsVisit();
+  const reel = (id, agree) => {
+    const s = L.shortsStep(v, { id, channel: ok, ad: false, picked: false }, M);
+    v = s.visit;
+    const c = L.shortsCheck(v, agree);
+    v = c.visit;
+    return [s.health, c.health];
+  };
+  assert.deepEqual(reel("a", false), [null, null]);
+  assert.equal(v.barOnly, true, "after one mismatch the panel isn't trusted for the rest of the visit");
+  assert.deepEqual(reel("b", true), [null, null], "a matching check resets the count");
+  assert.equal(v.mismatches, 0);
+  reel("c", false);
+  assert.equal(v.mismatches, 1, "the next reel's step left the count alone");
+  assert.deepEqual(reel("d", false), [null, "bad"], "the 2nd mismatch in a row raises '!'");
+  assert.deepEqual(reel("e", true), [null, "good"], "a matching check clears it");
+  const next = L.shortsVisit({ misses: 0, mismatches: 1 });
+  assert.equal(next.barOnly, false, "a new visit tries the panel again");
+  assert.equal(next.mismatches, 1, "the count carries over like misses");
+  assert.equal(L.MISMATCH_BANG ?? L.SHORTS.MISMATCH_BANG, 2);
+});
+
+test("review #2: after an undecided, ad or no-channel reel the next one is judged strictly: no panel path, and only a bar node first seen after the previous reel's late-render window", () => {
+  const base = { since: 1000, now: 1100, panelBase: "/@x", panel: "/@farm", panelAt: 1020, bar: "/@farm/shorts", barFresh: true };
+  assert.equal(L.reelChannel({ ...base, panelOk: false, barAt: 1050, barAfter: 1600 }).state, "wait", "a late panel and a late bar of the previous reel are both ignored");
+  assert.deepEqual(L.reelChannel({ ...base, now: 2100, panelOk: false, panel: "/@x", panelAt: null, bar: "/@ok/shorts", barAt: 2000, barAfter: 1600 }).channel, { handle: "@ok" }, "a bar first seen after the window counts");
+  assert.equal(L.reelChannel({ ...base, panelOk: false, barAt: 1050, barAfter: 1600, now: 2500 }).state, "none");
+  assert.equal(L.SHORTS.LATE_MS, 1200);
+});
+
+test("review #9: a reel judged without a fair chance (strict or bar not allowed) that ends with no channel is not a miss", () => {
+  let v = L.shortsVisit();
+  for (let i = 0; i < 8; i++) v = L.shortsStep(v, { id: `u${i}`, channel: null, uncounted: true }, M).visit;
+  assert.equal(v.misses, 0);
+});
+
+test("review #4: a reel left before it was judged counts as seen, so going back up never skips it", () => {
+  let v = L.shortsLeave(L.shortsVisit(), "x");
+  const s = L.shortsStep(v, { id: "x", channel: farm, ad: false, picked: false }, M);
+  assert.deepEqual([s.act, s.why], ["play", "seen"]);
+  assert.equal(L.shortsLeave(v, "x").seen.length, 1);
+});
+
+test("review #6: opened from @farm's channel page, @farm is spared even if the first reel's channel was never read", () => {
+  let v = L.shortsVisit({ picked: "a", fromChannel: true, spared: "h:farm" });
+  v = L.shortsStep(v, { id: "a", channel: null }, M).visit;
+  assert.deepEqual(L.shortsStep(v, { id: "b", channel: farm }, M).act, "play");
 });
 
 test("S1-04..S1-08: at fire time the click needs the same id in the URL, the channel still listed, a live extension and a visible tab; one click per id", () => {
@@ -173,19 +214,20 @@ test("S1-04..S1-08: at fire time the click needs the same id in the URL, the cha
   assert.equal(L.shortsFire(p, { ...good, alive: false }), "dead", "S1-06");
   assert.equal(L.shortsFire(p, { ...good, hidden: true }), "hidden", "S1-07");
   assert.equal(L.shortsFire(p, { ...good, clicked: true }), "done", "S1-08: never a second click");
+  assert.equal(L.shortsFire(p, { ...good, navigating: true }), "moved", "review #3: a navigation started after the decision: no Next on top of it");
 });
 
 test("G1 arrival: a click on a /shorts/<id> link or a full load of /shorts/<id> picks that reel; the guide entry or bare /shorts lets YouTube pick; unknown arrivals spare the first reel", () => {
   const now = 10_000;
-  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/abcdefghijk", from: "/results", at: now - 300 } }), { picked: "abcdefghijk", fromChannel: false });
-  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/abcdefghijk", from: "/@farm/shorts", at: now - 300 } }), { picked: "abcdefghijk", fromChannel: true });
-  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/", from: "/", at: now - 300 } }), { picked: null, fromChannel: false });
-  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts", from: "/watch", at: now - 300 } }), { picked: null, fromChannel: false });
-  assert.deepEqual(L.shortsArrival({ now, docPath: "/shorts/abcdefghijk" }), { picked: "abcdefghijk", fromChannel: false });
-  assert.deepEqual(L.shortsArrival({ now, docPath: "/shorts/" }), { picked: null, fromChannel: false });
-  assert.deepEqual(L.shortsArrival({ now }), { picked: "first", fromChannel: false });
-  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/", from: "/", at: now - PICK_MS - 1 } }), { picked: "first", fromChannel: false }, "an old click says nothing");
-  assert.deepEqual(L.shortsArrival({ now, click: { path: "/@farm", from: "/", at: now - 100 } }), { picked: "first", fromChannel: false }, "a click on something else says nothing");
+  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/abcdefghijk", from: "/results", at: now - 300 } }), { picked: "abcdefghijk", fromChannel: false, spared: null });
+  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/abcdefghijk", from: "/@farm/shorts", at: now - 300 } }), { picked: "abcdefghijk", fromChannel: true, spared: "h:farm" });
+  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/", from: "/", at: now - 300 } }), { picked: null, fromChannel: false, spared: null });
+  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts", from: "/watch", at: now - 300 } }), { picked: null, fromChannel: false, spared: null });
+  assert.deepEqual(L.shortsArrival({ now, docPath: "/shorts/abcdefghijk" }), { picked: "abcdefghijk", fromChannel: false, spared: null });
+  assert.deepEqual(L.shortsArrival({ now, docPath: "/shorts/" }), { picked: null, fromChannel: false, spared: null });
+  assert.deepEqual(L.shortsArrival({ now }), { picked: "first", fromChannel: false, spared: null });
+  assert.deepEqual(L.shortsArrival({ now, click: { path: "/shorts/", from: "/", at: now - PICK_MS - 1 } }), { picked: "first", fromChannel: false, spared: null }, "an old click says nothing");
+  assert.deepEqual(L.shortsArrival({ now, click: { path: "/@farm", from: "/", at: now - 100 } }), { picked: "first", fromChannel: false, spared: null }, "a click on something else says nothing");
 });
 
 test("surfaces: shorts and comments join SURFACES only with their flags on (H1-07)", () => {
@@ -248,4 +290,9 @@ test("gates: the shorts fixture and live runs are in the fast e2e suite, the /sh
   assert.match(run, /\["shorts-live", "S1\.3"/);
   assert.match(run, /\["perf-shorts", "S1\.6"/);
   assert.match(fs.readFileSync(path.join(root, "tests/e2e/perf-shorts.mjs"), "utf8"), /^const MAX_SHARE = 0\.03;$/m);
+});
+
+test("review #7/#8: content.js stays quiet on /shorts/ and the popup drops 'Nothing hidden' there only when shortsSkip is on", () => {
+  assert.match(fs.readFileSync(path.join(root, "content.js"), "utf8"), /\n    if \(page === "shorts" && L\.FEATURES\.shortsSkip\) return;\n/);
+  assert.match(fs.readFileSync(path.join(root, "popup.js"), "utf8"), /L\.FEATURES\.shortsSkip && \/\^https:/);
 });

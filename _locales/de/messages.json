@@ -166,7 +166,7 @@
     }
   },
   "shortsStopped": {
-    "message": "Shoo überspringt nach 3 Short-Videos in Folge von deiner Liste nicht mehr, damit der Feed nicht ständig springt. Wieder ab einem Short-Video eines Kanals, der nicht auf deiner Liste steht, oder wenn du zu Shorts zurückkehrst."
+    "message": "Shoo hört nach 3 Short-Videos in Folge von Kanälen auf deiner Liste auf zu überspringen. Es macht weiter ab einem Short-Video von einem Kanal außerhalb deiner Liste oder wenn du Shorts neu öffnest."
   },
   "report": {
     "message": "Problem melden"
