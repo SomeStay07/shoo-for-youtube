@@ -20,14 +20,19 @@ if (process.env.SHORTS_NAIVE === "1") {
   patch("shorts.js", "barFresh: cur.barOk && Boolean(bar) && stamps.get(bar) === cur.epoch", "barFresh: Boolean(bar)");
   patch("shorts.js", "panelAt: cur.panelAt,", "panelAt: null,");
 }
+for (const red of (process.env.SHORTS_RED || "").split(",").filter(Boolean)) {
+  if (red === "skip") patch("content.js", '    if (page === "shorts") return;\n', "");
+  else throw new Error(`unknown SHORTS_RED ${red}`);
+}
 const FEATURES = /FEATURES = Object\.freeze\((\{[^)]*\})\)/.exec(readFileSync(join(EXT, "lib.js"), "utf8"))[1];
-check(`(note) build ${process.env.SHORTS_NAIVE === "1" ? "NAIVE (bar read at the URL change, no freshness, no panel)" : "as shipped + test hooks"}; flags ${FEATURES}`, true);
+check(`(note) build ${process.env.SHORTS_NAIVE === "1" ? "NAIVE (bar read at the URL change, no freshness, no panel)" : "as shipped + test hooks"}${process.env.SHORTS_RED ? `, RED without: ${process.env.SHORTS_RED}` : ""}; flags ${FEATURES}`, true);
 if (!/shortsSkip: true/.test(FEATURES)) {
   check("shortsSkip is off in this build: shorts.js returns before creating anything (flags-off covers the rest)", true);
   process.exit(0);
 }
 
 const SHOTS = join(OUT, "v0.2.0");
+const L_HEALTH_WAIT = 7500;
 mkdirSync(SHOTS, { recursive: true });
 const ctx = await launch({ name: "shorts-fixture", ext: EXT, width: 1280, height: 800, colorScheme: "light" });
 await closeWelcome(ctx);
@@ -231,6 +236,32 @@ const before = await storageSnap();
   check("H1-01: the 5th non-ad reel in a row with no channel raises '!' for the shorts surface, and it stays up on the following misses", [5, 6, 7, 8, 9].every((i) => at(i)?.badge === "!" && JSON.stringify(at(i)?.entry?.missing) === '["shorts"]'), states.map((s) => `${s.i}:${s.badge}:${JSON.stringify(s.entry?.missing ?? null)}`));
   check("H1-08: the popup names the Shorts feed and the report link carries page and surface 'shorts'", popupBang && !popupBang.hidden && popupBang.text === msg("popupBroken", msg("surfaceShorts")) && /entry\.820481797=shorts/.test(popupBang.href) && /entry\.593235433=shorts/.test(popupBang.href), popupBang);
   check("H1-03: the next good read clears '!' (and it stays clear)", [10, 11].every((i) => at(i) && at(i).badge !== "!" && (!at(i).entry || at(i).entry.missing.length === 0)), states.slice(-2));
+}
+
+{
+  const tab = await tabId();
+  const reels = Array.from({ length: 7 }, (_, i) => ({ id: reelId("W", i + 1), missing: true }));
+  await open("https://www.youtube.com/shorts/", { reels, opt: { barMs: 30 } });
+  const cdp = await ctx.context.newCDPSession(page);
+  const contexts = [];
+  cdp.on("Runtime.executionContextCreated", (ev) => contexts.push(ev.context));
+  await cdp.send("Runtime.enable");
+  await sleep(200);
+  const iso = contexts.filter((c) => c.auxData?.type === "isolated" && String(c.name).startsWith("Shoo for YouTube")).pop();
+  const inShoo = (expression) => cdp.send("Runtime.evaluate", { contextId: iso.id, expression, returnByValue: true }).then((r) => r.result?.value);
+  await inShoo('Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); true');
+  await page.evaluate(() => __eng.arrive("bare"));
+  await sleep(2300);
+  for (let i = 1; i < 6; i++) {
+    await user(1);
+    await sleep(2000);
+  }
+  const raised = await health(tab);
+  await inShoo("delete document.hidden; true");
+  await sleep(L_HEALTH_WAIT);
+  const after = await health(tab);
+  await cdp.send("Runtime.disable").catch(() => {});
+  check("H1: a shorts '!' survives content.js's health tick on /shorts/ (content.js's first tick runs after the '!', no reel change in between)", Boolean(iso) && raised.badge === "!" && after.badge === "!" && JSON.stringify(after.entry?.missing) === '["shorts"]', { raised, after });
 }
 
 {
