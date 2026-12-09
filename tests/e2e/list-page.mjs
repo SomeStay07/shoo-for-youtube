@@ -44,10 +44,15 @@ await page.waitForFunction(() => document.body.dataset.ready === "1");
 const load = await page.evaluate(() => ({ getMs: Number(document.body.dataset.getMs), loadMs: Number(document.body.dataset.loadMs), rows: document.querySelectorAll("#channels .row").length, words: document.querySelectorAll("#words .row").length, first: document.querySelector("#channels .row .name")?.textContent }));
 check("list page with 5,000 + 500: storage read under 50 ms, every row rendered, newest first", load.getMs < 50 && load.rows === 5000 && load.words === 500 && load.first === "Some Channel Name 4999 – Official", load);
 check("list page full render time (reported, no threshold in the spec)", true, `${load.loadMs} ms`);
+const i18nAt = () => page.evaluate(() => ({ h1: document.querySelector("h1")?.textContent ?? null, button: document.querySelector("#channels .row button")?.textContent ?? null, get: chrome.i18n.getMessage("unhideChannel"), ui: chrome.i18n.getUILanguage(), sinceLoad: Math.round(performance.now()) }));
+const i18n0 = await i18nAt();
+check("list page strings are there right after load (heading, a row's button, getMessage)", i18n0.h1 === ctx.msg("listTitle") && i18n0.button === ctx.msg("unhideChannel") && i18n0.get === ctx.msg("unhideChannel"), i18n0);
 
 await setList(ctx, { v: 1, channels: [{ handle: "@AAA", name: "Alpha Channel", added: 3, source: "card" }, { id: "UCabcdefghijklmnopqrstuv", added: 2, source: "import" }, { name: "Gamma Name", added: 1, source: "sidebar" }], words: ["alpha", "beta"] });
 await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 3, 3000);
 const rows = await page.evaluate(() => [...document.querySelectorAll("#channels .row")].map((r) => ({ name: r.querySelector(".name")?.textContent, link: r.querySelector("a")?.getAttribute("href") || null, button: r.querySelector("button")?.textContent })));
+const i18n1 = await i18nAt();
+if (rows.some((r) => !r.button)) check("diagnostic: strings went empty after a storage-driven redraw", false, { before: i18n0, now: i18n1 });
 check("rows: name, @handle or id linking to the channel, Unhide; ID-only row says the name comes later", rows[0].name === "Alpha Channel" && rows[0].link === "https://www.youtube.com/@AAA" && rows[1].name === ctx.msg("listIdOnlyRow") && rows[1].link === "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv" && rows[2].link === null && rows[0].button === ctx.msg("unhideChannel"), rows);
 
 await page.fill("#filter", "gamma");

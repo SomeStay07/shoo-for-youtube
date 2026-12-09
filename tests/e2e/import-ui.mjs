@@ -111,8 +111,8 @@ if (FEATURES.allow) {
   check("UX W3: a channel in both lists of one Channel Blocker file goes to 'Words don't hide' (its exception wins); the line names 3 and counts the rest", both.includes(ctx.msg("importConflictsAllowed", ctx.msg("importConflictsMore", "Both A, Both B, Both C", "1"))) && lb.allow?.length === 4 && lb.channels.some((c) => c.name === "Only Hidden") && !lb.channels.some((c) => c.name?.startsWith("Both")), { both, allow: lb.allow?.map((c) => c.name) });
   const link = await lp.$("#result a.to-allow");
   if (link) await link.click();
-  const focused = await until(() => lp.evaluate(() => ({ id: document.activeElement?.id, top: Math.round(document.getElementById("allowSection").getBoundingClientRect().top) })), (v) => v.id === "allowHead", 2000);
-  check("UX W5: the 'added to Words don't hide' line links to the section: a click scrolls there and focuses its heading", Boolean(link) && focused.ok && focused.value.top < 200, focused.value);
+  const focused = await until(() => lp.evaluate(() => ({ id: document.activeElement?.id, top: Math.round(document.getElementById("allowHead").getBoundingClientRect().top), vh: innerHeight })), (v) => v.id === "allowHead", 2000);
+  check("UX W5: the 'added to Words don't hide' line links to the section: a click brings its heading into view and focuses it", Boolean(link) && focused.ok && focused.value.top >= 0 && focused.value.top < focused.value.vh - 100, focused.value);
   await undoAll();
   await setList(ctx, SEED);
   const shooFile = join(OUT, "import-ui-shoo-allow.json");

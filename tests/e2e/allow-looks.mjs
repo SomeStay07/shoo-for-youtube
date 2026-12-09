@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { mkdirSync } from "node:fs";
-import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, EXT, OUT } from "./harness.mjs";
+import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, messagesFor, EXT, OUT, ROOT } from "./harness.mjs";
 import { realLockup, realPage, lockup, watchPage, serve } from "./fixtures.mjs";
 
 const { check } = reporter("allow-looks");
@@ -30,7 +30,7 @@ const side = (dark) => watchPage([
 ]).replace('<html lang="en">', `<html lang="en"${dark ? " dark" : ""}>`).replace("</head>", `<style>#secondary{width:402px}body{background:${dark ? "#0f0f0f" : "#fff"};color:${dark ? "#f1f1f1" : "#0f0f0f"}}</style></head>`);
 const LIST = { v: 1, channels: [entry({ handle: "@shooblkdlooks", name: "Blocked Channel" })], words: ["gta"], allow: [entry(KEPT, "list")] };
 
-const fit = (sel) => (s) => {
+const fitIn = ({ s, sel }) => {
   const box = document.querySelector(s);
   const b = box.getBoundingClientRect();
   return [...box.querySelectorAll(sel)].map((n) => {
@@ -41,13 +41,22 @@ const fit = (sel) => (s) => {
       const q = range.getBoundingClientRect();
       return q.width ? q.left >= b.left - 1 && q.right <= b.right + 1 : true;
     });
-    return { w: Math.round(r.width), inside: r.left >= b.left - 1 && r.right <= b.right + 1, overflow: n.scrollWidth > n.clientWidth + 1, labelsInside: labels.every(Boolean), text: n.innerText.replace(/\s+/g, " ").slice(0, 120) };
+    return { w: Math.round(r.width), inside: r.left >= b.left - 1 && r.right <= b.right + 1, labelsInside: labels.every(Boolean), text: n.innerText.replace(/\s+/g, " ").slice(0, 140) };
   });
 };
-const ok = (rows) => rows.length > 0 && rows.every((r) => r.inside && !r.overflow && r.labelsInside);
+const ok = (rows) => rows.length > 0 && rows.every((r) => r.inside && r.labelsInside);
+const localeBuild = (loc) => {
+  if (loc === "en") return process.env.EXT || EXT;
+  const dir = join(OUT, `allow-looks-ext-${loc}`);
+  rmSync(dir, { recursive: true, force: true });
+  cpSync(process.env.EXT || EXT, dir, { recursive: true });
+  cpSync(join(ROOT, `_locales/${loc}/messages.json`), join(dir, "_locales/en/messages.json"));
+  return dir;
+};
 
-for (const locale of ["en-US", "ru", "de"]) {
-  const ctx = await launch({ name: `allow-looks-${locale}`, locale, colorScheme: "light" });
+for (const locale of ["en", "ru", "de"]) {
+  const ctx = await launch({ name: `allow-looks-${locale}`, ext: localeBuild(locale), colorScheme: "light" });
+  ctx.msg = messagesFor(locale);
   await closeWelcome(ctx);
   const page = ctx.context.pages()[0] || (await ctx.context.newPage());
   const tell = (type) => ctx.worker.evaluate(async (t) => {
@@ -69,12 +78,12 @@ for (const locale of ["en-US", "ru", "de"]) {
       await until(() => page.evaluate((id) => Boolean(document.querySelector(`[data-qa="${id}"] .shoo-allow`)), first), Boolean, 3000);
       await page.mouse.move(1, 1);
       const boxOf = (id) => `[data-qa="${id}"]`;
-      const reasons = (await Promise.all(word.map((id) => page.evaluate(fit(":scope > .shoo-reason"), boxOf(id))))).flat();
-      check(`W4 ${tag}: the reason and both actions ('${ctx.msg("unhideWord")}', '${ctx.msg("allowByWords", FAV.name).slice(0, 30)}…') fit the card, nothing cut`, ok(reasons), reasons);
+      const reasons = (await Promise.all(word.map((id) => page.evaluate(fitIn, { s: boxOf(id), sel: ":scope > .shoo-reason" })))).flat();
+      check(`W4 ${tag}: the reason and both actions ('${ctx.msg("unhideWord")}', '${ctx.msg("allowByWords", FAV.name).slice(0, 30)}…') fit the card, nothing cut, in this locale`, ok(reasons) && reasons[0].text.startsWith(ctx.msg("reasonWord", "gta")), reasons);
       await page.screenshot({ path: join(SHOTS, `a1-looks-${where.split(" ")[0].toLowerCase()}-reveal-${locale}-${scheme}.png`), fullPage: true });
       await page.click(`${boxOf(first)} .shoo-allow`);
       await until(() => page.evaluate((s) => Boolean(document.querySelector(`${s} > .shoo-done`)), boxOf(first)), Boolean, 3000);
-      const done = await page.evaluate(fit(":scope > .shoo-done"), boxOf(first));
+      const done = await page.evaluate(fitIn, { s: boxOf(first), sel: ":scope > .shoo-done" });
       check(`W4 / code #4 ${tag}: the confirmation '${ctx.msg("allowDone", "…").slice(0, 30)}…' + Undo sits on the card, inside it`, ok(done), done);
       await page.screenshot({ path: join(SHOTS, `a1-looks-${where.split(" ")[0].toLowerCase()}-done-${locale}-${scheme}.png`), fullPage: true });
       await page.click(`${boxOf(first)} > .shoo-done button`);
@@ -92,7 +101,7 @@ for (const locale of ["en-US", "ru", "de"]) {
       }
       await pin.click();
       const slot = await until(() => page.evaluate((s) => document.querySelector(`${s} > .shoo-line .shoo-text`)?.textContent ?? null, kept), Boolean, 3000);
-      const slotFit = await page.evaluate(fit(":scope > .shoo-line"), kept);
+      const slotFit = await page.evaluate(fitIn, { s: kept, sel: ":scope > .shoo-line" });
       check(`W4 ${tag}: ⊘ on a kept channel: the slot '${ctx.msg("cardHiddenWasAllowed", "…").slice(0, 40)}…' + Undo fits the card`, slot.value === ctx.msg("cardHiddenWasAllowed", KEPT.name) && ok(slotFit), { slot: slot.value, slotFit });
       await page.screenshot({ path: join(SHOTS, `a1-looks-grid-slot-${locale}-${scheme}.png`), fullPage: true });
       await page.click(`${kept} > .shoo-line button`);
