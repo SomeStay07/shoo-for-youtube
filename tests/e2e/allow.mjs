@@ -121,7 +121,7 @@ await page.mouse.move(1, 1);
 await shot("reveal-after");
 
 await page.click('[data-qa="a1aaaaaaaaa"] > .shoo-done button');
-const undone = await until(async () => ({ s: await state(), list: await getList(ctx) }), (v) => v.s.a1.hide === "word" && v.s.a2.hide === "word", 3000);
+const undone = await until(async () => ({ s: await state(), list: await getList(ctx) }), (v) => v.s.a1.hide === "word" && v.s.a2.hide === "word" && !v.list.allow?.some((c) => c.handle === FAV.handle), 3000);
 check("A1-05: Undo removes the entry and those cards are hidden (dimmed) again", undone.ok && !undone.value.list.allow?.some((c) => c.handle === FAV.handle) && undone.value.s.a1.done === null && undone.value.s.a1.allowButton === ctx.msg("allowByWords", FAV.name), { list: undone.value.list.allow, a1: undone.value.s.a1 });
 
 await page.click('[data-qa="a5aaaaaaaaa"] .shoo-reason button');
