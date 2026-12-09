@@ -193,7 +193,7 @@
     }
   },
   "importSkippedOther": {
-    "message": "Otras entradas omitidas: $COUNT$ (videos sueltos, filtros de comentarios y JavaScript, excepciones)",
+    "message": "Otras entradas omitidas: $COUNT$ (videos sueltos, filtros de texto de comentarios y de JavaScript)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -227,7 +227,7 @@
     "message": "ocultar videos vistos"
   },
   "importIdOnly": {
-    "message": "Canales con ID pero sin nombre: $COUNT$. Shoo aún no los reconoce en la mayoría de los lugares. Si ves un video de uno de ellos, ocúltalo una vez y Shoo recordará el canal.",
+    "message": "Canales agregados solo por ID: $COUNT$. Shoo aún no los reconoce en la mayoría de los lugares. Abre cada uno una vez desde la página de la lista de Shoo: en la página del canal, Shoo obtiene su nombre y su @identificador.",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Palabra"
   },
   "listWordHint": {
-    "message": "Solo revisa los títulos de los videos. Una palabra oculta también las que empiezan con ella: \"alfa\" oculta \"alfas\". Las de 3 letras o menos cuentan solo completas: \"sol\" no oculta \"soldado\"."
+    "message": "Solo revisa los títulos de los videos. Una palabra oculta también las que empiezan con ella: \"alfa\" oculta \"alfas\". Las de 3 letras o menos cuentan solo completas: \"sol\" no oculta \"soldado\". Para conservar los videos de un canal, agrégalo en \"Las palabras no ocultan estos canales\"."
   },
   "listAddMany": {
     "message": "Pegar una lista"
@@ -305,7 +305,7 @@
     }
   },
   "listIdOnlyRow": {
-    "message": "Aún sin nombre: Shoo no lo reconoce en la mayoría de los lugares. Oculta uno de sus videos una vez y Shoo lo recordará."
+    "message": "Aún sin nombre, así que Shoo puede pasar por alto este canal. Ábrelo una vez desde el enlace de abajo: en su página, Shoo obtiene su nombre y su @identificador."
   },
   "listMisses": {
     "message": "Junto al reproductor y en las colaboraciones, YouTube muestra solo el nombre del canal, así que Shoo compara por nombre. Ahí puede ocultar otro canal con el mismo nombre y pasar por alto un canal que cambió de nombre hasta ver alguno de sus videos en la búsqueda. Los canales agregados solo por nombre (nombres pegados, importaciones de Channel Blocker, canales ocultados junto al reproductor) se comparan por nombre en todas partes. Si cambian de nombre, Shoo no se entera. Si una colaboración nombra algunos canales y solo cuenta el resto, Shoo no ve los contados. Las playlists y los mixes que abres quedan como están, en la página de la playlist y junto al reproductor."
@@ -318,5 +318,153 @@
   },
   "rateShoo": {
     "message": "Calificar Shoo en Chrome Web Store"
+  },
+  "listAllowed": {
+    "message": "Las palabras no ocultan estos canales"
+  },
+  "listAllowedHint": {
+    "message": "Agrega aquí los canales que quieres conservar, por ejemplo los de tus suscripciones. Sus videos se quedan aunque el título tenga una palabra de tu lista. ⊘ en uno de sus videos sigue ocultando el canal. En el estante de Shorts de la búsqueda, las palabras siguen ocultando sus Shorts. Junto al reproductor Shoo compara por nombre, así que un canal con el mismo nombre también se queda."
+  },
+  "listAllowedAdd": {
+    "message": "@identificador, enlace o nombre"
+  },
+  "unallowChannel": {
+    "message": "Volver a ocultar por palabras"
+  },
+  "allowByWords": {
+    "message": "No ocultar $CHANNEL$ por palabras",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowDone": {
+    "message": "Shoo ya no oculta $CHANNEL$ por palabras",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardHiddenWasAllowed": {
+    "message": "Shoo ocultó los videos de $CHANNEL$ y lo quitó de \"Las palabras no ocultan estos canales\"",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowed": {
+    "message": "Agregados a \"Las palabras no ocultan estos canales\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowedChannelBlocker": {
+    "message": "Excepciones de Channel Blocker agregadas a \"Las palabras no ocultan estos canales\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "addedAsHandle": {
+    "message": "Agregado por @identificador"
+  },
+  "addedAsLink": {
+    "message": "Agregado por enlace del canal. Hasta que abras una vez la página del canal, Shoo no lo reconoce en la mayoría de los lugares."
+  },
+  "addedAsName": {
+    "message": "Agregado solo por nombre. Shoo compara por nombre, así que no puede distinguir este canal de otro con el mismo nombre."
+  },
+  "addedAsNameShortsComments": {
+    "message": "Para saltar los Shorts de este canal y ocultar sus comentarios, Shoo necesita su @identificador: busca la página del canal en YouTube y haz clic en \"Es este canal\"."
+  },
+  "addedAsNameShorts": {
+    "message": "Para saltar los Shorts de este canal, Shoo necesita su @identificador: busca la página del canal en YouTube y haz clic en \"Es este canal\"."
+  },
+  "addedAsNameComments": {
+    "message": "Para ocultar los comentarios de este canal, Shoo necesita su @identificador: busca la página del canal en YouTube y haz clic en \"Es este canal\"."
+  },
+  "importNoLink": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para que Shoo siga encontrando un canal después de que cambie de nombre, busca su página en YouTube y haz clic en \"Es este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShortsComments": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para saltar sus Shorts y ocultar sus comentarios, Shoo necesita el @identificador: busca la página de cada canal en YouTube y haz clic ahí en \"Es este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShorts": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para saltar sus Shorts, Shoo necesita el @identificador: busca la página de cada canal en YouTube y haz clic ahí en \"Es este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkComments": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para ocultar sus comentarios, Shoo necesita el @identificador: busca la página de cada canal en YouTube y haz clic ahí en \"Es este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowMovedFromHidden": {
+    "message": "$NAME$ estaba oculto. Ahora Shoo muestra sus videos.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowVideoLink": {
+    "message": "Ese es un enlace de video. Abre el canal y copia su enlace, o escribe su @identificador."
+  },
+  "importConflictsHidden": {
+    "message": "Siguen ocultos, no se agregaron a \"Las palabras no ocultan estos canales\": $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsAllowed": {
+    "message": "No se ocultaron porque están en \"Las palabras no ocultan estos canales\": $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsMore": {
+    "message": "$NAMES$ y $COUNT$ más",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "allowStillHidden": {
+    "message": "$NAME$ sigue oculto por tu lista \"Canales\". Para ver sus videos, quítalo de ahí.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   }
 }

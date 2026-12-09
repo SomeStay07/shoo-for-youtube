@@ -36,6 +36,16 @@
       <h2 data-i18n="listChannels"></h2>
       <ul id="channels"></ul>
     </section>
+    <section id="allowSection" aria-labelledby="allowHead">
+      <h2 id="allowHead" data-i18n="listAllowed" tabindex="-1"></h2>
+      <p id="allowHint" class="muted" data-i18n="listAllowedHint"></p>
+      <form id="addAllowForm">
+        <input id="addAllow" type="text" data-i18n-placeholder="listAllowedAdd" data-i18n-label="listAllowedAdd" aria-describedby="allowHint" autocomplete="off">
+        <button type="submit" id="addAllowButton" class="secondary" data-i18n="importAdd"></button>
+      </form>
+      <div id="allowEcho" role="status" aria-live="polite"></div>
+      <ul id="allow"></ul>
+    </section>
     <p class="muted" data-i18n="listMisses"></p>
     <p id="noButton" class="muted" data-i18n="noButtonHint"></p>
     <footer>

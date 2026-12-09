@@ -193,7 +193,7 @@
     }
   },
   "importSkippedOther": {
-    "message": "Andere Einträge übersprungen: $COUNT$ (einzelne Videos, Kommentar- und JavaScript-Filter, Ausnahmen)",
+    "message": "Andere Einträge übersprungen: $COUNT$ (einzelne Videos, Filter für Kommentartext, JavaScript-Filter)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -227,7 +227,7 @@
     "message": "angesehene Videos ausblenden"
   },
   "importIdOnly": {
-    "message": "Kanäle mit ID, aber ohne Namen: $COUNT$. An den meisten Stellen erkennt Shoo sie noch nicht. Taucht ein Video von einem auf, blende es einmal aus, dann merkt sich Shoo den Kanal.",
+    "message": "Nur per ID hinzugefügte Kanäle: $COUNT$. An den meisten Stellen erkennt Shoo sie noch nicht. Öffne jeden einmal von Shoos Listenseite aus: Auf der Kanalseite erfährt Shoo Namen und @Handle.",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Wort"
   },
   "listWordHint": {
-    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: \"Krypto\" trifft auch \"Kryptowährung\". Wörter mit bis zu 3 Buchstaben zählen nur ganz: \"Rad\" trifft nicht \"Radio\"."
+    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: \"Krypto\" trifft auch \"Kryptowährung\". Wörter mit bis zu 3 Buchstaben zählen nur ganz: \"Rad\" trifft nicht \"Radio\". Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
   },
   "listAddMany": {
     "message": "Liste einfügen"
@@ -305,7 +305,7 @@
     }
   },
   "listIdOnlyRow": {
-    "message": "Noch ohne Namen: Shoo erkennt den Kanal an den meisten Stellen nicht. Blende eins seiner Videos einmal aus, dann merkt Shoo ihn sich."
+    "message": "Noch ohne Namen, daher kann Shoo den Kanal übersehen. Öffne ihn einmal über den Link darunter: Auf seiner Seite erfährt Shoo Namen und @Handle."
   },
   "listMisses": {
     "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall nach Namen. Eine Umbenennung bekommt es nicht mit. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player."
@@ -318,5 +318,153 @@
   },
   "rateShoo": {
     "message": "Shoo im Chrome Web Store bewerten"
+  },
+  "listAllowed": {
+    "message": "Wörter blenden diese Kanäle nicht aus"
+  },
+  "listAllowedHint": {
+    "message": "Füg hier Kanäle hinzu, die du behalten willst, etwa welche, die du abonniert hast. Ihre Videos bleiben, auch wenn ein Wort von deiner Liste im Titel steht. ⊘ an einem ihrer Videos blendet den Kanal trotzdem aus. Im Shorts-Regal der Suche blenden Wörter ihre Shorts weiterhin aus. Neben dem Player vergleicht Shoo nach Namen, also bleibt auch ein gleichnamiger Kanal stehen."
+  },
+  "listAllowedAdd": {
+    "message": "@Handle, Link oder Name"
+  },
+  "unallowChannel": {
+    "message": "Wieder per Wort ausblenden"
+  },
+  "allowByWords": {
+    "message": "$CHANNEL$ nicht per Wort ausblenden",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowDone": {
+    "message": "Shoo blendet $CHANNEL$ nicht mehr per Wort aus",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardHiddenWasAllowed": {
+    "message": "Shoo blendet Videos von $CHANNEL$ aus und streicht ihn aus \"Wörter blenden diese Kanäle nicht aus\"",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowed": {
+    "message": "Zu \"Wörter blenden diese Kanäle nicht aus\" hinzugefügt: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowedChannelBlocker": {
+    "message": "Ausnahmen aus Channel Blocker, hinzugefügt zu \"Wörter blenden diese Kanäle nicht aus\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "addedAsHandle": {
+    "message": "Per @Handle hinzugefügt"
+  },
+  "addedAsLink": {
+    "message": "Per Kanal-Link hinzugefügt. Bis du die Kanalseite einmal öffnest, erkennt Shoo ihn an den meisten Stellen nicht."
+  },
+  "addedAsName": {
+    "message": "Nur per Name hinzugefügt. Shoo vergleicht nach Namen und kann diesen Kanal daher nicht von einem gleichnamigen unterscheiden."
+  },
+  "addedAsNameShortsComments": {
+    "message": "Um die Shorts dieses Kanals zu überspringen und seine Kommentare auszublenden, braucht Shoo sein @Handle: Such die Kanalseite auf YouTube und klick auf \"Das ist der Kanal\"."
+  },
+  "addedAsNameShorts": {
+    "message": "Um die Shorts dieses Kanals zu überspringen, braucht Shoo sein @Handle: Such die Kanalseite auf YouTube und klick auf \"Das ist der Kanal\"."
+  },
+  "addedAsNameComments": {
+    "message": "Um die Kommentare dieses Kanals auszublenden, braucht Shoo sein @Handle: Such die Kanalseite auf YouTube und klick auf \"Das ist der Kanal\"."
+  },
+  "importNoLink": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Damit Shoo einen Kanal auch nach einer Umbenennung findet, such seine Seite auf YouTube und klick auf \"Das ist der Kanal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShortsComments": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Um ihre Shorts zu überspringen und ihre Kommentare auszublenden, braucht Shoo das @Handle: Such die Seite jedes Kanals auf YouTube und klick dort auf \"Das ist der Kanal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShorts": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Um ihre Shorts zu überspringen, braucht Shoo das @Handle: Such die Seite jedes Kanals auf YouTube und klick dort auf \"Das ist der Kanal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkComments": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Um ihre Kommentare auszublenden, braucht Shoo das @Handle: Such die Seite jedes Kanals auf YouTube und klick dort auf \"Das ist der Kanal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowMovedFromHidden": {
+    "message": "$NAME$ war ausgeblendet. Jetzt zeigt Shoo seine Videos.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowVideoLink": {
+    "message": "Das ist ein Videolink. Öffne den Kanal und kopier seinen Link oder gib sein @Handle ein."
+  },
+  "importConflictsHidden": {
+    "message": "Bleiben ausgeblendet, nicht zu \"Wörter blenden diese Kanäle nicht aus\" hinzugefügt: $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsAllowed": {
+    "message": "Nicht ausgeblendet, weil sie in \"Wörter blenden diese Kanäle nicht aus\" stehen: $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsMore": {
+    "message": "$NAMES$ und $COUNT$ weitere",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "allowStillHidden": {
+    "message": "$NAME$ bleibt über deine Liste \"Kanäle\" ausgeblendet. Damit seine Videos erscheinen, entferne ihn dort.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   }
 }

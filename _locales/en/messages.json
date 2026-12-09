@@ -193,7 +193,7 @@
     }
   },
   "importSkippedOther": {
-    "message": "Other entries skipped: $COUNT$ (single videos, comment and JavaScript filters, exceptions)",
+    "message": "Other entries skipped: $COUNT$ (single videos, comment text filters, JavaScript filters)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -227,7 +227,7 @@
     "message": "hide watched videos"
   },
   "importIdOnly": {
-    "message": "Channels with an ID but no name: $COUNT$. In most places Shoo can't spot them yet. If one of their videos still shows up, hide it once and Shoo will remember the channel.",
+    "message": "Channels added by ID only: $COUNT$. In most places Shoo can't spot them yet. Open each one once from Shoo's list page: on the channel's page Shoo learns its name and @handle.",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Word"
   },
   "listWordHint": {
-    "message": "Checks video titles only. A word also hides longer words that start with it: \"alpha\" hides \"alphas\" too. Words of 3 letters or fewer match whole words only: \"AI\" hides \"AI tools\", not \"air\"."
+    "message": "Checks video titles only. A word also hides longer words that start with it: \"alpha\" hides \"alphas\" too. Words of 3 letters or fewer match whole words only: \"AI\" hides \"AI tools\", not \"air\". To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
   },
   "listAddMany": {
     "message": "Paste a list"
@@ -305,7 +305,7 @@
     }
   },
   "listIdOnlyRow": {
-    "message": "No name yet: Shoo misses this channel in most places. Hide one of its videos once and Shoo will remember it."
+    "message": "No name yet, so Shoo can miss this channel. Open it once from the link below: on its page Shoo learns its name and @handle."
   },
   "listMisses": {
     "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere and aren't updated after a rename. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player."
@@ -318,5 +318,153 @@
   },
   "rateShoo": {
     "message": "Rate Shoo in the Chrome Web Store"
+  },
+  "listAllowed": {
+    "message": "Words don't hide these channels"
+  },
+  "listAllowedHint": {
+    "message": "Add here the channels you want to keep, for example ones you subscribe to. Their videos stay even when a word from your list is in the title. ⊘ on one of their videos still hides the channel. In the row of Shorts in search, words still hide their Shorts. Next to the player Shoo matches by name, so a channel with the same name stays too."
+  },
+  "listAllowedAdd": {
+    "message": "@handle, link or name"
+  },
+  "unallowChannel": {
+    "message": "Let words hide it again"
+  },
+  "allowByWords": {
+    "message": "Don't hide $CHANNEL$ by words",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowDone": {
+    "message": "Shoo no longer hides $CHANNEL$ by words",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardHiddenWasAllowed": {
+    "message": "Shoo hid videos from $CHANNEL$ and took it off \"Words don't hide these channels\"",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowed": {
+    "message": "Added to \"Words don't hide these channels\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowedChannelBlocker": {
+    "message": "Channel Blocker exceptions added to \"Words don't hide these channels\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "addedAsHandle": {
+    "message": "Added by @handle"
+  },
+  "addedAsLink": {
+    "message": "Added by channel link. Until you open the channel's page once, Shoo can't spot it in most places."
+  },
+  "addedAsName": {
+    "message": "Added by name only. Shoo matches by name, so it can't tell this channel from another one with the same name."
+  },
+  "addedAsNameShortsComments": {
+    "message": "To skip this channel's Shorts and hide its comments, Shoo needs its @handle: find the channel's page on YouTube and click \"This is the channel\"."
+  },
+  "addedAsNameShorts": {
+    "message": "To skip this channel's Shorts, Shoo needs its @handle: find the channel's page on YouTube and click \"This is the channel\"."
+  },
+  "addedAsNameComments": {
+    "message": "To hide this channel's comments, Shoo needs its @handle: find the channel's page on YouTube and click \"This is the channel\"."
+  },
+  "importNoLink": {
+    "message": "Channels added by name only: $COUNT$. Shoo already hides them by name in search and next to the player. So that Shoo keeps finding a channel after a rename, find its page on YouTube and click \"This is the channel\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShortsComments": {
+    "message": "Channels added by name only: $COUNT$. Shoo already hides them by name in search and next to the player. To skip their Shorts and hide their comments, Shoo needs the @handle: find each channel's page on YouTube and click \"This is the channel\" there.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShorts": {
+    "message": "Channels added by name only: $COUNT$. Shoo already hides them by name in search and next to the player. To skip their Shorts, Shoo needs the @handle: find each channel's page on YouTube and click \"This is the channel\" there.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkComments": {
+    "message": "Channels added by name only: $COUNT$. Shoo already hides them by name in search and next to the player. To hide their comments, Shoo needs the @handle: find each channel's page on YouTube and click \"This is the channel\" there.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowMovedFromHidden": {
+    "message": "$NAME$ was hidden. Shoo shows its videos now.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowVideoLink": {
+    "message": "That's a video link. Open the channel and copy its link, or type its @handle."
+  },
+  "importConflictsHidden": {
+    "message": "Kept hidden, not added to \"Words don't hide these channels\": $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsAllowed": {
+    "message": "Not hidden, because they're in \"Words don't hide these channels\": $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsMore": {
+    "message": "$NAMES$ and $COUNT$ more",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "allowStillHidden": {
+    "message": "$NAME$ is still hidden by your \"Channels\" list. To show its videos, remove it there.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   }
 }

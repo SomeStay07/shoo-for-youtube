@@ -2,7 +2,7 @@ export const BASE_OBSERVERS = { MutationObserver: 4, ResizeObserver: 1, Intersec
 
 const none = { MutationObserver: 0, ResizeObserver: 0, IntersectionObserver: 0 };
 export const FOOTPRINT = {
-  allow: { ui: [], observers: { ...none } },
+  allow: { ui: ["button.shoo-allow", ".shoo-acts", ".shoo-done", "[data-shoo-done]"], observers: { ...none } },
   marks: { ui: [], observers: { ...none } },
   comments: { ui: [], observers: { ...none } },
   commentButton: { ui: [], observers: { ...none } },

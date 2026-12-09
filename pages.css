@@ -125,7 +125,8 @@ ol {
 }
 
 #words,
-#channels {
+#channels,
+#allow {
   padding: 0;
   list-style: none;
 }
@@ -234,6 +235,38 @@ textarea {
 #addWord {
   flex: 1;
   min-width: 0;
+}
+
+#addAllowForm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+#addAllow {
+  flex: 1;
+  min-width: 0;
+}
+
+#allow .row {
+  flex-wrap: wrap;
+}
+
+#allowEcho {
+  margin-top: 8px;
+}
+
+#allowEcho:empty {
+  display: none;
+}
+
+#allowEcho .moved {
+  margin-top: 4px;
+}
+
+#allow .row .main {
+  flex: 1 1 200px;
 }
 
 .toolbar {
