@@ -1,5 +1,7 @@
-import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish } from "./harness.mjs";
-import { gridLockup, gridPage, realLockup, realPage, searchPage, searchShelf, shelfGridVideo, serve } from "./fixtures.mjs";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, OUT } from "./harness.mjs";
+import { gridLockup, gridPage, realLockup, realPage, searchPage, searchShelf, shelfGridVideo, subsLockup, subsPage, serve } from "./fixtures.mjs";
 
 const { check } = reporter("grid-press");
 const ctx = await launch({ name: "grid-press", width: 1728, height: 1000 });
@@ -232,5 +234,104 @@ const sa = await shelfBtn("s000000000a");
 const sb = await shelfBtn("s000000000b");
 check("search shelf card whose name is only in #byline-container #attributed-channel-name (live: \"Taylor Swift lyrics\" shelf, collab): no ⊘ in the thumbnail corner, no ⊘ at all", sa.here && !sa.corner && !sa.visible, sa);
 check("…a shelf card with a visible channel name still gets its ⊘, off the thumbnail", sb.here && sb.visible && !sb.corner && !sb.overThumb, sb);
+
+const SUBS_R1 = "https://www.youtube.com/feed/subscriptions?shoo-r1=1";
+await serve(ctx.context, SUBS_R1, subsPage([
+  subsLockup({ vid: "q000000000a", title: "В гостях", handle: "@nastyachak", name: "Настя Чак", gap: 32 }),
+  subsLockup({ vid: "q000000000b", title: "Совместное видео", handle: "@trichtv", name: "Трич Тв и Трич", collab: true, gap: 32 }),
+  subsLockup({ vid: "q000000000c", title: "Премьера", handle: "@premiere", name: "Премьерный канал", views: "Премьера", when: "8 дек. 2026 г., 18:00", gap: 32, notify: true }),
+  subsLockup({ vid: "q000000000d", title: "Ещё одно видео", handle: "@trichtv", name: "Трич Тв", gap: 32 }),
+]));
+async function openSubs() {
+  await setList(ctx, null);
+  await page.goto(SUBS_R1, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    window.__opened = [];
+    window.__hits = { avatar: 0, stack: 0, notify: 0 };
+    document.addEventListener("click", (e) => {
+      if (!(e.target instanceof Element)) return;
+      if (e.target.closest(".ytSpecAvatarShapeButton")) window.__hits.avatar++;
+      if (e.target.closest("yt-avatar-stack-view-model")) window.__hits.stack++;
+      if (e.target.closest(".notify")) window.__hits.notify++;
+      const a = e.target.closest('a[href^="/watch"]');
+      if (a) {
+        window.__opened.push(a.getAttribute("href"));
+        e.preventDefault();
+      }
+    }, true);
+  });
+  await sleep(600);
+}
+const hits = () => page.evaluate(() => ({ ...window.__hits, opened: window.__opened.slice() }));
+const hidden = (vid) => page.evaluate((s) => document.querySelector(s).hasAttribute("data-shoo-hide"), card(vid));
+async function pressShown(vid) {
+  await page.mouse.move(1, 1);
+  await page.hover(`${card(vid)} h3`);
+  const g = await until(() => page.evaluate((s) => {
+    const b = document.querySelector(`${s} .shoo-btn`);
+    if (!b || !b.checkVisibility({ opacityProperty: true })) return null;
+    const r = b.getBoundingClientRect();
+    const av = document.querySelector(`${s} yt-avatar-shape`).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, underAvatar: Math.abs((r.left + r.right) / 2 - (av.left + av.right) / 2) <= 1 && Math.round(r.top - av.bottom) === 6 };
+  }, card(vid)), Boolean, 3000);
+  if (g.value) {
+    await page.mouse.move(g.value.x, g.value.y, { steps: 4 });
+    await sleep(300);
+    await page.mouse.click(g.value.x, g.value.y);
+  }
+  return g.value;
+}
+async function undo(vid) {
+  const b = await page.locator(`${card(vid)} .shoo-line button`).boundingBox();
+  if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  return Boolean(b);
+}
+
+await openSubs();
+const cPress = await pressShown("q000000000b");
+const cMenu = await until(() => page.evaluate((s) => [...document.querySelectorAll(`${s} .shoo-menu button`)].map((b) => b.textContent.trim()), card("q000000000b")), (m) => m.length > 0, 2000);
+const cHits = await hits();
+check("R1-01 collab card on the saved Subscriptions grid: ⊘ under the avatar stack; pressing it opens Shoo's picker with both channels, not YouTube's channel list, the avatar link or the video", Boolean(cPress?.underAvatar) && cMenu.ok && cMenu.value.length === 2 && cHits.stack === 0 && cHits.avatar === 0 && cHits.opened.length === 0, { press: cPress, menu: cMenu.value, hits: cHits });
+if (cMenu.ok) {
+  mkdirSync(join(OUT, "v0.2.0"), { recursive: true });
+  const clip = await page.evaluate((s) => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    const m = document.querySelector(`${s} .shoo-menu`).getBoundingClientRect();
+    return { x: Math.max(0, r.left - 8), y: Math.max(0, r.top + r.height / 2), width: r.width + 16, height: Math.max(m.bottom, r.bottom) - (r.top + r.height / 2) + 16 };
+  }, card("q000000000b"));
+  for (const dark of [false, true]) {
+    await page.evaluate((d) => {
+      document.documentElement.toggleAttribute("dark", d);
+      document.body.style.background = d ? "#0f0f0f" : "";
+      document.body.style.color = d ? "#f1f1f1" : "";
+    }, dark);
+    await page.screenshot({ path: join(OUT, "v0.2.0", `r1-picker-${dark ? "dark" : "light"}.png`), clip });
+  }
+  await page.evaluate(() => {
+    document.documentElement.removeAttribute("dark");
+    document.body.style.background = "";
+    document.body.style.color = "";
+  });
+}
+const pick = await page.locator(`${card("q000000000b")} .shoo-menu button`).first().boundingBox();
+if (pick) await page.mouse.click(pick.x + pick.width / 2, pick.y + pick.height / 2);
+const cListed = await until(() => getList(ctx), (l) => l?.channels?.some((c) => c.handle === "@trichtv"), 3000);
+const cGone = await until(async () => [await hidden("q000000000b"), await hidden("q000000000d")], (v) => v.every(Boolean), 2000);
+check("…picking the first channel lists it and hides its cards (the collab card and its other card)", Boolean(pick) && cListed.ok && cGone.ok && (await hits()).opened.length === 0, { listed: cListed.value?.channels?.map((c) => c.handle), hidden: cGone.value });
+const cUndo = await undo("q000000000b");
+const cBack = await until(() => getList(ctx), (l) => !l?.channels?.length, 3000);
+const cShown = await until(async () => [await hidden("q000000000b"), await hidden("q000000000d")], (v) => v.every((x) => !x), 2000);
+check("…Undo brings both cards back", cUndo && cBack.ok && cShown.ok, { listed: cBack.value?.channels?.map((c) => c.handle), hidden: cShown.value });
+
+await openSubs();
+const pPress = await pressShown("q000000000c");
+const pListed = await until(() => getList(ctx), (l) => l?.channels?.some((c) => c.handle === "@premiere"), 3000);
+const pGone = await until(() => hidden("q000000000c"), Boolean, 2000);
+const pHits = await hits();
+check("R1-02 premiere card with «Прислать уведомление»: ⊘ under the avatar; pressing it hides the channel, the reminder is not toggled and the video doesn't open", Boolean(pPress?.underAvatar) && pListed.ok && pGone.ok && pHits.notify === 0 && pHits.avatar === 0 && pHits.opened.length === 0, { press: pPress, listed: pListed.value?.channels?.map((c) => c.handle), hits: pHits });
+const pUndo = await undo("q000000000c");
+const pBack = await until(() => getList(ctx), (l) => !l?.channels?.length, 3000);
+const pShown = await until(() => hidden("q000000000c"), (v) => !v, 2000);
+check("…Undo brings the premiere card back", pUndo && pBack.ok && pShown.ok, { listed: pBack.value?.channels?.map((c) => c.handle) });
 
 await finish(ctx, check);

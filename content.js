@@ -501,9 +501,9 @@
       if (name) {
         let after = name;
         while (after.nextElementSibling?.matches("span[aria-label]:not([role])") && !text(after.nextElementSibling)) after = after.nextElementSibling;
-        const block = side ? box.querySelector("h3")?.parentElement : null;
-        const foot = side ? (block?.contains(row) ? block : row.closest("yt-content-metadata-view-model")) : null;
-        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null, foot } };
+        const block = box.querySelector("h3")?.parentElement;
+        const foot = block?.contains(row) ? block : row.closest("yt-content-metadata-view-model");
+        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null, foot, side } };
       }
       if (row) return { node: row, append: true, kind: "shoo-lockup" };
     }
@@ -522,6 +522,10 @@
     for (const node of box.querySelectorAll(`${CHANNEL_LINK}, yt-avatar-shape`)) {
       if (row.contains(node) || node.closest(`button, [role=button], ${OWN}`)) continue;
       if (L.avatarBeside(node.getBoundingClientRect(), r, { rtl, head })) return node;
+    }
+    for (const node of box.querySelectorAll("yt-avatar-stack-view-model")) {
+      if (row.contains(node) || node.closest(OWN)) continue;
+      if (L.avatarBeside(node.getBoundingClientRect(), r, { rtl, head, stack: true })) return node;
     }
     return null;
   }
@@ -620,12 +624,13 @@
   }
 
   const touchOnly = matchMedia("(hover: none)");
+  const GAP_STOP = `${SIDEBAR}, ytd-page-manager`;
   function gapBelow(box) {
-    const bottom = box.getBoundingClientRect().bottom;
-    for (let n = box; n && !n.matches(SIDEBAR); n = n.parentElement) {
+    const k = box.getBoundingClientRect();
+    for (let n = box; n && !n.matches(GAP_STOP); n = n.parentElement) {
       for (let next = n.nextElementSibling; next; next = next.nextElementSibling) {
         const r = next.getBoundingClientRect();
-        if (r.height) return r.top - bottom;
+        if (r.height && r.top >= k.bottom - 1 && r.left < k.right && r.right > k.left) return r.top - k.bottom;
       }
     }
     return 0;
@@ -635,17 +640,19 @@
     const rtl = getComputedStyle(row).direction === "rtl";
     const r = row.getBoundingClientRect();
     const avatar = (p.avatar = avatarOf(box, row, rtl, r));
+    const a = avatar?.getBoundingClientRect() ?? null;
     const buttons = [];
     for (const b of box.querySelectorAll("button, [role=button]")) {
       if (b === btn || b.closest(OWN) || avatar?.contains(b)) continue;
       const m = b.getBoundingClientRect();
-      if (m.width && m.height) buttons.push(m);
+      if (!m.width || !m.height || (a && b.contains(avatar) && L.wraps(m, a))) continue;
+      buttons.push(m);
     }
     for (const slot of box.querySelectorAll("yt-lockup-metadata-view-model > :empty")) {
       const m = slot.getBoundingClientRect();
       if (!m.width && !m.height && getComputedStyle(slot).position === "absolute") buttons.push(L.menuSlot(m, rtl));
     }
-    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: avatar?.getBoundingClientRect() ?? null, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? gapBelow(box) : 0 });
+    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: a, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? gapBelow(box) : 0, footLast: !p.side });
     if (spot.kind === "pin") setKind(btn, "shoo-lockup", spot);
     else if (keep) placeLate = true;
     else setKind(btn, "shoo-none");

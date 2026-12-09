@@ -142,8 +142,10 @@ export function shelfLockup({ vid, title, handle, name, badge = true, rest = ["U
   <div class="menu" style="right:-10px;top:-6px">${menu ? '<button class="kebab" aria-label="More actions">⋮</button>' : ""}</div></yt-lockup-metadata-view-model></div></yt-lockup-view-model></div></ytd-rich-item-renderer>`;
 }
 
-export function shelfPage(cards) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${META}</head><body><ytd-app><ytd-page-manager><ytd-browse><ytd-rich-shelf-renderer><div class="grid">${cards.join("\n")}</div></ytd-rich-shelf-renderer></ytd-browse></ytd-page-manager></ytd-app></body></html>`;
+const rows = ({ rowGap = null, width = null } = {}) => (rowGap === null && width === null ? "" : `<style>.grid{${rowGap === null ? "" : `row-gap:${rowGap}px;`}${width === null ? "" : `width:${width}px;`}}</style>`);
+
+export function shelfPage(cards, opts) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${META}${rows(opts)}</head><body><ytd-app><ytd-page-manager><ytd-browse><ytd-rich-shelf-renderer><div class="grid">${cards.join("\n")}</div></ytd-rich-shelf-renderer></ytd-browse></ytd-page-manager></ytd-app></body></html>`;
 }
 
 export function watchGridLockup({ vid, title, handle, name, badge = true, rest = ["1.2M views • 3 years ago"], width = 283 }) {
@@ -156,8 +158,8 @@ export function watchGridLockup({ vid, title, handle, name, badge = true, rest =
   <div class="menu" style="right:0;bottom:0"><button class="kebab" aria-label="More actions">⋮</button></div></yt-lockup-metadata-view-model></div></yt-lockup-view-model>`;
 }
 
-export function watchGridPage(cards) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${META}</head><body><ytd-app><ytd-page-manager><ytd-watch-grid><div id="primary"><div id="player" style="height:200px">player</div>
+export function watchGridPage(cards, opts) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${META}${rows(opts)}</head><body><ytd-app><ytd-page-manager><ytd-watch-grid><div id="primary"><div id="player" style="height:200px">player</div>
   <ytd-watch-next-secondary-results-renderer><div class="grid">${cards.join("\n")}</div></ytd-watch-next-secondary-results-renderer></div></ytd-watch-grid></ytd-page-manager></ytd-app></body></html>`;
 }
 
@@ -220,4 +222,18 @@ ytd-rich-item-renderer:hover .kebab{opacity:1}
 })();
 </script>`;
   return `<!doctype html><html lang="en"${dark ? " dark" : ""}><head><meta charset="utf-8">${style}${preview}</head><body><ytd-app><ytd-page-manager><ytd-browse page-subtype="${subtype}"><ytd-rich-grid-renderer><div id="contents">${cards.join("\n")}</div></ytd-rich-grid-renderer></ytd-browse></ytd-page-manager></ytd-app></body></html>`;
+}
+
+export function sideLockup({ vid, title, handle, name, rest = ["1.2M views", "3 years ago"], lines = 2 }) {
+  return `<yt-lockup-view-model data-qa="${vid}" style="display:block;position:relative;margin-bottom:8px"><div style="display:flex">
+  <a href="/watch?v=${vid}" class="thumb" style="flex:none;width:168px;height:94px;margin-right:8px;border-radius:8px" aria-hidden="true">thumb</a>
+  <yt-lockup-metadata-view-model style="flex:1;min-width:0;padding-right:24px"><div class="text">
+  <h3 title="${esc(title)}" style="font-size:14px;line-height:20px;max-height:${lines * 20}px;overflow:hidden"><a href="/watch?v=${vid}"><span role="text">${esc(title)}</span></a></h3>
+  <a href="/${handle}" hidden>channel</a>
+  <yt-content-metadata-view-model style="font-size:12px">${metaRows({ name, badge: false, rest: [rest.join(" • ")] })}</yt-content-metadata-view-model></div>
+  </yt-lockup-metadata-view-model></div><div class="menu" style="right:0;bottom:0"><button class="kebab" aria-label="More actions">⋮</button></div></yt-lockup-view-model>`;
+}
+
+export function sidePage(cards) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${META}<style>[role=group]{height:18px;line-height:18px}#columns{display:flex;gap:24px;padding:24px}#primary{width:840px;height:600px;background:#222}#secondary{width:352px}</style></head><body><ytd-app><ytd-page-manager><ytd-watch-flexy><div id="columns"><div id="primary"><div id="player">player</div></div><div id="secondary"><div id="related"><ytd-watch-next-secondary-results-renderer><div id="items">${cards.join("\n")}</div></ytd-watch-next-secondary-results-renderer></div></div></div></ytd-watch-flexy></ytd-page-manager></ytd-app></body></html>`;
 }
