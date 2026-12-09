@@ -1,6 +1,7 @@
 (function (root) {
   const FEEDBACK_FORM = "https://docs.google.com/forms/d/e/1FAIpQLScyBVju13aygKeL1ZQQ8LSB8UHkBHkBR1n0mu_yN1a-jZzmig/viewform?usp=pp_url&entry.1038899811=VERSION&entry.1100498239=BROWSER&entry.820481797=PAGE&entry.593235433=FILTERS";
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/";
+  const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = false;
   const FEATURES = Object.freeze({ allow: false, marks: false, comments: false, commentButton: false, shortsSkip: false });
   const SURFACES = ["search", "subs", "home", "sidebar"];
@@ -786,6 +787,7 @@
   const api = {
     FEEDBACK_FORM,
     BREAKAGE_URL,
+    BYE_URL,
     BREAKAGE_LISTS_SHOO,
     FEATURES,
     SURFACES,

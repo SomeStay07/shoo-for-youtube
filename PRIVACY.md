@@ -8,6 +8,7 @@ Shoo sends nothing to anyone. What it keeps, it keeps in Chrome on your device.
 - The extension makes no network requests: no analytics, no remote configuration, no filter lists from the internet.
 - On youtube.com it reads the page itself: links, channel names and video titles, to decide what to hide. On a channel page it also reads the channel's ID from the page's HTML (the `<meta itemprop="identifier">` tag). That ID isn't shown on screen. Shoo doesn't read the data YouTube's scripts load (such as `ytInitialData`), change network responses, or touch the player.
 - Export writes a file only when you press Export. Import reads only the file or text you give it.
+- When you remove Shoo, Chrome deletes your list with it, so export it first if you may want it back. Chrome then opens a short page on Shoo's site that asks what went wrong. Its address is the same for everyone and carries nothing about you or your list. The page has no analytics.
 - "Report a problem" in the menu and at the bottom of the "Hidden channels and words" page opens a Google Form. Its link already carries four values Shoo fills in:
   - Shoo's version;
   - your browser's name and version, and Chrome's language;

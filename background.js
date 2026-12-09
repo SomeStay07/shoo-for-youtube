@@ -110,6 +110,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 });
 
 chrome.runtime.onInstalled.addListener((details) => {
+  chrome.runtime.setUninstallURL(L.BYE_URL).catch(() => {});
   if (details.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
 });
 
