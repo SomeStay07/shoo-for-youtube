@@ -66,7 +66,7 @@ test("N1-04 a star in the middle is literal and the reading line warns", () => {
   const g = on(["*f*ck"]);
   assert.equal(g("what the f*ck"), "*f*ck");
   assert.equal(g("what the fuck"), null);
-  assert.deepEqual(L.readWord("*f*ck"), { term: "f*ck", inside: true, longer: false, warn: "middleStar" });
+  assert.deepEqual(L.readWord("*f*ck"), { term: "f*ck", kind: "e", warn: "middleStar" });
 });
 
 test("N1-05 an unclosed quote is literal and the reading line warns", () => {
@@ -119,7 +119,7 @@ test("N1-09 CJK: a single kanji is a substring, and quotes change nothing", () =
   assert.equal(on(['"ゲーム"'])("ゲーム実況まとめ"), '"ゲーム"');
   assert.equal(on(['"แมว"'])("วิดีโอแมวตลก"), '"แมว"');
   assert.equal(L.readWord('"猫"'), null, "quotes change nothing in CJK, so there is no reading line to show");
-  assert.deepEqual(L.readWord("*猫"), { term: "猫", inside: true, longer: false, warn: null });
+  assert.deepEqual(L.readWord("*猫"), { term: "猫", kind: "sub", warn: null });
 });
 
 test("N1-10 no letter folding: кот misses котик, мой misses мои", () => {
@@ -147,12 +147,33 @@ test("N1-15 a line over 200 characters is a plain word, with a quiet note when i
 test("readWord: the reading line says how Shoo reads a marked word; plain words have none", () => {
   assert.deepEqual(L.readWord('"news"'), { whole: "news", warn: null });
   assert.deepEqual(L.readWord("«Hello  World»"), { whole: "Hello World", warn: null }, "shown as typed, spaces collapsed");
-  assert.deepEqual(L.readWord("*Ball"), { term: "Ball", inside: true, longer: false, warn: null });
-  assert.deepEqual(L.readWord("*ball"), { term: "ball", inside: true, longer: false, warn: null });
-  assert.deepEqual(L.readWord("cat*"), { term: "cat", inside: false, longer: true, warn: null });
-  assert.deepEqual(L.readWord("*cat*"), { term: "cat", inside: true, longer: true, warn: null });
+  assert.deepEqual(L.readWord("*Ball"), { term: "Ball", kind: "sub", warn: null });
+  assert.deepEqual(L.readWord("*ball"), { term: "ball", kind: "sub", warn: null });
+  assert.deepEqual(L.readWord("cat*"), { term: "cat", kind: "s", warn: null });
+  assert.deepEqual(L.readWord("*cat*"), { term: "cat", kind: "sub", warn: null });
   for (const w of ["news", "c++", "spider-man", "here's", "猫", "gta\"", "a*b*"]) assert.equal(L.readWord(w)?.whole ?? L.readWord(w)?.term ?? null, w === "a*b*" ? "a*b" : null, w);
   assert.equal(L.readWord("gta\""), null, "a closing quote alone is just a character");
+});
+
+test("UX r1: the reading line names the kind the word compiles to, and each kind matches what its reading says", () => {
+  const rows = [
+    ["*ball", "sub", ["Football", "Ballon", "Footballer", "ball"], []],
+    ["*ball*", "sub", ["Footballer", "ball"], ["bal"]],
+    ["*cat*", "sub", ["Tomcats", "Catalog", "cat"], ["ca t"]],
+    ["*猫", "sub", ["かわいい猫の動画"], []],
+    ["*cat", "e", ["Tomcat", "cat"], ["Tomcats", "Catalog"]],
+    ["*кот", "e", ["Скот", "кот"], ["Котик", "Скотина"]],
+    ["cat*", "s", ["Catalog", "cat"], ["Tomcat"]],
+    ["gta*", "s", ["GTA6", "gta"], ["Megagta"]],
+    ["ball*", "s", ["Balls", "ball"], ["Football"]],
+    ["Größe*", "s", ["Größenwahn"], ["Übergröße"]],
+  ];
+  for (const [w, kind, yes, no] of rows) {
+    assert.equal(L.readWord(w)?.kind, kind, `${w} reads as ${kind}`);
+    assert.deepEqual(misses(on([w]), yes), [], `${w} (${kind}) hides`);
+    assert.deepEqual(hits(on([w]), no), [], `${w} (${kind}) keeps`);
+  }
+  assert.equal(L.readWord('"news"').kind, undefined, "quotes read as the whole word, not a kind");
 });
 
 test("N1-13 the reason is the stored line, and Remove deletes that line (tech #4)", () => {

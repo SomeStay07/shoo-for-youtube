@@ -91,6 +91,32 @@ if (!LIB.FEATURES.marks) {
   const bad = Object.entries(want).filter(([w, lines]) => JSON.stringify(reads[w]?.lines ?? null) !== JSON.stringify(lines) || (lines && !(reads[w].described && reads[w].below)));
   check("N1-04/05/06/11 under each marked word a reading line or warning, below the field and tied to it; plain words have none", bad.length === 0, { bad, reads });
 
+  const styles = await page.evaluate(() => [...document.querySelectorAll("#words .reads p")].map((p) => ({ warn: p.classList.contains("warn"), disc: getComputedStyle(p, "::before").content, color: getComputedStyle(p).color })));
+  const warnings = styles.filter((s) => s.warn);
+  const readings = styles.filter((s) => !s.warn);
+  check("UX r1 #2: warnings carry the '!' disc and full text colour; reading lines stay muted without it", warnings.length === 3 && readings.length >= 3 && warnings.every((s) => s.disc === '"!"') && readings.every((s) => s.disc === "none" && s.color !== warnings[0].color), { warnings, readings: readings.slice(0, 2) });
+
+  await page.fill("#checkTitle", "Football tonight");
+  await page.click("#checkAnswer button");
+  const jumped = await page.evaluate(() => ({ filter: document.getElementById("filter").value, rows: [...document.querySelectorAll("#words .row")].map((r) => r.dataset.word), focused: document.activeElement?.closest("#words .row")?.dataset.word ?? null }));
+  check("UX r1 #4: the line in 'Hidden by:' is a button that filters the list to that row and focuses it", jumped.filter === "*ball" && jumped.rows.includes("*ball") && jumped.focused === "*ball", jumped);
+  await page.fill("#filter", "");
+  await page.dispatchEvent("#filter", "input");
+
+  const preview = async (text) => {
+    await page.fill("#addWord", text);
+    return page.evaluate(() => {
+      const box = document.getElementById("addReads");
+      return { lines: [...box.querySelectorAll("p")].map((p) => p.textContent), visible: box.checkVisibility(), described: document.getElementById("addWord").getAttribute("aria-describedby").split(" ").includes("addReads") };
+    });
+  };
+  const pq = await preview('"gta"');
+  const ps = await preview("*gta");
+  const pw = await preview("f*ck");
+  const pp = await preview("plain");
+  check("UX r1 #6: typing in the add field shows how the line will read, before adding", pq.visible && pq.described && JSON.stringify(pq.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readWhole", "gta"))]) && ps.lines.length === 1 && ps.lines[0].startsWith(ctx.msg("wordReads", "gta (").slice(0, -1)) && JSON.stringify(pw.lines) === JSON.stringify([ctx.msg("warnMiddleStar")]) && !pp.visible, { pq, ps, pw, pp });
+  await page.fill("#addWord", "");
+
   await page.fill('#words .row[data-word="minecraft"] input', '"minecraft"');
   await page.press('#words .row[data-word="minecraft"] input', "Enter");
   const edited = await until(() => page.evaluate(() => document.querySelector('#words .row[data-word="\\"minecraft\\""] .reads')?.textContent || null), Boolean, 3000);

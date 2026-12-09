@@ -171,7 +171,7 @@
   function readWord(line) {
     const p = parseMarks(line, { marks: true });
     if (p.whole) return p.cjk ? null : { whole: p.shown, warn: null };
-    if (p.marked && !p.empty) return { term: p.shown, inside: p.inside, longer: p.longer, warn: p.warn };
+    if (p.marked && !p.empty) return { term: p.shown, kind: p.kind, warn: p.warn };
     return p.warn ? { warn: p.warn } : null;
   }
 

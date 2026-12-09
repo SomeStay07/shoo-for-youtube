@@ -235,7 +235,11 @@ async function init() {
   $("export").addEventListener("click", exportFile);
   $("filter").addEventListener("input", render);
   const wordInput = $("addWord");
-  const syncAdd = () => ($("addWordButton").disabled = !wordInput.value.trim());
+  const preview = addPreview();
+  const syncAdd = () => {
+    $("addWordButton").disabled = !wordInput.value.trim();
+    preview();
+  };
   wordInput.addEventListener("input", syncAdd);
   syncAdd();
   $("addWordForm").addEventListener("submit", async (e) => {
@@ -293,19 +297,42 @@ async function init() {
 }
 
 const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong"), empty: () => t("warnEmpty") };
-let readingIds = 0;
-function wordReading(word, input) {
+const READ_KIND = { sub: () => t("readInside"), e: () => t("readInside"), s: () => t("readLonger") };
+function readingLines(word) {
   if (!L.FEATURES.marks) return [];
   const r = L.readWord(word);
   if (!r) return [];
   const lines = [];
-  if (r.whole !== undefined) lines.push(t("wordReads", t("readWhole", r.whole)));
-  else if (r.term !== undefined) lines.push(t("wordReads", `${r.term} (${[r.inside && t("readInside"), r.longer && t("readLonger")].filter(Boolean).join(", ")})`));
-  if (READ_WARN[r.warn]) lines.push(READ_WARN[r.warn]());
+  if (r.whole !== undefined) lines.push(el("p", {}, t("wordReads", t("readWhole", r.whole))));
+  else if (READ_KIND[r.kind]) lines.push(el("p", {}, t("wordReads", `${r.term} (${READ_KIND[r.kind]()})`)));
+  if (READ_WARN[r.warn]) lines.push(el("p", { class: "warn" }, READ_WARN[r.warn]()));
+  return lines;
+}
+
+let readingIds = 0;
+function wordReading(word, input) {
+  const lines = readingLines(word);
   if (!lines.length) return [];
   const id = `reads-${++readingIds}`;
   input.setAttribute("aria-describedby", id);
-  return [el("div", { class: "reads muted", id }, ...lines.map((line) => el("p", {}, line)))];
+  return [el("div", { class: "reads", id }, ...lines)];
+}
+
+function addPreview() {
+  if (!L.FEATURES.marks) return () => {};
+  const box = el("div", { class: "reads", id: "addReads" });
+  $("addWordForm").after(box);
+  const input = $("addWord");
+  input.setAttribute("aria-describedby", `${input.getAttribute("aria-describedby") || ""} addReads`.trim());
+  return () => box.replaceChildren(...readingLines(input.value));
+}
+
+function showWord(line) {
+  const filter = $("filter");
+  filter.value = line;
+  filter.dispatchEvent(new Event("input"));
+  const row = [...document.querySelectorAll("#words .row")].find((r) => r.dataset.word === line);
+  row?.querySelector("input")?.focus();
 }
 
 function fineTune() {
@@ -324,7 +351,12 @@ function fineTune() {
       match = L.compileWords(words);
     }
     const hit = match(field.value);
-    answer.textContent = hit === null ? t("checkNotHidden") : t("checkHidden", hit);
+    if (hit === null) {
+      answer.replaceChildren(t("checkNotHidden"));
+      return;
+    }
+    const [before, after = ""] = t("checkHidden", "\u0001").split("\u0001");
+    answer.replaceChildren(before, el("button", { type: "button", class: "link mark", onclick: () => showWord(hit) }, hit), after);
   };
   field.addEventListener("input", update);
   chrome.storage.onChanged.addListener((changes, area) => {
