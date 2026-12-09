@@ -123,4 +123,5 @@ const ownMs = ext.content.ms + ext.shorts.ms;
 const share = ownMs / 1000 / none.scriptS;
 if (!valid) check("S1-33: Shoo's own script time on /shorts/ <= 3% of the no-extension baseline", null, `NOT TESTABLE live: ${JSON.stringify({ blocked: [none.blocked, ext.blocked], reels: [none.reels, ext.reels] })}`);
 else check(`S1-33: Shoo's own script time on /shorts/ <= ${MAX_SHARE * 100}% of the no-extension baseline (${MIN} min, 500 channels + 50 words)`, share <= MAX_SHARE, { sharePct: +(share * 100).toFixed(2), contentMs: ext.content.ms, shortsMs: ext.shorts.ms, shortsCalls: ext.shorts.calls, baselineScriptS: none.scriptS, extArmScriptS: ext.scriptS, reels: [none.reels, ext.reels] });
-if (valid) check("S1.6: off /shorts/ shorts.js does next to nothing (2 search/watch cycles)", ext.offShortsMs !== null && ext.offShortsMs < 50, { shortsMsOffShorts: ext.offShortsMs });
+if (ext.blocked) check("S1.6: off /shorts/ shorts.js does next to nothing (2 search/watch cycles)", null, `NOT TESTABLE live: bot page at ${ext.blocked}`);
+else check("S1.6: off /shorts/ shorts.js does next to nothing (2 search/watch cycles)", ext.offShortsMs !== null && ext.offShortsMs < 50, { shortsMsOffShorts: ext.offShortsMs, contentMsWholeRun: ext.content.ms });

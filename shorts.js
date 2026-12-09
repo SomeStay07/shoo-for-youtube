@@ -50,7 +50,9 @@
     };
   }
 
-  let matcher = L.shortsMatcher(null);
+  let stored = null;
+  let compiled = null;
+  const matcher = () => compiled || (compiled = L.shortsMatcher(stored));
   let visit = null;
   let cur = null;
   let carry = 0;
@@ -160,7 +162,7 @@
     }
     if (!visit) startVisit(id, now);
     const picked = id === visit.picked || Boolean(click && L.shortsId(click.path) === id && now - click.at <= S.PICK_MS);
-    cur = { id, t0: now, epoch, barOk: fromNav || !barEver, panelBase: fromNav ? navPanel : panelHref(), panelAt: null, picked, matcher, decided: null, checking: false, skip: null, fired: false, left: false };
+    cur = { id, t0: now, epoch, barOk: fromNav || !barEver, panelBase: fromNav ? navPanel : panelHref(), panelAt: null, picked, matcher: matcher(), decided: null, checking: false, skip: null, fired: false, left: false };
     setTimeout(tick, S.FAST_MS + 5);
     setTimeout(tick, S.DECIDE_MS + 5);
   }
@@ -205,7 +207,7 @@
   function fire(p) {
     if (!p.skip || p.fired) return;
     const channel = p.decided.channel;
-    const verdict = L.shortsFire(p, { urlId: L.shortsId(location.pathname), listed: Boolean(L.reelListed(matcher, channel) && L.reelListed(p.matcher, channel)), alive: alive(), hidden: document.hidden, clicked: p.fired });
+    const verdict = L.shortsFire(p, { urlId: L.shortsId(location.pathname), listed: Boolean(L.reelListed(matcher(), channel) && L.reelListed(p.matcher, channel)), alive: alive(), hidden: document.hidden, clicked: p.fired });
     if (verdict === "hidden") return;
     if (verdict !== "click") {
       note({ id: p.id, drop: verdict });
@@ -365,9 +367,13 @@
     if (cur?.skip && !cur.fired) fire(cur);
     sweep();
   }));
-  chrome.storage.local.get("list").then(timed(({ list }) => (matcher = L.shortsMatcher(list))), () => {});
+  const setList = (list) => {
+    stored = list;
+    compiled = null;
+  };
+  chrome.storage.local.get("list").then(timed(({ list }) => setList(list)), () => {});
   chrome.storage.onChanged.addListener(timed((changes, area) => {
-    if (area === "local" && changes.list) matcher = L.shortsMatcher(changes.list.newValue);
+    if (area === "local" && changes.list) setList(changes.list.newValue);
   }));
   document.addEventListener("shoo:stats", timed((e) => { if (typeof e.detail === "string" && e.detail.startsWith("notice:")) { visit = visit || L.shortsVisit(); notify(e.detail.slice(7), "@shoodemo"); } root.setAttribute("data-shoo-shorts", JSON.stringify({ ...stats, observing: observing ? observing.localName : null, epoch, visit, log })); }));
 

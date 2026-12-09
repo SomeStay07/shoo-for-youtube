@@ -3,7 +3,7 @@
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/";
   const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = false;
-  const FEATURES = Object.freeze({ allow: false, marks: false, comments: false, commentButton: false, shortsSkip: false });
+  const FEATURES = Object.freeze({ allow: false, marks: false, comments: false, commentButton: false, shortsSkip: true });
   const CARD_SURFACES = ["search", "subs", "home", "sidebar"];
   const surfacesFor = (features) => [...CARD_SURFACES, ...(features?.shortsSkip ? ["shorts"] : []), ...(features?.comments ? ["comments"] : [])];
   const SURFACES = Object.freeze(surfacesFor(FEATURES));
