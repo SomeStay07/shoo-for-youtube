@@ -67,7 +67,7 @@
   const ZONE = "#video-title, h3, h1, #channel-info, ytd-channel-name, #attributed-channel-name, yt-content-metadata-view-model, #author-text, #channel-title, #byline-container";
   const NEAREST = `${NOISE}, ${ZONE}, ${CARD}, ${NO_CARDS}`;
   let depth = 0;
-  function timed(fn) {
+  function timed(fn, counted = false) {
     return function (...args) {
       if (depth) return fn.apply(this, args);
       depth++;
@@ -76,10 +76,16 @@
         return fn.apply(this, args);
       } finally {
         depth--;
-        stats.ms += performance.now() - t0;
+        const dt = performance.now() - t0;
+        stats.ms += dt;
+        if (counted) {
+          stats.calls++;
+          if (dt > stats.maxMs) stats.maxMs = dt;
+        }
       }
     };
   }
+  const halt = timed((e) => e.stopPropagation());
 
   function sendOnce(message) {
     try {
@@ -162,7 +168,7 @@
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
       if (k === "class") node.className = v;
-      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), timed(v));
       else node.setAttribute(k, v);
     }
     node.append(...kids);
@@ -171,7 +177,7 @@
 
   function stopAll(node) {
     for (const type of ["mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "dblclick", "keydown", "keyup", "keypress"]) {
-      node.addEventListener(type, (e) => e.stopPropagation());
+      node.addEventListener(type, halt);
     }
     return node;
   }
@@ -454,10 +460,10 @@
   let pressing = false;
   let placeLate = false;
   const holding = () => Boolean(shared) && (pressing || shared.matches(":hover"));
-  function released() {
+  const released = timed(function released() {
     pressing = false;
     setTimeout(settle, 0);
-  }
+  });
   const settle = timed(function settle() {
     if (!placeLate || holding()) return;
     placeLate = false;
@@ -470,9 +476,9 @@
         if (current?.box.isConnected) onCardButton(current.box, current.card);
       }, { class: "shoo-btn" });
       shared.append(glyph());
-      shared.addEventListener("pointerdown", (e) => {
+      shared.addEventListener("pointerdown", timed((e) => {
         if (e.button === 0) pressing = true;
-      });
+      }));
       shared.addEventListener("pointerleave", released);
       shared.addEventListener("focusout", released);
       document.addEventListener("pointerup", released, true);
@@ -714,11 +720,11 @@
     }));
     menu.addEventListener(
       "keydown",
-      (e) => {
+      timed((e) => {
         if (e.key !== "Escape") return;
         closeMenus();
         btn.focus();
-      },
+      }),
       true,
     );
     const b = btn.getBoundingClientRect();
@@ -729,9 +735,9 @@
     openMenu = menu;
     btn.setAttribute("aria-expanded", "true");
     menu.querySelector("button")?.focus();
-    const outside = (e) => {
+    const outside = timed((e) => {
       if (!menu.contains(e.target) && !btn.contains(e.target)) closeMenus();
-    };
+    });
     const timer = setTimeout(() => document.addEventListener("click", outside, true), 0);
     menuCleanup = () => {
       clearTimeout(timer);
@@ -1080,13 +1086,15 @@
   const targets = new Map();
   const late = new Set();
   const onScreen = new Set();
-  const seenCards = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (!e.target.isConnected) forget(e.target);
-      else if (e.isIntersecting) onScreen.add(e.target);
-      else onScreen.delete(e.target);
-    }
-  });
+  const seenCards = new IntersectionObserver(
+    timed((entries) => {
+      for (const e of entries) {
+        if (!e.target.isConnected) forget(e.target);
+        else if (e.isIntersecting) onScreen.add(e.target);
+        else onScreen.delete(e.target);
+      }
+    }),
+  );
   const observed = new WeakSet();
   function watchCard(card, on) {
     if (on === observed.has(card)) return;
@@ -1135,10 +1143,8 @@
     }
     return any;
   }
-  const observer = new MutationObserver((records) => {
+  const observer = new MutationObserver(timed((records) => {
     if (!ready) return;
-    depth++;
-    const t0 = performance.now();
     moved();
     let again = false;
     for (const r of records) {
@@ -1192,12 +1198,7 @@
     if (page === "watch" || page === "channel" || page === "search") scheduleSync();
     if (page === "channel") staleHead();
     if (again) repin();
-    const dt = performance.now() - t0;
-    depth--;
-    stats.calls++;
-    stats.ms += dt;
-    if (dt > stats.maxMs) stats.maxMs = dt;
-  });
+  }, true));
 
   const SCOPE = { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] };
   const WATCH_EXPECT = ["#secondary", "#related", "ytd-watch-metadata #owner", "ytd-watch-next-secondary-results-renderer"];
@@ -1264,9 +1265,11 @@
     return true;
   });
 
-  const bootstrap = new MutationObserver(() => {
-    if (attachAll()) bootstrap.disconnect();
-  });
+  const bootstrap = new MutationObserver(
+    timed(() => {
+      if (attachAll()) bootstrap.disconnect();
+    }),
+  );
   if (!attachAll()) bootstrap.observe(document, { childList: true, subtree: true });
   for (const delay of [500, 2000, 6000]) setTimeout(attachAll, delay);
   syncPage = timed(syncPage);
@@ -1329,14 +1332,16 @@
     if (area === "local" && changes.list) setList(changes.list.newValue);
   }));
 
-  chrome.runtime.onMessage.addListener((message, sender, respond) => {
-    if (sender.id !== chrome.runtime.id) return;
-    if (message.type === "count") respond({ count: hiddenOnPage().length, revealed });
-    if (message.type === "reveal" || message.type === "hide") {
-      setReveal(message.type === "reveal");
-      respond({ ok: true });
-    }
-  });
+  chrome.runtime.onMessage.addListener(
+    timed((message, sender, respond) => {
+      if (sender.id !== chrome.runtime.id) return;
+      if (message.type === "count") respond({ count: hiddenOnPage().length, revealed });
+      if (message.type === "reveal" || message.type === "hide") {
+        setReveal(message.type === "reveal");
+        respond({ ok: true });
+      }
+    }),
+  );
 
   document.addEventListener("shoo:stats", () => root.setAttribute("data-shoo-stats", JSON.stringify({ ...stats, size: matcher.size })));
 
