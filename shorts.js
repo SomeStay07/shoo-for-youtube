@@ -149,6 +149,7 @@
     const a = L.shortsArrival({ now, click, docPath: firstVisit ? docPath : "" });
     firstVisit = false;
     visit = L.shortsVisit({ picked: a.picked === "first" ? id : a.picked, fromChannel: a.fromChannel, misses: carry });
+    announce();
   }
 
   function open(id, now) {
@@ -158,7 +159,6 @@
       epoch++;
     }
     if (!visit) startVisit(id, now);
-    if (!healthy) report("bad");
     const picked = id === visit.picked || Boolean(click && L.shortsId(click.path) === id && now - click.at <= S.PICK_MS);
     cur = { id, t0: now, epoch, barOk: fromNav || !barEver, panelBase: fromNav ? navPanel : panelHref(), panelAt: null, picked, matcher, decided: null, checking: false, skip: null, fired: false, left: false };
     setTimeout(tick, S.FAST_MS + 5);
@@ -219,13 +219,17 @@
     if (next) notify(p.skip.notice, p.skip.label);
   }
 
+  function announce() {
+    try {
+      chrome.runtime.sendMessage({ type: "health", page: "shorts", missing: healthy ? [] : ["shorts"] }).catch(() => {});
+    } catch {}
+  }
+
   function report(state) {
     const bad = state === "bad";
     if (!bad && healthy) return;
     healthy = !bad;
-    try {
-      chrome.runtime.sendMessage({ type: "health", page: "shorts", missing: bad ? ["shorts"] : [] }).catch(() => {});
-    } catch {}
+    announce();
   }
 
   function glyph() {

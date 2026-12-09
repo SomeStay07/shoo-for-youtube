@@ -211,10 +211,10 @@ const ENGINE = `(() => {
   };
 })();`;
 
-export function shortsDoc({ reels, opt = {}, start = "shorts", dark = false, snapshot = "normal" }) {
+export function shortsDoc({ reels, opt = {}, start = "shorts", dark = false, snapshot = "normal", pre = "" }) {
   const base = SNAPSHOTS[snapshot];
   const spa = start !== "shorts";
   const links = spa ? `<div id="spa-start"><a data-how="link" href="/shorts/${reels[0].id}">Short</a><a data-how="guide" href="/shorts/">Shorts</a></div>` : "";
   const templates = Object.entries(SNAPSHOTS).map(([k, v]) => `<template id="snap-${k}">${inner(v)}</template>`).join("");
-  return `<!doctype html><html lang="en"${dark ? " dark" : ""}><head><meta charset="utf-8"><style>${LAYOUT}</style></head><body><ytd-app><ytd-mini-guide-renderer></ytd-mini-guide-renderer><ytd-page-manager>${links}<ytd-shorts${attrs(base)}${spa ? " hidden" : ""}>${inner(base)}</ytd-shorts></ytd-page-manager></ytd-app>${templates}<script>${ENGINE}\n__eng.init(${JSON.stringify(reels)}, ${JSON.stringify(opt)});</script></body></html>`;
+  return `<!doctype html><html lang="en"${dark ? " dark" : ""}><head><meta charset="utf-8"><style>${LAYOUT}</style></head><body><ytd-app><ytd-mini-guide-renderer></ytd-mini-guide-renderer><ytd-page-manager>${pre}${links}<ytd-shorts${attrs(base)}${spa ? " hidden" : ""}>${inner(base)}</ytd-shorts></ytd-page-manager></ytd-app>${templates}<script>${ENGINE}\n__eng.init(${JSON.stringify(reels)}, ${JSON.stringify(opt)});</script></body></html>`;
 }

@@ -22,6 +22,7 @@ if (process.env.SHORTS_NAIVE === "1") {
 }
 for (const red of (process.env.SHORTS_RED || "").split(",").filter(Boolean)) {
   if (red === "skip") patch("content.js", '    if (page === "shorts") return;\n', "");
+  else if (red === "announce") patch("shorts.js", "    announce();\n  }\n\n  function open(", "  }\n\n  function open(");
   else throw new Error(`unknown SHORTS_RED ${red}`);
 }
 const FEATURES = /FEATURES = Object\.freeze\((\{[^)]*\})\)/.exec(readFileSync(join(EXT, "lib.js"), "utf8"))[1];
@@ -262,6 +263,21 @@ const before = await storageSnap();
   const after = await health(tab);
   await cdp.send("Runtime.disable").catch(() => {});
   check("H1: a shorts '!' survives content.js's health tick on /shorts/ (content.js's first tick runs after the '!', no reel change in between)", Boolean(iso) && raised.badge === "!" && after.badge === "!" && JSON.stringify(after.entry?.missing) === '["shorts"]', { raised, after });
+}
+
+{
+  const tab = await tabId();
+  const reels = R("X", [["@ok"], ["@ok"]]);
+  const stripped = Array.from({ length: 8 }, (_, i) => searchCard({ vid: `x${String(i).padStart(10, "0")}`, title: `Video ${i}`, handle: `@chan${i}`, name: `Chan ${i}`, linkless: true, noName: true }));
+  const pre = `<ytd-search><ytd-two-column-search-results-renderer><div id="primary"><ytd-section-list-renderer><div id="contents"><ytd-item-section-renderer><div id="contents">${stripped.join("")}</div></ytd-item-section-renderer></div></ytd-section-list-renderer></div></ytd-two-column-search-results-renderer></ytd-search>`;
+  await open("https://www.youtube.com/results?search_query=shoo-stale-bang", { reels, start: "results", pre, opt: { barMs: 30 } });
+  const up = await until(() => health(tab), (h) => h.badge === "!" && h.entry?.page === "search", 30000, 500);
+  await page.click('#spa-start a[data-how="link"]');
+  await sleep(2500);
+  const onShorts = await health(tab);
+  await sleep(L_HEALTH_WAIT);
+  const later = await health(tab);
+  check("H1: a search '!' left from the page before is cleared when Shorts opens in the same tab (shorts.js reports its own state at the start of a visit; content.js no longer reports on /shorts/)", up.ok && onShorts.badge !== "!" && later.badge !== "!" && later.entry?.page === "shorts" && later.entry?.missing?.length === 0, { up: up.value, onShorts, later });
 }
 
 {
