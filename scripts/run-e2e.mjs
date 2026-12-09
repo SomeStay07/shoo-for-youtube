@@ -36,6 +36,7 @@ const SUITES = {
     ["back-forward", "r4"],
     ["grid-live", "r4", { nt: /NOT TESTABLE live: / }],
     ["grid-press", "0.1.1"],
+    ["flags-off", "T7"],
   ],
   long: [
     ["stick", "3", { env: { CYCLES: "6" }, timeoutMs: 60 * 60 * 1000 }],
