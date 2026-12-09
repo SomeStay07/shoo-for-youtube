@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const L = require("../lib.js");
 const OLD = require("./vendor/lib-0.1.1.js");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const on = (words) => L.compileWords(words, { marks: true });
 const off = (words) => L.compileWords(words, { marks: false });
@@ -404,4 +406,14 @@ test("N1-18 perf: 2,000 words × 1,000 titles compile under 20 ms and match unde
   }
   assert.ok(compileMs < 20, `compile ${compileMs.toFixed(1)} ms`);
   assert.ok(matchMs < 150, `match ${matchMs.toFixed(1)} ms`);
+});
+
+test("A1-18: with allow on, 'Check a title' carries checkTitleNote, which quotes each locale's listAllowed heading; list.js renders it only with both flags", () => {
+  const root = path.join(__dirname, "..");
+  for (const loc of fs.readdirSync(path.join(root, "_locales"))) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, "_locales", loc, "messages.json"), "utf8"));
+    assert.ok(m.checkTitleNote?.message.includes(`"${m.listAllowed.message}"`), `${loc}.checkTitleNote quotes listAllowed`);
+  }
+  const list = fs.readFileSync(path.join(root, "list.js"), "utf8");
+  assert.match(list, /L\.FEATURES\.allow \? \[el\("p", \{ class: "muted", id: "checkTitleNote" \}, t\("checkTitleNote"\)\)\] : \[\]/);
 });

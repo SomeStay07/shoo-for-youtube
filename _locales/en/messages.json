@@ -580,5 +580,8 @@
   },
   "checkHiddenJump": {
     "message": "Show this word in your list"
+  },
+  "checkTitleNote": {
+    "message": "Checks words only. \"Words don't hide these channels\" doesn't apply here."
   }
 }

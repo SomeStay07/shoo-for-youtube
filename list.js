@@ -378,7 +378,7 @@ function fineTune() {
     if (area === "local" && changes.list) queueMicrotask(update);
   });
   const examples = el("ul", { class: "examples" }, ...[t("wordsExampleWhole"), t("wordsExampleInside"), t("wordsExampleLonger"), t("wordsExampleApostrophe")].map((line) => el("li", {}, line)));
-  const check = el("div", { class: "check" }, el("label", { for: "checkTitle" }, t("checkTitle")), field, answer);
+  const check = el("div", { class: "check" }, el("label", { for: "checkTitle" }, t("checkTitle")), field, answer, ...(L.FEATURES.allow ? [el("p", { class: "muted", id: "checkTitleNote" }, t("checkTitleNote"))] : []));
   $("wordHint").after(el("details", { id: "fineTune" }, el("summary", {}, t("wordsFineTune")), examples, check));
 }
 

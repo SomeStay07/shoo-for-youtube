@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { launch, reporter, ROOT, getList, until, sleep, finish, consent, EXT } from "./harness.mjs";
 
 const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
-const BUILT = process.env.EXT || EXT;
 const MARKS = FEATURES.marks;
 
 const { check } = reporter("welcome");

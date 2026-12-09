@@ -580,5 +580,8 @@
   },
   "checkHiddenJump": {
     "message": "Dieses Wort in deiner Liste zeigen"
+  },
+  "checkTitleNote": {
+    "message": "Prüft nur Wörter. \"Wörter blenden diese Kanäle nicht aus\" gilt hier nicht."
   }
 }

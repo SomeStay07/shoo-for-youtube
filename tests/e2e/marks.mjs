@@ -67,6 +67,18 @@ if (!LIB.FEATURES.marks) {
   const empty = await answer();
   check("N1-14 'Check a title': a hit says 'Hidden by:' with the stored line, a miss says not hidden, an empty field shows nothing, it updates as you type", hit.text === ctx.msg("checkHidden", "*ball") && hit.visible && hit.live === "polite" && miss.text === ctx.msg("checkNotHidden") && blank.text === "" && !empty.visible && typed[0] === ctx.msg("checkNotHidden") && typed.at(-1) === ctx.msg("checkHidden", "*ball"), { typed, hit, miss, blank, empty });
 
+  const note = await page.evaluate(() => {
+    const n = document.getElementById("checkTitleNote");
+    return n ? { text: n.textContent, visible: n.checkVisibility(), inCheck: Boolean(n.closest("#fineTune .check")) } : null;
+  });
+  check(`A1-18: under 'Check a title' the note says the section doesn't apply (${LIB.FEATURES.allow ? "allow on" : "allow off: no note"})`, LIB.FEATURES.allow ? note?.visible && note.inCheck && note.text === ctx.msg("checkTitleNote") : note === null, note);
+  if (LIB.FEATURES.allow) {
+    await setList(ctx, { ...LIST, allow: [{ handle: "@footballchannel", name: "Football Channel", added: 1, source: "list" }] });
+    await page.fill("#checkTitle", "Football Channel: football tonight");
+    const ignored = await until(answer, (a) => a.text === ctx.msg("checkHidden", "*ball"), 3000);
+    check("A1-18: 'Check a title' ignores the section: a channel in it doesn't change the answer", ignored.ok, ignored.value);
+    await setList(ctx, LIST);
+  }
   await page.fill("#checkTitle", "Roblox speedrun");
   const before = await answer();
   await setList(ctx, { ...LIST, words: [...WORDS, "roblox"] });
