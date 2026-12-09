@@ -5,7 +5,30 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
-const shipped = ["lib.js", "content.js", "background.js", "popup.js", "list.js", "welcome.js", "importui.js"];
+const BUILD_FILES = JSON.parse(/^export const FILES = (\[[^\]]*\]);$/m.exec(fs.readFileSync(path.join(root, "scripts/build.mjs"), "utf8"))[1]);
+const jsUnder = (rel) => {
+  const full = path.join(root, rel);
+  if (!fs.existsSync(full)) return [];
+  if (!fs.statSync(full).isDirectory()) return rel.endsWith(".js") ? [rel] : [];
+  return fs.readdirSync(full).flatMap((n) => jsUnder(path.join(rel, n)));
+};
+const shipped = BUILD_FILES.flatMap(jsUnder);
+const onYouTube = new Set(manifest.content_scripts.flatMap((c) => c.js || []));
+
+const NETWORK_AND_PAGE_DATA = [/\bfetch\s*\(/, /XMLHttpRequest/, /ytInitialData/, /__data\b/, /\bworld\s*:\s*["']MAIN/, /["']MAIN["']/, /\bsendBeacon\b/, /\bWebSocket\b/, /\bEventSource\b/, /\beval\s*\(/, /new Function\b/, /chrome\.scripting/, /\.polymer\b|\.__dataHost|\binst\.data\b/, /innerHTML|outerHTML\s*=|insertAdjacentHTML|document\.write/];
+const PLAYER = [/\.pause\s*\(/, /\.play\s*\(/, /\.muted\s*=(?!=)/, /\.volume\s*=(?!=)/, /\.currentTime\s*=(?!=)/, /\.playbackRate\s*=(?!=)/, /\bplayVideo\b/, /\bpauseVideo\b/, /\bseekTo\b/, /\bgetPlayerState\b/, /\b(?:mute|unMute)\s*\(/, /movie_player\s*\./, /dispatchEvent\s*\(\s*new\s+KeyboardEvent/, /new\s+(?:Keyboard|Mouse|Pointer)Event\b/];
+const SHORTS_SCROLL = [/\.scrollBy\s*\(/, /\.scrollTo\s*\(/, /scrollIntoView/, /\.scrollTop\s*=(?!=)/];
+const CLICKS = { "list.js": ["a.click()"], "importui.js": ["input.click()"], "shorts.js": [] };
+const CLICK = /[\w$\])]*\.click\s*\([^)]*\)/g;
+
+function banViolations(file, text, clicks = CLICKS) {
+  const out = [];
+  for (const re of [...NETWORK_AND_PAGE_DATA, ...PLAYER, ...(file === "shorts.js" ? SHORTS_SCROLL : [])]) if (re.test(text)) out.push(`${file} contains ${re}`);
+  const calls = [...text.matchAll(CLICK)].map(([c]) => c);
+  const allowed = clicks[file] || [];
+  if (calls.length > allowed.length || calls.some((c) => !allowed.includes(c))) out.push(`${file} .click( calls ${JSON.stringify(calls)}, allowed ${JSON.stringify(allowed)}`);
+  return out;
+}
 
 test("permissions are exactly storage and the YouTube host", () => {
   assert.equal(manifest.manifest_version, 3);
@@ -24,12 +47,40 @@ test("one content script on YouTube at document_start, embeds excluded, isolated
   assert.equal(manifest.minimum_chrome_version, "120");
 });
 
-test("shipped JS makes no network requests and never reads YouTube's page data", () => {
-  const banned = [/\bfetch\s*\(/, /XMLHttpRequest/, /ytInitialData/, /__data\b/, /\bworld\s*:\s*["']MAIN/, /["']MAIN["']/, /\bsendBeacon\b/, /\bWebSocket\b/, /\bEventSource\b/, /\beval\s*\(/, /new Function\b/, /chrome\.scripting/, /\.polymer\b|\.__dataHost|\binst\.data\b/, /innerHTML|outerHTML\s*=|insertAdjacentHTML|document\.write/];
-  for (const file of shipped) {
-    const text = fs.readFileSync(path.join(root, file), "utf8");
-    for (const re of banned) assert.ok(!re.test(text), `${file} contains ${re}`);
-  }
+test("the shipped JS list comes from scripts/build.mjs FILES and covers every script the manifest loads", () => {
+  assert.deepEqual(shipped.sort(), ["background.js", "content.js", "importui.js", "lib.js", "list.js", "popup.js", "welcome.js"]);
+  for (const js of [...onYouTube, manifest.background.service_worker]) assert.ok(shipped.includes(js), `${js} is loaded by the manifest but not in build FILES`);
+  for (const file of ["list.js", "importui.js"]) assert.ok(!onYouTube.has(file), `${file} runs only on Shoo's own pages`);
+});
+
+test("shipped JS makes no network requests, never reads YouTube's page data, never drives the player, and clicks only allowlisted elements", (t) => {
+  t.diagnostic(`network/page data: ${NETWORK_AND_PAGE_DATA.join(" ")}`);
+  t.diagnostic(`player (every file): ${PLAYER.join(" ")}`);
+  t.diagnostic(`scroll (shorts.js): ${SHORTS_SCROLL.join(" ")}`);
+  t.diagnostic(`.click( allowlist: ${JSON.stringify(CLICKS)}`);
+  for (const file of shipped) assert.deepEqual(banViolations(file, fs.readFileSync(path.join(root, file), "utf8")), []);
+});
+
+test("the ban checker catches each red example and passes look-alikes", () => {
+  const red = [
+    ["content.js", "const video = document.querySelector('video'); video.pause();"],
+    ["content.js", "v.muted = true;"],
+    ["content.js", "player.seekTo(0)"],
+    ["content.js", "document.getElementById('movie_player').playVideo()"],
+    ["content.js", "el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))"],
+    ["content.js", "card.click();"],
+    ["shorts.js", "card.click();"],
+    ["shorts.js", "window.scrollBy(0, innerHeight)"],
+    ["shorts.js", "reel.scrollIntoView()"],
+    ["list.js", "a.click(); b.click();"],
+  ];
+  for (const [file, text] of red) assert.notDeepEqual(banViolations(file, text), [], `${file}: ${text}`);
+  const withNext = { ...CLICKS, "shorts.js": ["next.click()"] };
+  assert.deepEqual(banViolations("shorts.js", "next.click();", withNext), [], "the one allowlisted call");
+  assert.notDeepEqual(banViolations("shorts.js", "next.click(); next.click();", withNext), [], "a second .click( in shorts.js");
+  assert.notDeepEqual(banViolations("shorts.js", "other.click();", withNext), [], "a different .click( in shorts.js");
+  for (const ok of ["if (v.muted === true) x();", "const NO = '#movie_player, ytd-player';", "node.focus({ preventScroll: true })"]) assert.deepEqual(banViolations("content.js", ok), [], ok);
+  assert.deepEqual(banViolations("content.js", "window.scrollTo(0, 0)"), [], "scroll is banned in shorts.js only");
 });
 
 const REVIEWS = "https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl/reviews";
@@ -70,7 +121,7 @@ test("the only outside link is Rate Shoo in the list page footer: exact reviews 
   assert.doesNotMatch(links[0], /href=/, "the report link gets its address from L.reportUrl, like the popup");
   assert.match(links[1], /data-i18n="rateShoo"/);
   assert.match(fs.readFileSync(path.join(root, "list.js"), "utf8"), /L\.reportUrl\(/);
-  for (const file of ["list.js", "lib.js", "importui.js", "popup.js", "background.js", "content.js", "welcome.js"]) assert.ok(!fs.readFileSync(path.join(root, file), "utf8").includes("rateShoo"), `${file} must not show or trigger the rate link`);
+  for (const file of shipped) assert.ok(!fs.readFileSync(path.join(root, file), "utf8").includes("rateShoo"), `${file} must not show or trigger the rate link`);
 });
 
 test("version 0.2.0 in manifest.json, package.json and package-lock.json", () => {
