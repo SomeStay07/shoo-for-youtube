@@ -31,6 +31,22 @@ test("bye page red examples: third-party scripts, fonts, images, @import, protoc
   for (const html of red) assert.notDeepEqual(thirdParty(html, PAGE), [], html);
 });
 
+test("bye page red examples, r2: unquoted values, inline script URLs, meta refresh, a quoted > that would cut the tag", async () => {
+  const { thirdParty } = await checks();
+  const red = [
+    "<img src=https://cdn.example.com/pixel.gif>",
+    "<script src=//cdn.example.com/x.js></script>",
+    '<script>fetch("https://collect.example.com/hit")</script>',
+    "<script>new Image().src = '//pixel.example.com/p'</script>",
+    '<meta http-equiv="refresh" content="0; url=https://example.com/">',
+    "<meta http-equiv=Refresh content=5>",
+    '<a title="a > b" href="https://example.com/track">x</a>',
+    '<img alt="1 > 0" src="https://cdn.example.com/a.png">',
+  ];
+  for (const html of red) assert.notDeepEqual(thirdParty(html, PAGE), [], html);
+  assert.deepEqual(thirdParty('<a title="a > b" href="../../">home</a><img src=shoo.png alt=Shoo><script>document.documentElement.lang = "en";</script>', PAGE), [], "same-site, unquoted local, a script with no URL");
+});
+
 test("check:release is an npm script and stays out of npm test", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   assert.equal(pkg.scripts["check:release"], "node scripts/check-release.mjs");
