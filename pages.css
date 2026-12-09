@@ -261,6 +261,10 @@ textarea {
   display: none;
 }
 
+#allowEcho .moved {
+  margin-top: 4px;
+}
+
 #allow .row .main {
   flex: 1 1 200px;
 }

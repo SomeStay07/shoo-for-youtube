@@ -305,7 +305,7 @@
     }
   },
   "listIdOnlyRow": {
-    "message": "Noch ohne Namen: Shoo erkennt den Kanal an den meisten Stellen nicht. Blende eins seiner Videos einmal aus, dann merkt Shoo ihn sich."
+    "message": "Noch ohne Namen, daher kann Shoo den Kanal übersehen. Öffne ihn einmal über den Link darunter: Auf seiner Seite erfährt Shoo Namen und @Handle."
   },
   "listMisses": {
     "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall nach Namen. Eine Umbenennung bekommt es nicht mit. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player."
@@ -355,9 +355,6 @@
       }
     }
   },
-  "allowRemovedNote": {
-    "message": "Shoo hat ihn aus \"Wörter blenden diese Kanäle nicht aus\" genommen."
-  },
   "importAllowed": {
     "message": "Zu \"Wörter blenden diese Kanäle nicht aus\" hinzugefügt: $COUNT$",
     "placeholders": {
@@ -368,14 +365,6 @@
   },
   "importAllowedChannelBlocker": {
     "message": "Ausnahmen aus Channel Blocker, hinzugefügt zu \"Wörter blenden diese Kanäle nicht aus\": $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "importConflicts": {
-    "message": "Auf ihrer bisherigen Liste gelassen (ausgeblendete Kanäle oder \"Wörter blenden diese Kanäle nicht aus\"): $COUNT$",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -429,6 +418,44 @@
     "placeholders": {
       "count": {
         "content": "$1"
+      }
+    }
+  },
+  "allowMovedFromHidden": {
+    "message": "$NAME$ war ausgeblendet. Jetzt zeigt Shoo seine Videos.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowVideoLink": {
+    "message": "Das ist ein Videolink. Öffne den Kanal und kopier seinen Link oder gib sein @Handle ein."
+  },
+  "importConflictsHidden": {
+    "message": "Bleiben ausgeblendet, nicht zu \"Wörter blenden diese Kanäle nicht aus\" hinzugefügt: $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsAllowed": {
+    "message": "Bleiben in \"Wörter blenden diese Kanäle nicht aus\", nicht ausgeblendet: $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsMore": {
+    "message": "$NAMES$ und $COUNT$ weitere",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
       }
     }
   }

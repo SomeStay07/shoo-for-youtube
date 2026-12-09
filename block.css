@@ -431,6 +431,10 @@ html[data-shoo-reveal] :is(ytd-video-renderer, yt-lockup-view-model, ytd-compact
 }
 
 /* A1 reveal */
+html[data-shoo-reveal] [data-shoo-done] {
+  position: relative;
+}
+
 .shoo-reason .shoo-acts {
   display: flex;
   flex-wrap: wrap;

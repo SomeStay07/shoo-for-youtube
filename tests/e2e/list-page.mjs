@@ -261,9 +261,26 @@ if (FEATURES.allow) {
     await page.press("#addAllow", "Enter");
     const got = await until(() => getList(ctx), (l) => (l.allow || []).some(ok), 3000);
     const after = await page.evaluate(() => ({ focus: document.activeElement?.id, value: document.getElementById("addAllow").value, rows: document.querySelectorAll("#allow > li.row:not(.removed)").length }));
-    const echo = (await until(() => page.evaluate(() => document.getElementById("allowEcho").textContent), (x) => x === ctx.msg(echoKey), 2000)).value;
+    const echo = (await until(() => page.evaluate(() => document.querySelector("#allowEcho .echo")?.textContent ?? null), (x) => x === ctx.msg(echoKey), 2000)).value;
     check(`A1-02: typing '${typed}' and pressing Add (Enter) creates a row; focus stays in the field, which is cleared; the echo line says how it was read (${echoKey})`, got.ok && after.focus === "addAllow" && after.value === "" && after.rows === (got.value.allow || []).length && echo === ctx.msg(echoKey), { allow: got.value.allow?.map((e) => e.handle || e.id || e.name), after, echo });
   }
+  await page.fill("#addAllow", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await page.press("#addAllow", "Enter");
+  const vid = await until(() => page.evaluate(() => ({ echo: document.querySelector("#allowEcho .echo")?.textContent, value: document.getElementById("addAllow").value })), (v) => v.echo === ctx.msg("allowVideoLink"), 2000);
+  check("UX W1: a video link in the field says so (allowVideoLink) and keeps the text; nothing is added", vid.ok && vid.value.value.includes("watch?v=") && (await getList(ctx)).allow.length === 4, vid.value);
+  await page.fill("#addAllow", "");
+  const withBlocked = await getList(ctx);
+  await setList(ctx, { ...withBlocked, channels: [{ handle: "@dustclips", name: "Dust", added: Date.now(), source: "card" }] });
+  await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 1, 3000);
+  await page.fill("#addAllow", "Dust");
+  await page.press("#addAllow", "Enter");
+  const moved = await until(async () => ({ list: await getList(ctx), line: await page.evaluate(() => document.querySelector("#allowEcho .moved")?.innerText.replace(/\s+/g, " ").trim() ?? null) }), (v) => v.line && !v.list.channels.length, 3000);
+  check("UX C1: typing a hidden channel's name into the section moves it, and says so: 'Dust was hidden. Shoo shows its videos now. · Undo'", moved.ok && moved.value.line === `${ctx.msg("allowMovedFromHidden", "Dust")} ${ctx.msg("undo")}` && moved.value.list.allow.some((c) => c.name === "Dust"), moved.value);
+  await page.click("#allowEcho .moved button");
+  const unmoved = await until(() => getList(ctx), (l) => l.channels.some((c) => c.handle === "@dustclips") && !l.allow.some((c) => c.name === "Dust"), 3000);
+  check("UX C1: its Undo takes the channel out of the section and hides it again (block restored, @handle kept), focus back in the field", unmoved.ok && (await page.evaluate(() => document.activeElement?.id)) === "addAllow", { channels: unmoved.value.channels, allow: unmoved.value.allow?.map((c) => c.name || c.handle) });
+  await setList(ctx, withBlocked);
+  await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 0, 3000);
   await page.fill("#addAllow", "Typing here");
   const listed = await getList(ctx);
   await setList(ctx, { ...listed, allow: listed.allow.map((e) => (e.handle === "@ShooFav" ? { ...e, name: "Fav Renamed" } : e)) });

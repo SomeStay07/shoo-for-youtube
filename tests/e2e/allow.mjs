@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, EXT, OUT } from "./harness.mjs";
-import { searchCard, searchPage, serve } from "./fixtures.mjs";
+import { searchCard, searchPage, realLockup, realPage, serve } from "./fixtures.mjs";
 
 const { check } = reporter("allow");
 const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
@@ -26,7 +26,8 @@ await serve(ctx.context, SEARCH, searchPage([
   searchCard({ vid: "a6aaaaaaaaa", title: "Nothing to see", ...PLAIN }),
   short("shgtaaaaaaa", "GTA short clip"),
 ]));
-const entry = (o, source = "card") => ({ ...o, added: 1, source });
+const NOW = Date.now();
+const entry = (o, source = "card") => ({ ...o, added: NOW, source });
 const START = { v: 1, channels: [entry({ handle: "@shooblocked", name: "Blocked Channel" }), entry({ handle: "@shooboth", name: "Both Channel" })], words: ["gta"], allow: [entry(PLAIN, "list")] };
 await setList(ctx, START);
 
@@ -182,5 +183,27 @@ await lp.click('#allow .row[data-key="h:shooother"] button');
 await page.bringToFront();
 const live2 = await until(state, (s) => s.a3.hide === "word", 3000);
 check("A1-13: removing that row hides them again in the open tab without a reload", live2.ok, live2.value.a3);
+const HOME = "https://www.youtube.com/?shoo-allow-home";
+await serve(ctx.context, HOME, realPage([
+  realLockup({ vid: "h1aaaaaaaaa", title: "GTA 6 trailer breakdown", ...FAV, views: ["1M views", "2 days ago"] }),
+  realLockup({ vid: "h2aaaaaaaaa", title: "GTA online money guide", ...OTHER, views: ["8K views", "1 day ago"] }),
+], { subtype: "home", width: 1280 }));
+await setList(ctx, START);
+await page.bringToFront();
+await page.goto(HOME, { waitUntil: "domcontentloaded" });
+await until(() => page.evaluate(() => document.querySelector('[data-qa="h1aaaaaaaaa"]')?.hasAttribute("data-shoo-hide")), Boolean, 5000);
+await tell("reveal");
+await until(() => page.evaluate(() => Boolean(document.querySelector('[data-qa="h1aaaaaaaaa"] .shoo-allow'))), Boolean, 3000);
+await page.click('[data-qa="h1aaaaaaaaa"] .shoo-allow');
+const home = await until(() => page.evaluate(() => {
+  const box = document.querySelector('[data-qa="h1aaaaaaaaa"]');
+  const d = box.querySelector(":scope > .shoo-done");
+  if (!d) return null;
+  const b = box.getBoundingClientRect();
+  const r = d.getBoundingClientRect();
+  return { position: getComputedStyle(box).position, inside: r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1, text: d.textContent };
+}), (v) => v?.inside, 3000);
+check("code #4 [F] Home grid: the confirmation sits on its own card (the card is the positioned box), not off-card", home.ok && home.value.position === "relative" && home.value.text === ctx.msg("allowDone", FAV.name) + ctx.msg("undo"), home.value);
+await page.screenshot({ path: join(SHOTS, "a1-home-done-light.png") });
 await setList(ctx, null);
 await finish(ctx, check);

@@ -243,14 +243,23 @@ async function init() {
     $("addAllowForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const slot = L.channelFromText(allowInput.value);
-      if (!slot || slot.skip) return;
+      if (!slot) return;
+      const echo = (...kids) => $("allowEcho").replaceChildren(...kids);
+      if (slot.skip) return echo(el("p", { class: "muted echo" }, t("allowVideoLink")));
       allowInput.focus();
       const r = await send({ type: "allow", slot, source: "list" });
       if (!r?.key) return;
       allowInput.value = "";
       syncAllow();
       const as = L.readAs(slot);
-      $("allowEcho").textContent = as === "handle" ? t("addedAsHandle") : as === "link" ? t("addedAsLink") : t("addedAsName");
+      const said = el("p", { class: "muted echo" }, as === "handle" ? t("addedAsHandle") : as === "link" ? t("addedAsLink") : t("addedAsName"));
+      if (!r.blockTaken?.length) return echo(said);
+      const undo = el("button", { type: "button", class: "link", onclick: async () => {
+        echo();
+        allowInput.focus();
+        await send({ type: "unallow", key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken });
+      } }, t("undo"));
+      echo(said, el("p", { class: "moved" }, el("span", {}, t("allowMovedFromHidden", labelOf(r.blockTaken[0].entry))), " ", undo));
     });
   } else $("allowSection").remove();
   const g0 = performance.now();

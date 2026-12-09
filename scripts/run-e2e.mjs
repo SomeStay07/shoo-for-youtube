@@ -38,6 +38,7 @@ const SUITES = {
     ["grid-press", "0.1.1"],
     ["flags-off", "T7"],
     ["allow", "A1"],
+    ["allow-looks", "A1 W4"],
   ],
   long: [
     ["stick", "3", { env: { CYCLES: "6" }, timeoutMs: 60 * 60 * 1000 }],

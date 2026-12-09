@@ -305,7 +305,7 @@
     }
   },
   "listIdOnlyRow": {
-    "message": "Ainda sem nome: o Shoo não reconhece o canal na maioria dos lugares. Oculte um vídeo dele uma vez e o Shoo vai lembrar."
+    "message": "Ainda sem nome, então o Shoo pode deixar passar este canal. Abra-o uma vez pelo link abaixo: na página dele, o Shoo descobre o nome e o @identificador."
   },
   "listMisses": {
     "message": "Ao lado do player e em colaborações, o YouTube mostra só o nome do canal, então o Shoo compara pelo nome. Ali ele pode ocultar outro canal com o mesmo nome e deixar passar um canal que mudou de nome, até ver um vídeo dele na pesquisa. Canais adicionados só pelo nome (nomes colados, importações do Channel Blocker, canais ocultados ao lado do player) são comparados pelo nome em todo lugar. Se mudarem de nome, o Shoo não fica sabendo. Se uma colaboração cita alguns canais e só conta o resto, o Shoo não vê os contados. Playlists e mixes que você abre ficam como estão, na página da playlist e ao lado do player."
@@ -355,9 +355,6 @@
       }
     }
   },
-  "allowRemovedNote": {
-    "message": "O Shoo tirou o canal de \"As palavras não ocultam estes canais\"."
-  },
   "importAllowed": {
     "message": "Adicionados a \"As palavras não ocultam estes canais\": $COUNT$",
     "placeholders": {
@@ -368,14 +365,6 @@
   },
   "importAllowedChannelBlocker": {
     "message": "Exceções do Channel Blocker adicionadas a \"As palavras não ocultam estes canais\": $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "importConflicts": {
-    "message": "Ficaram na lista onde já estavam (canais ocultos ou \"As palavras não ocultam estes canais\"): $COUNT$",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -429,6 +418,44 @@
     "placeholders": {
       "count": {
         "content": "$1"
+      }
+    }
+  },
+  "allowMovedFromHidden": {
+    "message": "$NAME$ estava oculto. Agora o Shoo mostra os vídeos dele.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowVideoLink": {
+    "message": "Esse é um link de vídeo. Abra o canal e copie o link dele, ou digite o @identificador."
+  },
+  "importConflictsHidden": {
+    "message": "Continuam ocultos, não foram adicionados a \"As palavras não ocultam estes canais\": $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsAllowed": {
+    "message": "Continuam em \"As palavras não ocultam estes canais\", não foram ocultados: $LIST$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflictsMore": {
+    "message": "$NAMES$ e mais $COUNT$",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
       }
     }
   }

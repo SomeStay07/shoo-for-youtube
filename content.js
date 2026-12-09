@@ -834,7 +834,8 @@
           const r = L.allowChannel(list, v.channel, "reveal", Date.now());
           if (!r.key) return null;
           const back = { key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken };
-          return { text: t("allowDone", labelOf(v.channel)), next: r.list, message: { type: "allow", slot: v.channel, source: "reveal" }, undo: { next: () => L.unallow(list, back).list, message: { type: "unallow", ...back } } };
+          const settle = (res) => res?.key && Object.assign(back, { key: res.key, prev: res.prev ?? null, index: res.index, blockTaken: Array.isArray(res.blockTaken) ? res.blockTaken : [] });
+          return { text: t("allowDone", labelOf(v.channel)), next: r.list, message: { type: "allow", slot: v.channel, source: "reveal" }, settle, undo: { next: () => L.unallow(list, back).list, message: () => ({ type: "unallow", ...back }) } };
         },
       } : null,
     },
@@ -863,11 +864,12 @@
     const prior = removed.get(box);
     removed.set(box, { name: done.text, text: done.text, done: true, focus: true, undo: () => {
       if (prior) removed.set(box, prior);
+      refocus.add(box);
       localChange(done.undo.next());
-      write(done.undo.message, box);
+      write(done.undo.message(), box);
     } });
     localChange(done.next);
-    write(done.message, box);
+    write(done.message, box).then(done.settle);
   }
 
   function removedLine(box, state, extraClass = "") {
@@ -900,13 +902,14 @@
     box.append(removedLine(box, state));
   }
 
+  const refocus = new WeakSet();
   function syncReason(box, v) {
     const kind = REVEAL[v.kind];
     if (!kind) return;
     const current = box.querySelector(":scope > .shoo-reason");
     const state = removed.get(box);
     const spare = kind.spare?.label(v) || "";
-    const label = `${kind.text(v)}|${kind.id(v)}|${spare}|${state?.name ?? ""}`;
+    const label = `${kind.text(v)}|${kind.id(v)}|${spare}|${v.channel ? L.entryKey(v.channel) : ""}|${state?.name ?? ""}`;
     if (current?.dataset.label === label) return;
     current?.remove();
     const action = button(t(kind.action), () => unhideEntry(box, v));
@@ -916,6 +919,7 @@
     if (state) line.append(removedLine(box, state));
     line.dataset.label = label;
     box.append(line);
+    if (refocus.delete(box)) queueMicrotask(() => (line.querySelector(".shoo-allow") || action).focus({ preventScroll: true }));
   }
 
   function setReveal(on) {
@@ -1044,7 +1048,7 @@
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
     if (just) {
-      const kids = [el("span", { class: "shoo-text" }, just.allowTaken?.length ? `${t("cardHidden", just.name)} ${t("allowRemovedNote")}` : t("cardHidden", just.name))];
+      const kids = [el("span", { class: "shoo-text" }, just.allowTaken?.length ? t("cardHiddenWasAllowed", just.name) : t("cardHidden", just.name))];
       if (cameFromResults) kids.push(button(t("pageBack"), () => history.back()));
       kids.push(button(t("undo"), () => {
         if (!alive()) return showReload(box);

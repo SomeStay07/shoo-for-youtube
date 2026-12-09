@@ -63,8 +63,18 @@
       }
       const lines = [el("p", {}, res.found ? t("importResult", n(res.added.channels), n(res.added.words)) : t("importNothingToAdd"))];
       const allowed = res.added?.allow || 0;
-      if (allowed) lines.push(el("p", {}, String(res.format).startsWith("channelblocker") ? t("importAllowedChannelBlocker", n(allowed)) : t("importAllowed", n(allowed))));
-      if (res.conflicts) lines.push(el("p", { class: "muted" }, t("importConflicts", n(res.conflicts))));
+      if (allowed) {
+        const said = String(res.format).startsWith("channelblocker") ? t("importAllowedChannelBlocker", n(allowed)) : t("importAllowed", n(allowed));
+        const section = document.getElementById("allowSection");
+        lines.push(el("p", {}, section ? el("a", { href: "#allowSection", class: "to-allow", onclick: (e) => {
+          e.preventDefault();
+          section.scrollIntoView({ block: "start" });
+          document.getElementById("allowHead")?.focus({ preventScroll: true });
+        } }, said) : said));
+      }
+      const names = (c) => (c.count > c.names.length ? t("importConflictsMore", c.names.join(", "), n(c.count - c.names.length)) : c.names.join(", "));
+      if (res.conflicts?.hidden?.count) lines.push(el("p", { class: "muted" }, t("importConflictsHidden", names(res.conflicts.hidden))));
+      if (res.conflicts?.allowed?.count) lines.push(el("p", { class: "muted" }, t("importConflictsAllowed", names(res.conflicts.allowed))));
       const settings = (res.skipped.settings || []).map((s) => SETTINGS[s]?.()).filter(Boolean);
       if (settings.length) lines.push(el("p", { class: "muted" }, t("importSkippedSettings", settings.join(", "))));
       if (res.skipped.patterns) lines.push(el("p", { class: "muted" }, t("importSkippedPatterns", n(res.skipped.patterns))));
