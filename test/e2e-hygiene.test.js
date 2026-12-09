@@ -56,3 +56,9 @@ test("list-page times storage 3 times and judges the best; churn and perf use th
   assert.doesNotMatch(churn, /log\.every\(\(r\) => r\.(hid|pageControl)/, "per-cycle checks run on clean cycles only");
   assert.match(read("tests/e2e/perf.mjs"), /failedSteps\(done\)/, "perf logs which steps failed");
 });
+
+test("channel-name waits 6 s for the control after a channel→channel move: the control itself waits up to 3 s (lib.js HEADER_OTHER_MS) while the old header is on screen", () => {
+  const cn = read("tests/e2e/channel-name.mjs");
+  assert.match(read("lib.js"), /const HEADER_OTHER_MS = 3000;/);
+  assert.match(cn, /\(t\) => t\?\.startsWith\(ctx\.msg\("pageHidden"\)\), 6000\);/);
+});

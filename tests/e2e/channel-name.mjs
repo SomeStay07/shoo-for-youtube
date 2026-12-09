@@ -21,7 +21,7 @@ await page.evaluate(() => {
   document.dispatchEvent(new CustomEvent("yt-navigate-start", { bubbles: true }));
   document.dispatchEvent(new CustomEvent("yt-navigate-finish", { bubbles: true }));
 });
-const listed = await until(() => page.evaluate(() => document.getElementById("shoo-page")?.textContent || null), (t) => t?.startsWith(ctx.msg("pageHidden")), 3000);
+const listed = await until(() => page.evaluate(() => document.getElementById("shoo-page")?.textContent || null), (t) => t?.startsWith(ctx.msg("pageHidden")), 6000);
 await sleep(2500);
 const held = await entryB();
 check("channel→channel in-app move with the old header still on screen (held 2.5 s): the listed channel keeps its name, the old channel's name is not learned", listed.ok && held?.name === "Chan B", { control: listed.value, entry: held });
