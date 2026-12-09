@@ -21,9 +21,9 @@ async function mutate(m, fn) {
 }
 
 const OPS = {
-  block: (m) => mutate(m, (l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now(), L.FEATURES)).then((r) => ({ key: r.key, prev: r.prev, index: r.index, allowPrev: r.allowPrev ?? null, allowIndex: r.allowIndex ?? -1 })),
+  block: (m) => mutate(m, (l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now(), L.FEATURES)).then((r) => ({ key: r.key, prev: r.prev, index: r.index, allowTaken: r.allowTaken ?? [] })),
   undoBlock: (m) => mutate(m, (l) => ({ list: L.undoBlock(l, m) })).then(() => true),
-  allow: (m) => mutate(m, (l) => L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index, blockPrev: r.blockPrev ?? null, blockIndex: r.blockIndex ?? -1 })),
+  allow: (m) => mutate(m, (l) => L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken ?? [] })),
   unallow: (m) => mutate(m, (l) => L.unallow(l, m)).then((r) => ({ removed: r.removed, index: r.index })),
   restoreAllow: (m) => mutate(m, (l) => ({ list: L.restoreAllow(l, m.entry, m.index) })).then(() => true),
   unhide: (m) => mutate(m, (l) => L.removeChannel(l, m.key)).then((r) => ({ removed: r.removed, index: r.index })),
@@ -45,7 +45,8 @@ const PAGE_OPS = {
     mutate(m, (l) => {
       const parsed = L.parseImport(String(m.text ?? ""), L.FEATURES);
       const merged = L.mergeImport(l, parsed, Date.now());
-      return { list: merged.list, report: { format: parsed.format, found: parsed.channels.length + parsed.words.length + parsed.allow.length, added: merged.added, idOnly: merged.idOnly, noLink: merged.noLink, conflicts: merged.conflicts, skipped: parsed.skipped, undo: merged.undo } };
+      const one = parsed.format === "lines" && parsed.channels.length === 1 && merged.added.channels === 1 ? L.readAs(parsed.channels[0]) : null;
+      return { list: merged.list, report: { format: parsed.format, one, found: parsed.channels.length + parsed.words.length + parsed.allow.length, added: merged.added, idOnly: merged.idOnly, nameOnly: merged.nameOnly, conflicts: merged.conflicts, converted: parsed.converted || 0, namesExact: parsed.namesExact || 0, titlesWhole: parsed.titlesWhole || 0, skipped: parsed.skipped, undo: merged.undo } };
     }).then((r) => ({ ...r.report, hadList: r.raw !== undefined })),
   undoImport: async (m) => {
     const r = await mutate(m, (l) => ({ list: L.undoImport(l, m.undo) }));

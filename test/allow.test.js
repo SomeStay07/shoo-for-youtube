@@ -63,8 +63,7 @@ test("A1.2 rule 1: allowing a channel takes it off the blocked list; a block tak
   assert.deepEqual(a.list.channels.map((c) => c.handle), ["@x"]);
   assert.deepEqual(a.list.allow.map((c) => c.handle), ["@fav"]);
   assert.equal(a.key, "h:fav");
-  assert.deepEqual(a.blockPrev, start.channels[0]);
-  assert.equal(a.blockIndex, 0);
+  assert.deepEqual(a.blockTaken, [{ entry: start.channels[0], index: 0 }]);
   const back = L.unallow(a.list, a).list;
   assert.deepEqual(back, L.readList(start), "Undo of an allow puts the block back where it was and drops the empty section");
   assert.equal("allow" in back, false);
@@ -72,28 +71,25 @@ test("A1.2 rule 1: allowing a channel takes it off the blocked list; a block tak
   const b = L.addChannel(a.list, { handle: "@fav", name: "Fav" }, "card", 20, ON);
   assert.deepEqual(b.list.channels.map((c) => c.handle), ["@x", "@fav"]);
   assert.equal("allow" in b.list, false, "the section is empty again, so the key is gone");
-  assert.equal(b.allowPrev.handle, "@fav");
-  assert.equal(b.allowIndex, 0);
+  assert.deepEqual(b.allowTaken.map((t) => [t.entry.handle, t.index]), [["@fav", 0]]);
   const off = L.addChannel(a.list, { handle: "@fav", name: "Fav" }, "card", 20, OFF);
   assert.deepEqual(off.list.allow, a.list.allow, "A1-20: with the flag off a block never touches the stored section");
-  assert.equal(off.allowPrev, undefined);
+  assert.equal(off.allowTaken, undefined);
 });
 
 test("A1-10: Undo after ⊘ on a channel in the section puts it back there, through every Undo path", async () => {
   const start = { v: 1, channels: [e({ handle: "@x" })], words: [], allow: [e({ handle: "@y" }), e({ handle: "@fav", name: "Fav", added: 5, source: "list" })] };
   const local = L.addChannel(start, { handle: "@fav", name: "Fav" }, "card", 9, ON);
-  const state = { key: local.key, prev: local.prev, index: local.index, allowPrev: local.allowPrev, allowIndex: local.allowIndex };
+  const state = { key: local.key, prev: local.prev, index: local.index, allowTaken: local.allowTaken };
   assert.deepEqual(L.undoBlock(local.list, state), L.readList(start), "lib undoBlock (card slot and page control in content.js)");
-  const settled = L.settleBlock(local, { key: local.key, prev: null, index: 1, allowPrev: local.allowPrev, allowIndex: 1 }, 9);
-  assert.deepEqual(settled.allowPrev, local.allowPrev, "settleBlock keeps the section entry for Undo");
-  assert.equal(settled.allowIndex, local.allowIndex);
+  const settled = L.settleBlock(local, { key: local.key, prev: null, index: 1, allowTaken: local.allowTaken }, 9);
+  assert.deepEqual(settled.allowTaken, local.allowTaken, "settleBlock keeps the section entries for Undo");
 
   const bg = loadBackground({ lib: LIB_ON, list: start });
   const res = await bg.send({ type: "block", slot: { handle: "@fav", name: "Fav" }, source: "card" }, { id: "shoo-test", tab: { id: 1 } });
-  assert.deepEqual(res.allowPrev, start.allow[1], "OPS.block answers with the section entry it took away");
-  assert.equal(res.allowIndex, 1);
+  assert.deepEqual(res.allowTaken, [{ entry: start.allow[1], index: 1 }], "OPS.block answers with the section entries it took away");
   assert.equal(bg.store.list.allow.length, 1);
-  await bg.send({ type: "undoBlock", key: res.key, prev: res.prev, index: res.index, allowPrev: res.allowPrev, allowIndex: res.allowIndex }, { id: "shoo-test", tab: { id: 1 } });
+  await bg.send({ type: "undoBlock", key: res.key, prev: res.prev, index: res.index, allowTaken: res.allowTaken }, { id: "shoo-test", tab: { id: 1 } });
   assert.deepEqual(bg.store.list, L.readList(start), "OPS.undoBlock puts it back in the section at its place");
 });
 
@@ -140,14 +136,14 @@ test("A1-16: export → import keeps the section; an empty section writes no all
   assert.deepEqual(L.parseImport(file, OFF).allow, [], "A1-20: with the flag off an import adds no section entries");
 });
 
-test("A1-14: Channel Blocker excludedChannels land in the section, read like typed input; a bare handle without @ is a name and counts as without a link", () => {
+test("A1-14: Channel Blocker excludedChannels land in the section, read like typed input; a bare handle without @ is a name; section rows count on no report line", () => {
   const text = JSON.stringify({ version: "1.0", blockedChannels: ["Slop"], excludedChannels: ["Dust", "somecreator", "@WithAt", "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", "https://youtu.be/xyz"], blockedVideoTitles: {}, blockedChannelsRegExp: {}, blockedComments: {} });
   const p = L.parseImport(text, ON);
   assert.deepEqual(p.allow.map((c) => c.handle || c.id || c.name), ["Dust", "somecreator", "@WithAt", "UCabcdefghijklmnopqrstuv"]);
   assert.equal(p.skipped.other, 1, "the video link is skipped and counted");
   const r = L.mergeImport(L.emptyList(), p, 5);
   assert.equal(r.added.allow, 4);
-  assert.equal(r.noLink, 4, "Slop, Dust, somecreator and the UC entry have no @handle");
+  assert.deepEqual([r.nameOnly, r.idOnly], [1, 0], "only the hidden name-only Slop counts; section rows are on neither line (spec decision 2026-12-09, overrides A1-14's last clause)");
   const m = L.compile({ words: ["gta"], allow: r.list.allow }, ON);
   assert.equal(L.cardVerdict(m, card({ nameText: "DUST", title: "GTA" })), null, "'Dust' also spares 'DUST'");
   const off = L.parseImport(text, OFF);
@@ -232,4 +228,50 @@ test("strings that name the section quote each locale's listAllowed heading exac
     const m = JSON.parse(fs.readFileSync(path.join(root, "_locales", loc, "messages.json"), "utf8"));
     for (const k of keys) assert.ok(m[k].message.includes(`"${m.listAllowed.message}"`), `${loc}.${k}`);
   }
+});
+
+test("import report lines, one per channel: nameOnly = hidden name-only entries, idOnly = hidden ID-only entries; section rows on neither (spec decision + addendum 2026-12-09)", () => {
+  const cbOnly = JSON.stringify({ version: "1.0", blockedChannels: [], excludedChannels: ["Dust", "somecreator", "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"], blockedVideoTitles: {}, blockedChannelsRegExp: {}, blockedComments: {} });
+  const r = L.mergeImport(L.emptyList(), L.parseImport(cbOnly, ON), 1);
+  assert.equal(r.added.allow, 3);
+  assert.deepEqual([r.nameOnly, r.idOnly], [0, 0], "a Channel Blocker file with only exceptions: both lines stay hidden");
+  const bt = L.mergeImport(L.emptyList(), L.parseImport(sample("blocktube_backup.json"), ON), 1);
+  assert.deepEqual([bt.nameOnly, bt.idOnly], [1, 1], "BlockTube sample: Mr Fake Facts by name, one bare UC ID; the two UC ids that carry a name are on neither line");
+  const mixed = L.mergeImport(L.emptyList(), { channels: [{ name: "N" }, { id: "UCabcdefghijklmnopqrstuv" }, { handle: "@h" }, { handle: "@h2", name: "H2" }, { id: "UC0123456789abcdefghijkl", name: "Named" }], words: [], allow: [{ name: "A" }, { id: "UCzyxwvutsrqponmlkjihgfe" }] }, 1);
+  assert.deepEqual([mixed.nameOnly, mixed.idOnly], [1, 1], "no entry on two lines, section rows on none");
+  assert.equal("noLink" in mixed, false);
+});
+
+test("the import report passes N1's counters through (converted, namesExact, titlesWhole), 0 when the parser has none", async () => {
+  const bg = loadBackground({ lib: { ...LIB_ON, parseImport: (text, f) => ({ ...L.parseImport(text, f), converted: 2, namesExact: 3, titlesWhole: 4 }) } });
+  const res = await bg.send({ type: "import", text: "@a\nSome Name" });
+  assert.deepEqual([res.converted, res.namesExact, res.titlesWhole], [2, 3, 4]);
+  assert.deepEqual([res.nameOnly, res.idOnly], [1, 0]);
+  const plain = await loadBackground({ lib: LIB_ON }).send({ type: "import", text: "@a" });
+  assert.deepEqual([plain.converted, plain.namesExact, plain.titlesWhole], [0, 0, 0]);
+});
+
+test("one list per channel, every duplicate: allowing takes every matching entry off the blocked list, a block takes every match off the section, Undo puts them all back in place", () => {
+  const start = { v: 1, channels: [e({ handle: "@x" }), e({ handle: "@fav", name: "Fav" }), e({ name: "Fav" })], words: [] };
+  const a = L.allowChannel(start, { handle: "@fav", name: "Fav" }, "list", 5);
+  assert.deepEqual(a.list.channels.map((c) => c.handle || c.name), ["@x"], "the @handle entry and the name-only entry both leave");
+  assert.equal(L.cardVerdict(L.compile({ ...a.list, words: ["gta"] }, ON), card({ links: [{ handle: "@fav" }], nameText: "Fav", title: "GTA" })), null, "and the card is no longer blocked by the leftover name");
+  assert.deepEqual(L.unallow(a.list, a).list, L.readList(start));
+  const s2 = { v: 1, channels: [], words: [], allow: [e({ name: "Fav" }), e({ handle: "@y" }), e({ handle: "@fav" })] };
+  const b = L.addChannel(s2, { handle: "@fav", name: "Fav" }, "card", 6, ON);
+  assert.deepEqual(b.list.allow.map((c) => c.handle), ["@y"]);
+  assert.equal(b.allowTaken.length, 2);
+  assert.deepEqual(L.undoBlock(b.list, b), L.readList(s2));
+});
+
+test("A1-02 / L1-07 'Paste a list': a paste that adds one channel says how it was read (one: handle / link / name); several entries use the count lines instead", async () => {
+  const one = async (text) => (await loadBackground({ lib: LIB_ON }).send({ type: "import", text })).one;
+  assert.equal(await one("@solo"), "handle");
+  assert.equal(await one("https://www.youtube.com/@solo"), "handle", "a youtube.com/@x link is read as a handle");
+  assert.equal(await one("https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"), "link");
+  assert.equal(await one("Solo Name"), "name");
+  assert.equal(await one("@a\n@b"), null);
+  assert.equal(await one(JSON.stringify({ format: "shoo-list", version: 1, channels: [{ handle: "@x" }], words: [] })), null, "files keep the report lines");
+  const bg = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [e({ handle: "@solo" })], words: [] } });
+  assert.equal((await bg.send({ type: "import", text: "@solo" })).one, null, "nothing added, nothing to echo");
 });

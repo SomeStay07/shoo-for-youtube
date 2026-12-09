@@ -300,7 +300,7 @@
     const mine = local?.list?.channels?.[local.index];
     const own = Boolean(res.prev && mine && SAME_FIELDS.every((k) => res.prev[k] === mine[k]) && (local.prev || Number(res.prev.added) >= sentAt));
     const from = own ? local : res;
-    return { key: res.key, prev: from.prev, index: from.index, allowPrev: res.allowPrev ?? null, allowIndex: res.allowIndex ?? -1 };
+    return { key: res.key, prev: from.prev, index: from.index, allowTaken: Array.isArray(res.allowTaken) ? res.allowTaken : [] };
   }
 
   function findDuplicate(channels, c) {
@@ -352,11 +352,16 @@
   }
 
   function takeOut(entries, c) {
-    const i = findDuplicate(entries, c);
-    if (i < 0) return { entries, prev: null, index: -1 };
-    const out = [...entries];
-    const [prev] = out.splice(i, 1);
-    return { entries: out, prev, index: i };
+    const taken = [];
+    const out = [];
+    entries.forEach((entry, index) => (findDuplicate([entry], c) === 0 ? taken.push({ entry, index }) : out.push(entry)));
+    return { entries: out, taken };
+  }
+
+  function putBackAll(entries, taken) {
+    let out = entries;
+    for (const t of Array.isArray(taken) ? [...taken].sort((a, b) => a?.index - b?.index) : []) if (t?.entry) out = putBack(out, t.entry, t.index);
+    return out;
   }
 
   function addChannel(stored, slot, source, now, features = FEATURES) {
@@ -367,8 +372,8 @@
     const res = { list: { ...list, channels: r.entries }, key: r.key, prev: r.prev, index: r.index };
     if (!features.allow || !list.allow) return res;
     const out = takeOut(list.allow, c);
-    if (!out.prev) return res;
-    return { ...res, list: shaped(res.list, out.entries), allowPrev: out.prev, allowIndex: out.index };
+    if (!out.taken.length) return res;
+    return { ...res, list: shaped(res.list, out.entries), allowTaken: out.taken };
   }
 
   function allowChannel(stored, slot, source, now) {
@@ -377,7 +382,7 @@
     if (!c) return { list, key: null, prev: null };
     const blocked = takeOut(list.channels, c);
     const r = upsert(list.allow || [], c, slot);
-    return { list: shaped({ ...list, channels: blocked.entries }, r.entries), key: r.key, prev: r.prev, index: r.index, blockPrev: blocked.prev, blockIndex: blocked.index };
+    return { list: shaped({ ...list, channels: blocked.entries }, r.entries), key: r.key, prev: r.prev, index: r.index, blockTaken: blocked.taken };
   }
 
   function putBack(entries, entry, index) {
@@ -388,12 +393,14 @@
     return out;
   }
 
+  const readAs = (c) => (c?.handle ? "handle" : c?.id ? "link" : "name");
+
   function restoreAllow(stored, entry, index) {
     const list = readList(stored);
     return shaped(list, putBack(list.allow || [], entry, index));
   }
 
-  function unallow(stored, { key, prev = null, index, blockPrev = null, blockIndex } = {}) {
+  function unallow(stored, { key, prev = null, index, blockTaken = [] } = {}) {
     const list = readList(stored);
     const allow = [...(list.allow || [])];
     const i = findIn(allow, key);
@@ -401,13 +408,13 @@
     const [removed] = allow.splice(i, 1);
     const kept = prev ? putBack(allow, prev, index) : allow;
     const out = shaped(list, kept);
-    return { list: blockPrev ? restoreChannel(out, blockPrev, blockIndex) : out, removed, index: i };
+    return { list: blockTaken?.length ? { ...out, channels: putBackAll(out.channels, blockTaken) } : out, removed, index: i };
   }
 
-  function undoBlock(stored, { key, prev = null, index, allowPrev = null, allowIndex } = {}) {
+  function undoBlock(stored, { key, prev = null, index, allowTaken = [] } = {}) {
     const { list } = removeChannel(stored, key);
     const back = prev ? restoreChannel(list, prev, index) : list;
-    return allowPrev ? restoreAllow(back, allowPrev, allowIndex) : back;
+    return allowTaken?.length ? shaped(back, putBackAll(back.allow || [], allowTaken)) : back;
   }
 
   function removeChannel(stored, key) {
@@ -629,7 +636,7 @@
     const added = { channels: 0, words: 0, allow: 0 };
     const undo = { channels: [], words: [], filled: [], allow: [], allowFilled: [] };
     let idOnly = 0;
-    let noLink = 0;
+    let nameOnly = 0;
     let conflicts = 0;
     for (const kind of ["channels", "allow"]) {
       const entries = lists[kind];
@@ -658,7 +665,7 @@
         index[kind].add(entry, entries.length - 1);
         addedAt.push(entries.length - 1);
         added[kind]++;
-        if (!c.handle) noLink++;
+        if (kind === "channels" && !c.handle && !c.id) nameOnly++;
         if (kind === "channels" && c.id && !c.handle && !c.name) idOnly++;
       }
       undo[kind] = addedAt.map((i) => entryKey(entries[i]));
@@ -675,7 +682,7 @@
       undo.words.push(t);
       added.words++;
     }
-    return { list: shaped({ ...list, channels: lists.channels, words }, lists.allow), added, idOnly, noLink, conflicts, undo };
+    return { list: shaped({ ...list, channels: lists.channels, words }, lists.allow), added, idOnly, nameOnly, conflicts, undo };
   }
 
   function undoEntries(entries, added, filled) {
@@ -903,6 +910,7 @@
     cardVerdict,
     addChannel,
     allowChannel,
+    readAs,
     unallow,
     restoreAllow,
     undoBlock,

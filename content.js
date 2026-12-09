@@ -753,7 +753,7 @@
     const sentAt = Date.now();
     const local = L.addChannel(list, slot, source, sentAt);
     if (!local.key) return;
-    const state = { key: local.key, prev: local.prev, index: local.index, allowPrev: local.allowPrev ?? null, allowIndex: local.allowIndex ?? -1, name: labelOf(slot), focus: true };
+    const state = { key: local.key, prev: local.prev, index: local.index, allowTaken: local.allowTaken ?? [], name: labelOf(slot), focus: true };
     slots.set(box, state);
     localChange(local.list);
     write({ type: "block", slot, source }, box).then((res) => {
@@ -766,7 +766,7 @@
     if (!alive()) return showReload(box);
     clearFailed(box);
     localChange(L.undoBlock(list, state));
-    write({ type: "undoBlock", key: state.key, prev: state.prev, index: state.index, allowPrev: state.allowPrev ?? null, allowIndex: state.allowIndex ?? -1 }, box);
+    write({ type: "undoBlock", key: state.key, prev: state.prev, index: state.index, allowTaken: state.allowTaken ?? [] }, box);
   }
 
   const SLOT_LINE = ":scope > .shoo-line:not(.shoo-removed, .shoo-failed)";
@@ -792,7 +792,7 @@
       undoBlock(state, box);
       focusButton(box);
     });
-    box.append(stopAll(el("div", { class: "shoo-line", role: "status" }, el("span", { class: "shoo-text" }, state.allowPrev ? t("cardHiddenWasAllowed", state.name) : t("cardHidden", state.name)), undo)));
+    box.append(stopAll(el("div", { class: "shoo-line", role: "status" }, el("span", { class: "shoo-text" }, state.allowTaken?.length ? t("cardHiddenWasAllowed", state.name) : t("cardHidden", state.name)), undo)));
     if (state.focus) {
       state.focus = false;
       undo.focus({ preventScroll: true });
@@ -833,7 +833,7 @@
         run(v) {
           const r = L.allowChannel(list, v.channel, "reveal", Date.now());
           if (!r.key) return null;
-          const back = { key: r.key, prev: r.prev, index: r.index, blockPrev: r.blockPrev, blockIndex: r.blockIndex };
+          const back = { key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken };
           return { text: t("allowDone", labelOf(v.channel)), next: r.list, message: { type: "allow", slot: v.channel, source: "reveal" }, undo: { next: () => L.unallow(list, back).list, message: { type: "unallow", ...back } } };
         },
       } : null,
@@ -1034,7 +1034,7 @@
     if (!box) box = stopAll(el("div", { id: "shoo-page", class: "shoo-page", role: "status" }));
     const just = pageState && pageState.href === location.href ? pageState : null;
     const listed = just ? null : L.matchSlot(matcher, info.slot);
-    const sig = just ? `just:${just.key}:${cameFromResults}:${Boolean(just.allowPrev)}` : listed ? `listed:${L.entryKey(listed.entry)}` : `button:${JSON.stringify(info.slot)}`;
+    const sig = just ? `just:${just.key}:${cameFromResults}:${Boolean(just.allowTaken?.length)}` : listed ? `listed:${L.entryKey(listed.entry)}` : `button:${JSON.stringify(info.slot)}`;
     placePage(box, info, Boolean(just || listed));
     box.dataset.head = info.head || "";
     if (listed && info.source === "channel" && info.verified) {
@@ -1044,7 +1044,7 @@
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
     if (just) {
-      const kids = [el("span", { class: "shoo-text" }, just.allowPrev ? `${t("cardHidden", just.name)} ${t("allowRemovedNote")}` : t("cardHidden", just.name))];
+      const kids = [el("span", { class: "shoo-text" }, just.allowTaken?.length ? `${t("cardHidden", just.name)} ${t("allowRemovedNote")}` : t("cardHidden", just.name))];
       if (cameFromResults) kids.push(button(t("pageBack"), () => history.back()));
       kids.push(button(t("undo"), () => {
         if (!alive()) return showReload(box);
@@ -1078,7 +1078,7 @@
       const sentAt = Date.now();
       const local = L.addChannel(list, slot, now.source, sentAt);
       if (!local.key) return;
-      pageState = { href: location.href, key: local.key, prev: local.prev, index: local.index, allowPrev: local.allowPrev ?? null, allowIndex: local.allowIndex ?? -1, name: labelOf(slot) };
+      pageState = { href: location.href, key: local.key, prev: local.prev, index: local.index, allowTaken: local.allowTaken ?? [], name: labelOf(slot) };
       const state = pageState;
       localChange(local.list);
       document.querySelector("#shoo-page button")?.focus();
