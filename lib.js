@@ -164,10 +164,11 @@
     return { marked: false, empty: false, ...r, shown };
   }
 
-  function readWord(line) {
+  function readWord(line, { plain = false } = {}) {
     const p = parseMarks(line, { marks: true });
     if (p.marked && !p.empty) return { term: p.shown, kind: p.kind, warn: p.warn };
-    return p.warn ? { warn: p.warn } : null;
+    if (p.warn) return { warn: p.warn };
+    return plain && p.term ? { term: p.shown, kind: p.kind, warn: null } : null;
   }
 
   const KINDS = ["se", "s", "e", "sub"];

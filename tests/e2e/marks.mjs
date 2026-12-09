@@ -102,25 +102,55 @@ if (!LIB.FEATURES.marks) {
     const b = document.querySelector("#checkAnswer button");
     return { title: b?.title, description: b?.getAttribute("aria-description"), text: b?.textContent };
   });
+  await page.setViewportSize({ width: 640, height: 400 });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.click("#checkAnswer button");
-  const jumped = await page.evaluate(() => ({ filter: document.getElementById("filter").value, rows: [...document.querySelectorAll("#words .row")].map((r) => r.dataset.word), focused: document.activeElement?.closest("#words .row")?.dataset.word ?? null }));
-  check("UX r1 #4: the line in 'Hidden by:' is a button that filters the list to that row and focuses it", jumped.filter === "*ball" && jumped.rows.includes("*ball") && jumped.focused === "*ball" && jumpButton.text === "*ball" && jumpButton.title === ctx.msg("checkHiddenJump") && jumpButton.description === ctx.msg("checkHiddenJump"), { jumped, jumpButton });
-  await page.fill("#filter", "");
-  await page.dispatchEvent("#filter", "input");
+  await sleep(400);
+  const jumped = await page.evaluate(() => {
+    const a = document.activeElement;
+    const row = a?.closest("#words .row");
+    const r = row?.getBoundingClientRect();
+    return { filter: document.getElementById("filter").value, rows: document.querySelectorAll("#words .row").length, channels: document.querySelectorAll("#channels .row").length, focusedRow: row?.dataset.word ?? null, focusedIsRemove: a?.tagName === "BUTTON" && a === row?.querySelector(":scope > button"), inView: Boolean(r && r.top >= 0 && r.bottom <= innerHeight) };
+  });
+  check("UX r2 #4: the 'Hidden by:' button scrolls to the word's row and focuses its Remove button, leaving the list unfiltered", jumped.filter === "" && jumped.rows === WORDS.length + 1 && jumped.focusedRow === "*ball" && jumped.focusedIsRemove && jumped.inView && jumpButton.text === "*ball" && jumpButton.title === ctx.msg("checkHiddenJump") && jumpButton.description === ctx.msg("checkHiddenJump"), { jumped, jumpButton });
+  await page.setViewportSize({ width: 640, height: 900 });
 
-  const preview = async (text) => {
-    await page.fill("#addWord", text);
-    return page.evaluate(() => {
-      const box = document.getElementById("addReads");
-      return { lines: [...box.querySelectorAll("p")].map((p) => p.textContent), visible: box.checkVisibility(), described: document.getElementById("addWord").getAttribute("aria-describedby").split(" ").includes("addReads") };
-    });
+  const box = () => page.evaluate(() => {
+    const b = document.getElementById("addReads");
+    return { lines: [...b.querySelectorAll("p")].map((p) => (p.classList.contains("warn") ? "! " : "") + p.textContent), visible: b.checkVisibility(), described: document.getElementById("addWord").getAttribute("aria-describedby").split(" ").includes("addReads") };
+  });
+  const typeSlowly = async (text) => {
+    await page.fill("#addWord", "");
+    await page.focus("#addWord");
+    const steps = [];
+    for (const ch of text) {
+      await page.keyboard.type(ch);
+      steps.push((await box()).lines);
+    }
+    return steps;
   };
-  const pq = await preview('"gta"');
-  const ps = await preview("*gta");
-  const pw = await preview("f*ck");
-  const pp = await preview("plain");
-  check("UX r1 #6: typing in the add field shows how the line will read, before adding", pq.visible && pq.described && JSON.stringify(pq.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readWhole", "gta"))]) && JSON.stringify(ps.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readEnd", "gta"))]) && JSON.stringify(pw.lines) === JSON.stringify([ctx.msg("warnMiddleStar")]) && !pp.visible, { pq, ps, pw, pp });
+  const tq = await typeSlowly('"gta"');
+  const ts = await typeSlowly("*gta");
+  const flashed = [...tq, ...ts].flat().filter((l) => l.startsWith("! "));
+  check("UX r2 #2: typing \"gta\" and *gta char by char never flashes a warning on the way; each ends with its reading", flashed.length === 0 && JSON.stringify(tq.at(-1)) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readWhole", "gta"))]) && JSON.stringify(ts.at(-1)) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readEnd", "gta"))]), { tq, ts });
+
+  await page.fill("#addWord", "f*ck");
+  const early = await box();
+  await sleep(900);
+  const late = await box();
+  await page.fill("#addWord", '"gta 6');
+  await page.evaluate(() => document.getElementById("addWord").blur());
+  const blurred = await box();
+  check("UX r2 #2: a warning in the add field waits for a pause in typing (~500 ms) or for leaving the field", early.lines.length === 0 && JSON.stringify(late.lines) === JSON.stringify(["! " + ctx.msg("warnMiddleStar")]) && JSON.stringify(blurred.lines) === JSON.stringify(["! " + ctx.msg("warnUnclosed")]), { early, late, blurred });
+
+  await page.focus("#addWord");
+  await page.fill("#addWord", "gta");
+  const pg = await box();
+  await page.fill("#addWord", "minecraft");
+  const pm = await box();
   await page.fill("#addWord", "");
+  const none = await box();
+  check("UX r2 #3: a plain word gets its reading in the add field too (whole word under 4 letters, longer words from 4), and the box is gone when the field is empty", pg.visible && pg.described && JSON.stringify(pg.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readWhole", "gta"))]) && JSON.stringify(pm.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readLonger", "minecraft"))]) && !none.visible, { pg, pm, none });
 
   await page.fill('#words .row[data-word="minecraft"] input', '"minecraft"');
   await page.press('#words .row[data-word="minecraft"] input', "Enter");

@@ -197,6 +197,18 @@ test("UX r1: the reading line names the kind the word compiles to, and each kind
   assert.equal(L.readWord('"news"').kind, "se", "quotes read as the whole word");
 });
 
+test("UX r2 #3: with { plain: true } a word without marks also gets its reading (for the add-field preview only)", () => {
+  assert.deepEqual(L.readWord("gta", { plain: true }), { term: "gta", kind: "se", warn: null });
+  assert.deepEqual(L.readWord("Minecraft", { plain: true }), { term: "Minecraft", kind: "s", warn: null });
+  assert.deepEqual(L.readWord("c++", { plain: true }), { term: "c++", kind: "s", warn: null });
+  assert.deepEqual(L.readWord("猫", { plain: true }), { term: "猫", kind: "sub", warn: null });
+  assert.equal(L.readWord("gta"), null, "rows keep no reading line for plain words");
+  assert.deepEqual(L.readWord('"gta 6', { plain: true }), { warn: "unclosed" }, "an unclosed quote still only warns");
+  assert.deepEqual(L.readWord("*", { plain: true }), { warn: "empty" });
+  assert.equal(L.readWord("   ", { plain: true }), null);
+  assert.deepEqual(L.readWord("*gta", { plain: true }), L.readWord("*gta"), "marked words read the same either way");
+});
+
 test("N1-13 the reason is the stored line, and Remove deletes that line (tech #4)", () => {
   const list = { v: 1, channels: [], words: ["*gta", "minecraft"] };
   const m = L.compile(list, { marks: true });
