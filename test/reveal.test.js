@@ -42,20 +42,24 @@ test("the reveal code dispatches by kind through the table, with no per-kind bra
 });
 
 const verdictKinds = (libText) => {
-  const body = /\n  function cardVerdict\([\s\S]*?\n  \}\n/.exec(libText)[0];
-  return [...new Set([...body.matchAll(/kind: "(\w+)"/g)].map((m) => m[1]))];
+  const out = new Set();
+  for (const [body] of libText.matchAll(/\n  function \w+Verdict\([\s\S]*?\n  \}\n/g)) for (const m of body.matchAll(/kind: "(\w+)"/g)) out.add(m[1]);
+  return [...out];
 };
+const missingKinds = (libText, table) => verdictKinds(libText).filter((kind) => !new RegExp(`^    ${kind}: \\{$`, "m").test(table));
 
-test("every kind cardVerdict can return has a REVEAL entry (a new kind without one would throw inside the card observer)", () => {
+test("every kind any *Verdict function can return has a REVEAL entry (a new kind without one would throw inside an observer)", () => {
   const L = require("../lib.js");
   const lib = fs.readFileSync(path.join(root, "lib.js"), "utf8");
+  const table = /\n  const REVEAL = \{\n([\s\S]*?)\n  \};\n/.exec(content)[1];
   const m = L.compile({ v: 1, channels: [{ handle: "@one", name: "One", added: 1, source: "card" }], words: ["spoiler"] });
-  const seen = [L.cardVerdict(m, { links: [{ handle: "@one" }], nameText: "One", title: "x" }), L.cardVerdict(m, { links: [], nameText: "Other", title: "big spoiler" })].map((v) => v.kind);
-  const kinds = [...new Set([...verdictKinds(lib), ...seen])];
-  assert.deepEqual(kinds.sort(), ["channel", "word"]);
-  const table = kinds && /\n  const REVEAL = \{\n([\s\S]*?)\n  \};\n/.exec(content)[1];
-  for (const kind of kinds) assert.match(table, new RegExp(`^    ${kind}: \\{$`, "m"), `REVEAL.${kind}`);
-  assert.deepEqual(verdictKinds('\n  function cardVerdict(m, card) {\n    return { kind: "comment" };\n  }\n'), ["comment"], "red: a kind the table lacks is found");
+  const seen = [L.cardVerdict(m, { links: [{ handle: "@one" }], nameText: "One", title: "x" }), L.cardVerdict(m, { links: [], nameText: "Other", title: "big spoiler" }), L.commentVerdict(m, { handle: "@one" })].map((v) => v.kind);
+  const kinds = verdictKinds(lib);
+  for (const kind of seen) assert.ok(kinds.includes(kind), `the scan finds ${kind}`);
+  assert.ok(kinds.length >= 3, `found ${kinds}`);
+  assert.deepEqual(missingKinds(lib, table), []);
+  const red = '\n  function cardVerdict(m, card) {\n    return { kind: "channel" };\n  }\n\n  function postVerdict(m, post) {\n    return { kind: "post" };\n  }\n';
+  assert.deepEqual(missingKinds(red, table), ["post"], "red: a verdict kind without a REVEAL entry is caught");
 });
 
 test("reveal code returns quietly for a kind it doesn't know instead of throwing", () => {

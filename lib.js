@@ -944,12 +944,6 @@
     return { handle: slot.handle, ...(slot.id && UC.test(slot.id) ? { id: slot.id } : {}) };
   }
 
-  function allowedLink(m, c) {
-    const allow = Array.isArray(m.list?.allow) ? m.list.allow : [];
-    const h = c.handle ? normHandle(c.handle) : "";
-    return allow.some((e) => e && ((h && typeof e.handle === "string" && normHandle(e.handle) === h) || (c.id && e.id === c.id)));
-  }
-
   function commentFits({ btn, row, box = null, menu = null, text = null }) {
     if (!btn || !row || !(btn.right > btn.left)) return false;
     const mid = (btn.top + btn.bottom) / 2;
@@ -963,7 +957,7 @@
   function commentVerdict(m, author) {
     if (!author || (!author.handle && !author.id)) return null;
     const r = matchSlot(m, { handle: author.handle, id: author.id });
-    if (!r || allowedLink(m, author)) return null;
+    if (!r || (m.allow && matchSlot(m.allow, { handle: author.handle, id: author.id }))) return null;
     return { kind: "comment", entry: r.entry, by: r.by, slot: { ...(author.handle ? { handle: author.handle } : {}), ...(author.id ? { id: author.id } : {}) } };
   }
 
