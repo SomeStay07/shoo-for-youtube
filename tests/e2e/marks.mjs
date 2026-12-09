@@ -85,7 +85,7 @@ if (!LIB.FEATURES.marks) {
     "f*ck": [ctx.msg("warnMiddleStar")],
     '"gta 6': [ctx.msg("warnUnclosed")],
     "**": [ctx.msg("warnEmpty")],
-    "*'s": [ctx.msg("wordReads", ctx.msg("readInside", "'s")), ctx.msg("warnTooShort")],
+    "*'s": [ctx.msg("wordReads", ctx.msg("readEnd", "'s")), ctx.msg("warnTooShort")],
     minecraft: null,
     roblox: null,
   };
