@@ -944,8 +944,6 @@
     return { handle: slot.handle, ...(slot.id && UC.test(slot.id) ? { id: slot.id } : {}) };
   }
 
-  const withoutHandle = (channels) => (Array.isArray(channels) ? channels : []).filter((c) => c && !c.handle).length;
-
   function allowedLink(m, c) {
     const allow = Array.isArray(m.list?.allow) ? m.list.allow : [];
     const h = c.handle ? normHandle(c.handle) : "";
@@ -1038,7 +1036,6 @@
     commentVerdict,
     commentFits,
     linkPatch,
-    withoutHandle,
   };
 
   root.ShooLib = api;

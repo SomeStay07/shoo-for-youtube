@@ -130,15 +130,6 @@ test("L1-05 an entry that already has a link never gets 'This is the channel' an
   assert.equal(L.patchChannel(list, L.entryKey(TROLL), { handle: "@other" }).channels[0].handle, "@TrollFace");
 });
 
-test("L1-06 importNoLink counts the imported entries without an @handle: name-only and UC-only", () => {
-  const sample = (f) => L.parseImport(fs.readFileSync(path.join(__dirname, "samples", f), "utf8"));
-  const count = (f) => [L.withoutHandle(sample(f).channels), sample(f).channels.length];
-  assert.deepEqual(count("blocktube_backup.json"), [4, 4]);
-  assert.deepEqual(count("ChannelBlocker-2026-11-15.save"), [2, 3]);
-  assert.deepEqual(count("channelblocker-old.save"), [2, 2]);
-  assert.deepEqual(count("plain.txt"), [2, 4]);
-});
-
 test("C2-07 / C2-11 commentFits: ⊘ sits on the @handle's row, inside the comment, never over the text, and ≥ 24 px from ⋮; otherwise no ⊘", () => {
   const R = (left, top, w, h) => ({ left, top, right: left + w, bottom: top + h });
   const row = R(72, 10, 60, 20);
