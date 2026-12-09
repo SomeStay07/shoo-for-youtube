@@ -19,6 +19,7 @@ test("red example: a learnMany whose list op returns an empty list is refused an
   assert.equal(res, null, "the sender hears it failed");
   assert.deepEqual(bg.writes, [], "storage never written");
   assert.deepEqual(bg.store.list, LIST);
+  assert.deepEqual(bg.warns, ["Shoo: learnMany would shrink the list: refused"], "the reason is logged in the service worker");
 });
 
 test("ops that may not shrink the list are refused when they would; the five that remove things still do", async () => {

@@ -105,7 +105,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   }
   const op = OPS[message.type] || (fromPage ? PAGE_OPS[message.type] : null);
   if (!op) return;
-  enqueue(() => runOp(op, message)).then(respond, () => respond(null));
+  enqueue(() => runOp(op, message)).then(respond, (e) => {
+    console.warn(`Shoo: ${e?.message ?? e}`);
+    respond(null);
+  });
   return true;
 });
 

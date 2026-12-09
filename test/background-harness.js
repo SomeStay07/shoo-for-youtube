@@ -8,6 +8,8 @@ const EXT = "chrome-extension://shoo-test/";
 function loadBackground({ lib = require("../lib.js"), list, uninstall = async () => {} } = {}) {
   const store = list === undefined ? {} : { list: structuredClone(list) };
   const writes = [];
+  const warns = [];
+  const quiet = { ...console, warn: (...args) => warns.push(args.map(String).join(" ")) };
   const hooks = { message: null, installed: null };
   const calls = { tabs: [], uninstallUrls: [] };
   const event = (name) => ({ addListener: (fn) => (hooks[name] = fn) });
@@ -40,13 +42,13 @@ function loadBackground({ lib = require("../lib.js"), list, uninstall = async ()
     action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {} },
     i18n: { getMessage: (key) => key },
   };
-  const ctx = vm.createContext({ chrome, ShooLib: lib, console, structuredClone, URL, setTimeout, clearTimeout });
+  const ctx = vm.createContext({ chrome, ShooLib: lib, console: quiet, structuredClone, URL, setTimeout, clearTimeout });
   vm.runInContext(fs.readFileSync(path.join(ROOT, "background.js"), "utf8"), ctx, { filename: "background.js" });
   const send = (message, sender = { id: "shoo-test", url: `${EXT}list.html` }) =>
     new Promise((resolve) => {
       if (hooks.message(message, sender, resolve) !== true) resolve(undefined);
     });
-  return { store, writes, hooks, calls, send };
+  return { store, writes, warns, hooks, calls, send };
 }
 
 module.exports = { loadBackground, EXT };
