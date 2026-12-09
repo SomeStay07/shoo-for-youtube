@@ -806,34 +806,42 @@
     }
   }
 
-  function reasonText(v) {
-    return v.kind === "channel" ? t("reasonChannel", labelOf(v.entry)) : t("reasonWord", v.word);
-  }
+  const REVEAL = {
+    channel: {
+      text: (v) => t("reasonChannel", labelOf(v.entry)),
+      id: (v) => L.entryKey(v.entry),
+      action: "unhideChannel",
+      remove(v) {
+        const key = L.entryKey(v.entry);
+        const r = L.removeChannel(list, key);
+        if (!r.removed) return null;
+        return { name: labelOf(r.removed), next: r.list, message: { type: "unhide", key }, undo: { next: () => L.restoreChannel(list, r.removed, r.index), message: { type: "restore", entry: r.removed, index: r.index } } };
+      },
+    },
+    word: {
+      text: (v) => t("reasonWord", v.word),
+      id: () => "",
+      action: "unhideWord",
+      remove(v) {
+        const index = list.words.findIndex((w) => L.norm(w) === L.norm(v.word));
+        if (index < 0) return null;
+        const word = list.words[index];
+        return { name: word, next: L.removeWord(list, word), message: { type: "removeWord", word }, undo: { next: () => L.restoreWord(list, word, index), message: { type: "restoreWord", word, index } } };
+      },
+    },
+  };
 
   function unhideEntry(box, v) {
     if (!alive()) return showReload(box);
     clearFailed(box);
-    if (v.kind === "channel") {
-      const key = L.entryKey(v.entry);
-      const r = L.removeChannel(list, key);
-      if (!r.removed) return;
-      removed.set(box, { name: labelOf(r.removed), focus: true, undo: () => {
-        localChange(L.restoreChannel(list, r.removed, r.index));
-        write({ type: "restore", entry: r.removed, index: r.index }, box);
-      } });
-      localChange(r.list);
-      write({ type: "unhide", key }, box);
-    } else {
-      const index = list.words.findIndex((w) => L.norm(w) === L.norm(v.word));
-      if (index < 0) return;
-      const word = list.words[index];
-      removed.set(box, { name: word, focus: true, undo: () => {
-        localChange(L.restoreWord(list, word, index));
-        write({ type: "restoreWord", word, index }, box);
-      } });
-      localChange(L.removeWord(list, word));
-      write({ type: "removeWord", word }, box);
-    }
+    const done = REVEAL[v.kind].remove(v);
+    if (!done) return;
+    removed.set(box, { name: done.name, focus: true, undo: () => {
+      localChange(done.undo.next());
+      write(done.undo.message, box);
+    } });
+    localChange(done.next);
+    write(done.message, box);
   }
 
   function removedLine(box, state, extraClass = "") {
@@ -864,13 +872,14 @@
   }
 
   function syncReason(box, v) {
+    const kind = REVEAL[v.kind];
     const current = box.querySelector(":scope > .shoo-reason");
     const state = removed.get(box);
-    const label = `${reasonText(v)}|${v.kind === "channel" ? L.entryKey(v.entry) : ""}|${state?.name ?? ""}`;
+    const label = `${kind.text(v)}|${kind.id(v)}|${state?.name ?? ""}`;
     if (current?.dataset.label === label) return;
     current?.remove();
-    const action = button(v.kind === "channel" ? t("unhideChannel") : t("unhideWord"), () => unhideEntry(box, v));
-    const line = stopAll(el("div", { class: "shoo-reason" }, el("div", { class: "shoo-row" }, el("span", {}, reasonText(v)), action)));
+    const action = button(t(kind.action), () => unhideEntry(box, v));
+    const line = stopAll(el("div", { class: "shoo-reason" }, el("div", { class: "shoo-row" }, el("span", {}, kind.text(v)), action)));
     if (state) line.append(removedLine(box, state));
     line.dataset.label = label;
     box.append(line);
