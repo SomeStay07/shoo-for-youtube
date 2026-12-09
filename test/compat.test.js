@@ -37,9 +37,22 @@ test("the vendored lib is v0.1.1's lib.js byte for byte", (t) => {
   assert.equal(fs.readFileSync(path.join(__dirname, "vendor/lib-0.1.1.js"), "utf8"), tagged);
 });
 
+const titlePatterns = (text) => {
+  try {
+    const title = JSON.parse(text)?.filterData?.title;
+    return new Set((Array.isArray(title) ? title : []).filter((t) => typeof t === "string").flatMap((t) => L.patternWords(t.trim()) || []));
+  } catch {
+    return new Set();
+  }
+};
+const unconvert = (p, text) => (p.format !== "blocktube" ? p : { ...p, words: p.words.filter((w) => !titlePatterns(text).has(w)).map((w) => /^"(.*)"$/s.exec(w)?.[1] ?? w) });
+
 test(`parseImport: every sample and every 0.1.1 export gives the same channels and words as 0.1.1 (allowed: ${ALLOWED_DIFFERENCES.join(", ")})`, () => {
   const texts = [...samples, ...stored.map(([label, list]) => [`0.1.1 export of ${label}`, JSON.stringify(OLD.exportList(list))])];
-  for (const [label, text] of texts) assert.deepEqual(shape(L.parseImport(text)), shape(OLD.parseImport(text)), label);
+  for (const [label, text] of texts) {
+    assert.deepEqual(shape(L.parseImport(text, { marks: false })), shape(OLD.parseImport(text)), `${label}, marks off`);
+    assert.deepEqual(shape(unconvert(L.parseImport(text, { marks: true }), text)), shape(OLD.parseImport(text)), `${label}, marks on: converted (BlockTube title lines quoted, simple patterns turned into words) is the only difference`);
+  }
 });
 
 test(`readList and exportList: every stored list reads and exports with the same channels and words as 0.1.1 (allowed: ${ALLOWED_DIFFERENCES.join(", ")})`, () => {

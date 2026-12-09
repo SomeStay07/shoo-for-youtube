@@ -571,6 +571,86 @@
   const isSlashRegex = (s) => /^\/.*\/[a-z]*$/.test(s);
   const looksRegex = (s) => /[\\^$*+?()[\]{}|]/.test(s) || /\.[*+?]/.test(s);
 
+  const PATTERN = /^\/(.*)\/([gimsu]*)$/s;
+  const ESCAPED_LITERAL = /^[^\p{L}\p{N}\s_]$/u;
+  const REGEX_META = /^[\^$.*+?[\]{}]$/;
+  function patternTokens(src) {
+    const out = [];
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i];
+      if (c === "\\") {
+        const d = src[++i];
+        if (d === "b") out.push({ b: true });
+        else if (d !== undefined && ESCAPED_LITERAL.test(d)) out.push({ ch: d });
+        else return null;
+      } else if (c === "(") {
+        if (src[i + 1] === "?") {
+          if (src[i + 2] !== ":") return null;
+          i += 2;
+        }
+        out.push({ open: true });
+      } else if (c === ")") out.push({ close: true });
+      else if (c === "|") out.push({ or: true });
+      else if (REGEX_META.test(c)) return null;
+      else out.push({ ch: c });
+    }
+    return out;
+  }
+
+  function patternWord(tokens, outerPre, outerPost) {
+    const at = (i) => tokens[i]?.b === true;
+    const pre = at(0) || outerPre;
+    const post = (tokens.length > 1 && at(tokens.length - 1)) || outerPost;
+    const body = tokens.slice(at(0) ? 1 : 0, at(tokens.length - 1) && tokens.length > 1 ? -1 : undefined);
+    if (!body.length || body.some((t) => t.ch === undefined)) return null;
+    const x = body.map((t) => t.ch).join("");
+    const n = norm(x);
+    if (!n || n !== x.toLowerCase() || [...n].length > MARKS_MAX - 2 || QUOTES[n[0]] || n[0] === "*" || n.at(-1) === "*" || !HAS_CONTENT.test(n)) return null;
+    const want = `${pre ? "s" : ""}${post ? "e" : ""}` || "sub";
+    if ((pre && !WORD_EDGE_START.test(n)) || (post && !WORD_EDGE_END.test(n))) return null;
+    for (const w of pre && post ? [`"${x}"`] : [x, `${x}*`, `*${x}`, `*${x}*`]) {
+      const r = ruleOf(norm(w), true);
+      if (!r.empty && !r.warn && r.term === n && r.kind === want) return w;
+    }
+    return null;
+  }
+
+  function patternWords(line) {
+    const m = PATTERN.exec(String(line ?? "").trim());
+    const tokens = m && patternTokens(m[1]);
+    if (!tokens?.length) return null;
+    let inner = tokens;
+    let outerPre = false;
+    let outerPost = false;
+    const opens = tokens.filter((t) => t.open).length;
+    if (opens || tokens.some((t) => t.close)) {
+      let from = 0;
+      let to = tokens.length;
+      if (tokens[0].b) {
+        outerPre = true;
+        from = 1;
+      }
+      if (to - 1 > from && tokens[to - 1].b) {
+        outerPost = true;
+        to--;
+      }
+      if (opens !== 1 || !tokens[from].open || !tokens[to - 1].close || tokens.slice(from + 1, to - 1).some((t) => t.open || t.close)) return null;
+      inner = tokens.slice(from + 1, to - 1);
+    }
+    const alts = [[]];
+    for (const t of inner) {
+      if (t.or) alts.push([]);
+      else alts.at(-1).push(t);
+    }
+    const words = [];
+    for (const alt of alts) {
+      const w = patternWord(alt, outerPre, outerPost);
+      if (!w) return null;
+      words.push(w);
+    }
+    return words;
+  }
+
   const JSON_START = /^\s*(?:[{[]\s*(?:["{[\]}]|$)|\[\s*(?:-?\d[\d.eE+-]*|true|false|null)\s*(?:,|\]\s*$))/;
   const BINARY = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/g;
   const SAMPLE = 8000;
@@ -584,7 +664,8 @@
   }
 
   function parseImport(text, features = FEATURES) {
-    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
+    const marks = features?.marks ?? FEATURES.marks;
+    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0 };
     const src = String(text ?? "").replace(/^﻿/, "");
     if (src.length > IMPORT_MAX_CHARS) {
       out.format = looksBinary(src) ? "unknown" : "too-big";
@@ -645,12 +726,20 @@
       for (const t of lines(f.channelName)) {
         if (t.startsWith("//")) continue;
         if (isSlashRegex(t)) out.skipped.patterns++;
-        else pushChannel(channelFromText(t));
+        else {
+          const c = channelFromText(t);
+          if (c?.name) out.namesExact++;
+          pushChannel(c);
+        }
       }
       for (const t of lines(f.title)) {
         if (t.startsWith("//")) continue;
-        if (isSlashRegex(t)) out.skipped.patterns++;
-        else out.words.push(t);
+        const converted = marks && isSlashRegex(t) ? patternWords(t) : null;
+        if (converted) {
+          out.words.push(...converted);
+          out.converted++;
+        } else if (isSlashRegex(t)) out.skipped.patterns++;
+        else out.words.push(marks && [...t].length <= MARKS_MAX - 2 ? `"${t}"` : t);
       }
       for (const key of ["videoId", "comment"]) out.skipped.other += lines(f[key]).filter((t) => !t.startsWith("//")).length;
       if (typeof f.javascript === "string" && /return\s+(?!false\s*;?\s*\}?\s*$)/m.test(f.javascript.replace(/\/\/.*$/gm, ""))) out.skipped.other++;
@@ -683,7 +772,7 @@
         if (out.channels.length > IMPORT_MAX_ENTRIES) break;
       }
     }
-    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
+    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0 };
     return out;
   }
 
@@ -1004,6 +1093,7 @@
     readList,
     compile,
     compileWords,
+    escapeWord,
     parseMarks,
     readWord,
     checkTitle,
@@ -1029,6 +1119,7 @@
     restoreWord,
     editWord,
     parseImport,
+    patternWords,
     looksBinary,
     mergeImport,
     undoImport,
