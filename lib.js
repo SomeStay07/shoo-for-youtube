@@ -665,7 +665,7 @@
 
   function parseImport(text, features = FEATURES) {
     const marks = features?.marks ?? FEATURES.marks;
-    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0 };
+    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
     const src = String(text ?? "").replace(/^﻿/, "");
     if (src.length > IMPORT_MAX_CHARS) {
       out.format = looksBinary(src) ? "unknown" : "too-big";
@@ -739,7 +739,10 @@
           out.words.push(...converted);
           out.converted++;
         } else if (isSlashRegex(t)) out.skipped.patterns++;
-        else out.words.push(marks && [...t].length <= MARKS_MAX - 2 ? `"${t}"` : t);
+        else if (marks && [...t].length <= MARKS_MAX - 2) {
+          out.words.push(`"${t}"`);
+          out.titlesWhole++;
+        } else out.words.push(t);
       }
       for (const key of ["videoId", "comment"]) out.skipped.other += lines(f[key]).filter((t) => !t.startsWith("//")).length;
       if (typeof f.javascript === "string" && /return\s+(?!false\s*;?\s*\}?\s*$)/m.test(f.javascript.replace(/\/\/.*$/gm, ""))) out.skipped.other++;
@@ -772,7 +775,7 @@
         if (out.channels.length > IMPORT_MAX_ENTRIES) break;
       }
     }
-    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0 };
+    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
     return out;
   }
 

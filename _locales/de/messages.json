@@ -537,5 +537,21 @@
   },
   "warnTooLong": {
     "message": "Länger als 200 Zeichen, daher zählen Anführungszeichen und * als normale Zeichen"
+  },
+  "importTitlesWhole": {
+    "message": "Titelwörter aus BlockTube bleiben ganze Wörter: $COUNT$. Auf deiner Liste stehen sie in Anführungszeichen, etwa \"spiel\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "Kanalnamen aus BlockTube, die jetzt nur als ganzer Name gelten: $COUNT$. Zum Beispiel blendet central Comedy Central nicht mehr aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -86,8 +86,11 @@ test("N1-16 plain BlockTube title lines import as whole words with marks on, pla
   const text = bt(["// comment", "reaction", "10 hours", "  spaced  ", ""]);
   assert.deepEqual(L.parseImport(text, ON).words, ['"reaction"', '"10 hours"', '"spaced"']);
   assert.deepEqual(L.parseImport(text, OFF).words, ["reaction", "10 hours", "spaced"]);
+  assert.equal(L.parseImport(text, ON).titlesWhole, 3, "counted for the report line");
+  assert.equal(L.parseImport(text, OFF).titlesWhole, 0, "marks off: no line");
   const long = "x".repeat(199);
   assert.deepEqual(L.parseImport(bt([long]), ON).words, [long], "a line too long to quote stays plain");
+  assert.equal(L.parseImport(bt([long, "/\\bai\\b/i"]), ON).titlesWhole, 0, "neither a plain long line nor a converted pattern is counted");
   const f = L.compileWords(L.parseImport(text, ON).words, ON);
   assert.equal(f("Reaction video"), '"reaction"');
   assert.equal(f("Reactions compilation"), null, "BlockTube's whole-word meaning");
@@ -99,6 +102,8 @@ test("N1-16 sample BlockTube backup: patterns 1, converted 1; with marks off not
   assert.deepEqual(on.words, ['"reaction"', '"ai"', '"10 hours"']);
   assert.equal(on.skipped.patterns, 1, "/ai\\s*story/i in channel names stays skipped");
   assert.equal(on.converted, 1);
+  assert.equal(on.titlesWhole, 2, "reaction and 10 hours");
+  assert.equal(on.namesExact, 1, "Mr Fake Facts");
   const off = L.parseImport(text, OFF);
   assert.deepEqual(off.words, ["reaction", "10 hours"]);
   assert.equal(off.skipped.patterns, 2);

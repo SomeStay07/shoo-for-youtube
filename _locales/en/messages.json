@@ -537,5 +537,21 @@
   },
   "warnTooLong": {
     "message": "Over 200 characters, so quotes and * count as plain characters"
+  },
+  "importTitlesWhole": {
+    "message": "BlockTube title words kept as whole words: $COUNT$. On your list they're in quotes, for example \"news\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "BlockTube channel names, now matched only as the whole name: $COUNT$. For example, central no longer hides Comedy Central.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

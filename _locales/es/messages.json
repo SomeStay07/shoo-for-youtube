@@ -537,5 +537,21 @@
   },
   "warnTooLong": {
     "message": "Más de 200 caracteres: las comillas y el * cuentan como caracteres normales"
+  },
+  "importTitlesWhole": {
+    "message": "Palabras de BlockTube guardadas como palabras completas: $COUNT$. En tu lista van entre comillas, por ejemplo \"noticias\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "Nombres de canales de BlockTube que ahora solo coinciden con el nombre completo: $COUNT$. Por ejemplo, central ya no oculta Comedy Central.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

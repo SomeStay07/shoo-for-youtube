@@ -537,5 +537,21 @@
   },
   "warnTooLong": {
     "message": "Mais de 200 caracteres, então aspas e * contam como caracteres comuns"
+  },
+  "importTitlesWhole": {
+    "message": "Palavras do BlockTube mantidas inteiras: $COUNT$. Na sua lista elas ficam entre aspas, por exemplo \"notícias\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "Nomes de canais do BlockTube que agora só valem pelo nome inteiro: $COUNT$. Por exemplo, central não oculta mais Comedy Central.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

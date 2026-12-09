@@ -537,5 +537,21 @@
   },
   "warnTooLong": {
     "message": "Длиннее 200 знаков, поэтому кавычки и * считаются обычными знаками"
+  },
+  "importTitlesWhole": {
+    "message": "Слова из BlockTube оставлены целыми словами: $COUNT$. В списке они стоят в кавычках, например \"новости\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "Имена каналов из BlockTube, которые теперь совпадают только целиком: $COUNT$. Например, central больше не скрывает Comedy Central.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }
