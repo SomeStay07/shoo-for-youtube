@@ -17,7 +17,7 @@ const onYouTube = new Set(manifest.content_scripts.flatMap((c) => c.js || []));
 
 const NETWORK_AND_PAGE_DATA = [/\bfetch\s*\(/, /XMLHttpRequest/, /ytInitialData/, /__data\b/, /\bworld\s*:\s*["']MAIN/, /["']MAIN["']/, /\bsendBeacon\b/, /\bWebSocket\b/, /\bEventSource\b/, /\beval\s*\(/, /new Function\b/, /chrome\.scripting/, /\.polymer\b|\.__dataHost|\binst\.data\b/, /innerHTML|outerHTML\s*=|insertAdjacentHTML|document\.write/];
 const PLAYER = [/\.(?:pause|play)\s*(?:\?\.)?\s*\(/, /\.muted\s*=(?!=)/, /\.volume\s*=(?!=)/, /\.currentTime\s*=(?!=)/, /\.playbackRate\s*=(?!=)/, /\bplayVideo\b/, /\bpauseVideo\b/, /\bseekTo\b/, /\bgetPlayerState\b/, /\b(?:mute|unMute)\s*\(/, /movie_player\s*\./, /dispatchEvent\s*\(\s*new\s+KeyboardEvent/, /new\s+(?:Keyboard|Mouse|Pointer|Wheel|Touch)Event\b/];
-const SHORTS_SCROLL = [/\.scrollBy\s*\(/, /\.scrollTo\s*\(/, /\.scroll\s*\(/, /scrollIntoView/, /\.scrollTop\s*[-+*/]?=(?!=)/, /dispatchEvent\s*\(\s*new\s+(?:Custom)?Event\b/];
+const SHORTS_SCROLL = [/\.scrollBy\s*\(/, /\.scrollTo\s*\(/, /\.scroll\s*\(/, /scrollIntoView/, /\.scrollTop\s*[-+*/]?=(?!=)/, /\bnew\s+(?:Custom|UI|Focus|Input)?Event\s*\(/];
 const CLICKS = { "list.js": ["a.click()"], "importui.js": ["input.click()"], "shorts.js": ["next.click()"] };
 const CLICK = /[\w$\])]*\.click\s*(?:\?\.)?\s*\([^)]*\)/g;
 
@@ -87,6 +87,11 @@ test("the ban checker catches each red example and passes look-alikes", () => {
     ["shorts.js", "feed.scroll({ top: 900 })"],
     ["shorts.js", 'next.dispatchEvent(new Event("click", { bubbles: true }))'],
     ["shorts.js", 'reel.dispatchEvent(new CustomEvent("yt-navigate"))'],
+    ["shorts.js", 'const ev = new Event("click", { bubbles: true }); next.dispatchEvent(ev)'],
+    ["shorts.js", 'const ev = new CustomEvent("yt-navigate-start"); document.dispatchEvent(ev)'],
+    ["shorts.js", 'const ev = new UIEvent("click"); next.dispatchEvent(ev)'],
+    ["shorts.js", 'next.dispatchEvent(new FocusEvent("focus"))'],
+    ["shorts.js", 'feed.dispatchEvent(new InputEvent("input"))'],
   ];
   for (const [file, text] of red) assert.notDeepEqual(banViolations(file, text), [], `${file}: ${text}`);
   const withNext = CLICKS;
