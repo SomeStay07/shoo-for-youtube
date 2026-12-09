@@ -1419,14 +1419,22 @@
 
   const IDENTITY = `${CHANNEL_LINK}, ytd-channel-name #text, #attributed-channel-name, yt-content-metadata-view-model [role=group] > [role=text], #author-text`;
 
+  function identified(card) {
+    if (card.matches(SHORT) || skipCard(card)) return null;
+    const video = card.querySelector('a[href^="/watch?v="]:not([href*="list="]), a[href^="/watch?v="][href*="list=PL"]');
+    if (!video && !card.matches("ytd-channel-renderer")) return null;
+    for (const node of card.querySelectorAll(IDENTITY)) if (node.tagName === "A" ? !node.closest(NOT_IDENTITY) : text(node)) return 1;
+    return 0;
+  }
+
   function identityCounts(area) {
+    for (const card of onScreen) if (card.isConnected && area.contains(card) && identified(card)) return { cards: 1, identified: 1 };
     let cards = 0;
     for (const card of area.querySelectorAll(CARD)) {
-      if (card.matches(SHORT) || skipCard(card)) continue;
-      const video = card.querySelector('a[href^="/watch?v="]:not([href*="list="]), a[href^="/watch?v="][href*="list=PL"]');
-      if (!video && !card.matches("ytd-channel-renderer")) continue;
+      const one = identified(card);
+      if (one === null) continue;
       cards++;
-      for (const node of card.querySelectorAll(IDENTITY)) if (node.tagName === "A" ? !node.closest(NOT_IDENTITY) : text(node)) return { cards, identified: 1 };
+      if (one) return { cards, identified: 1 };
     }
     return { cards, identified: 0 };
   }
