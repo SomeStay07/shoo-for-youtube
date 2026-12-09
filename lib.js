@@ -607,7 +607,7 @@
     if ((pre && !WORD_EDGE_START.test(n)) || (post && !WORD_EDGE_END.test(n))) return null;
     for (const w of pre && post ? [`"${x}"`] : [x, `${x}*`, `*${x}`, `*${x}*`]) {
       const r = ruleOf(norm(w), true);
-      if (!r.empty && !r.warn && r.term === n && r.kind === want) return w;
+      if (!r.empty && (!r.warn || r.warn === "tooShort") && r.term === n && r.kind === want) return w;
     }
     return null;
   }

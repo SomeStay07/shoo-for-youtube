@@ -576,7 +576,7 @@
     }
   },
   "warnTooShort": {
-    "message": "Solo 1 o 2 letras o números junto al *, así que puede ocultar muchísimos títulos"
+    "message": "Solo 1 o 2 caracteres junto al *, así que puede ocultar muchísimos títulos"
   },
   "checkHiddenJump": {
     "message": "Mostrar esta palabra en tu lista"
