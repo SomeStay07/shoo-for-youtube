@@ -62,6 +62,15 @@ test(`readList and exportList: every stored list reads and exports with the same
   }
 });
 
+test("allowed difference 'apostrophes': names and words that differ only by a curly apostrophe are one entry in 0.2 (merged on import), two in 0.1.1", () => {
+  const text = JSON.stringify({ format: "shoo-list", version: 1, channels: [{ name: "Ann's Channel", added: 1, source: "card" }, { name: "Ann’s Channel", added: 2, source: "card" }], words: ["don't", "don’t"] });
+  const now = L.mergeImport(L.emptyList(), L.parseImport(text), 3).list;
+  const then = OLD.mergeImport(OLD.emptyList(), OLD.parseImport(text), 3).list;
+  assert.deepEqual([now.channels.length, now.words.length], [1, 1]);
+  assert.deepEqual([then.channels.length, then.words.length], [2, 2]);
+  assert.ok(ALLOWED_DIFFERENCES.includes("apostrophes"));
+});
+
 test("a 0.2 list read by 0.1.1 after a rollback keeps every channel and word", () => {
   for (const [label, list] of stored) assert.deepEqual(shape(OLD.readList(L.readList(list))), shape(L.readList(list)), label);
 });

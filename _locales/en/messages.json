@@ -488,7 +488,7 @@
     "message": "gta*: also longer words, such as GTA6"
   },
   "wordsExampleApostrophe": {
-    "message": "here's: also finds titles with a curly apostrophe"
+    "message": "Shoo handles apostrophes by itself: here's also finds titles with a curly apostrophe"
   },
   "checkTitle": {
     "message": "Check a title"
@@ -516,7 +516,7 @@
     }
   },
   "readWhole": {
-    "message": "only \"$W$\" as a whole word or phrase",
+    "message": "$W$, only as a whole word or phrase",
     "placeholders": {
       "w": {
         "content": "$1"
@@ -524,10 +524,20 @@
     }
   },
   "readInside": {
-    "message": "also inside other words"
+    "message": "$W$, also anywhere inside other words",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   },
   "readLonger": {
-    "message": "and words that start with it"
+    "message": "$W$, also at the start of longer words",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   },
   "warnUnclosed": {
     "message": "No closing quote, so Shoo looks for the quote mark itself"
@@ -556,5 +566,13 @@
   },
   "warnEmpty": {
     "message": "Nothing to look for here, so this line hides nothing"
+  },
+  "readEnd": {
+    "message": "$W$, also at the end of longer words",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -121,8 +121,10 @@
     return `${start ? "s" : ""}${end ? "e" : ""}` || "sub";
   }
 
-  const QUOTES = { '"': ['"'], "“": ["”"], "„": ["“", "”"], "«": ["»"] };
+  const QUOTES = { '"': ['"'], "“": ["”"], "„": ["“", "”"], "«": ["»"], "»": ["«"], "”": ["”"] };
   const MARKS_MAX = 200;
+  const ONLY_MARKS = /^[\s*"“”„«»]*$/u;
+  const SHORT_MARK = 2;
   const HAS_CONTENT = /[\p{L}\p{N}\p{S}]/u;
 
   const WORD_EDGE_START = /^[\p{L}\p{N}\p{M}]/u;
@@ -130,31 +132,25 @@
 
   function ruleOf(term, marks) {
     if (!marks) return { term, kind: wordKind(term) };
-    const c = term[0];
-    const closers = QUOTES[c];
-    if (!closers && c !== "*" && term.at(-1) !== "*") {
-      if (!HAS_CONTENT.test(term)) return { term, empty: true, warn: "empty" };
-      return { term, kind: wordKind(term), warn: term.includes("*") ? "middleStar" : null };
-    }
-    if (term.length > MARKS_MAX && [...term].length > MARKS_MAX) return { term, kind: wordKind(term), empty: !HAS_CONTENT.test(term), warn: "tooLong" };
+    const closers = QUOTES[term[0]];
+    if (!closers && term[0] !== "*" && term.at(-1) !== "*") return { term, kind: wordKind(term), warn: term.includes("*") ? "middleStar" : null };
+    if (ONLY_MARKS.test(term)) return { term, marked: true, empty: true, warn: "empty" };
+    if (term.length > MARKS_MAX && [...term].length > MARKS_MAX) return { term, kind: wordKind(term), warn: "tooLong" };
     if (closers) {
       if (term.length > 1 && closers.includes(term.at(-1))) {
         const t = term.slice(1, -1).trim();
-        if (!HAS_CONTENT.test(t)) return { term, marked: true, empty: true, warn: "empty" };
-        const cjk = NO_SPACE_RE.test(t);
-        const kind = cjk ? "sub" : `${WORD_EDGE_START.test(t) ? "s" : ""}${WORD_EDGE_END.test(t) ? "e" : ""}` || "sub";
-        return { term: t, kind, marked: true, whole: true, cjk, warn: null };
+        const kind = NO_SPACE_RE.test(t) ? "sub" : `${WORD_EDGE_START.test(t) ? "s" : ""}${WORD_EDGE_END.test(t) ? "e" : ""}` || "sub";
+        return { term: t, kind, marked: true, whole: true, warn: null };
       }
-      const empty = !HAS_CONTENT.test(term);
-      return { term, kind: wordKind(term), empty, warn: empty ? "empty" : "unclosed" };
+      return { term, kind: wordKind(term), warn: "unclosed" };
     }
     const lead = /^\*+/.exec(term)?.[0].length ?? 0;
     const tail = /\*+$/.exec(term.slice(lead))?.[0].length ?? 0;
     const t = term.slice(lead, term.length - tail).trim();
-    if (!HAS_CONTENT.test(t)) return { term, marked: true, empty: true, warn: "empty" };
     const k = wordKind(t);
     const kind = `${k.startsWith("s") && !lead ? "s" : ""}${k.endsWith("e") && !tail ? "e" : ""}` || "sub";
-    return { term: t, kind, marked: true, inside: Boolean(lead), longer: Boolean(tail), warn: t.includes("*") ? "middleStar" : null };
+    const short = !NO_SPACE_RE.test(t) && [...t].filter((ch) => HAS_CONTENT.test(ch)).length <= SHORT_MARK;
+    return { term: t, kind, marked: true, inside: Boolean(lead), longer: Boolean(tail), warn: t.includes("*") ? "middleStar" : short ? "tooShort" : null };
   }
 
   function parseMarks(line, { marks = FEATURES.marks } = {}) {
@@ -170,7 +166,6 @@
 
   function readWord(line) {
     const p = parseMarks(line, { marks: true });
-    if (p.whole) return p.cjk ? null : { whole: p.shown, warn: null };
     if (p.marked && !p.empty) return { term: p.shown, kind: p.kind, warn: p.warn };
     return p.warn ? { warn: p.warn } : null;
   }
@@ -597,7 +592,7 @@
     return out;
   }
 
-  function patternWord(tokens, outerPre, outerPost) {
+  function patternWord(tokens, outerPre, outerPost, caseless) {
     const at = (i) => tokens[i]?.b === true;
     const pre = at(0) || outerPre;
     const post = (tokens.length > 1 && at(tokens.length - 1)) || outerPost;
@@ -605,6 +600,7 @@
     if (!body.length || body.some((t) => t.ch === undefined)) return null;
     const x = body.map((t) => t.ch).join("");
     const n = norm(x);
+    if (!caseless && [...x].some((ch) => ch.toLowerCase() !== ch.toUpperCase())) return null;
     if (!n || n !== x.toLowerCase() || [...n].length > MARKS_MAX - 2 || QUOTES[n[0]] || n[0] === "*" || n.at(-1) === "*" || !HAS_CONTENT.test(n)) return null;
     const want = `${pre ? "s" : ""}${post ? "e" : ""}` || "sub";
     if ((pre && !WORD_EDGE_START.test(n)) || (post && !WORD_EDGE_END.test(n))) return null;
@@ -644,7 +640,7 @@
     }
     const words = [];
     for (const alt of alts) {
-      const w = patternWord(alt, outerPre, outerPost);
+      const w = patternWord(alt, outerPre, outerPost, m[2].includes("i"));
       if (!w) return null;
       words.push(w);
     }

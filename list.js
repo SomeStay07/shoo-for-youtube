@@ -297,14 +297,13 @@ async function init() {
 }
 
 const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong"), empty: () => t("warnEmpty") };
-const READ_KIND = { sub: () => t("readInside"), e: () => t("readInside"), s: () => t("readLonger") };
+const READ_KIND = { se: (w) => t("readWhole", w), s: (w) => t("readLonger", w), e: (w) => t("readEnd", w), sub: (w) => t("readInside", w) };
 function readingLines(word) {
   if (!L.FEATURES.marks) return [];
   const r = L.readWord(word);
   if (!r) return [];
   const lines = [];
-  if (r.whole !== undefined) lines.push(el("p", {}, t("wordReads", t("readWhole", r.whole))));
-  else if (READ_KIND[r.kind]) lines.push(el("p", {}, t("wordReads", `${r.term} (${READ_KIND[r.kind]()})`)));
+  if (READ_KIND[r.kind]) lines.push(el("p", {}, t("wordReads", READ_KIND[r.kind](r.term))));
   if (READ_WARN[r.warn]) lines.push(el("p", { class: "warn" }, READ_WARN[r.warn]()));
   return lines;
 }

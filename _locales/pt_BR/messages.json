@@ -488,7 +488,7 @@
     "message": "gta*: também palavras mais longas, como GTA6"
   },
   "wordsExampleApostrophe": {
-    "message": "here's: também acha títulos com apóstrofo curvo"
+    "message": "O Shoo reconhece apóstrofos sozinho: here's também acha títulos com apóstrofo curvo"
   },
   "checkTitle": {
     "message": "Testar um título"
@@ -516,7 +516,7 @@
     }
   },
   "readWhole": {
-    "message": "só \"$W$\" como palavra ou frase inteira",
+    "message": "$W$, só como palavra ou frase inteira",
     "placeholders": {
       "w": {
         "content": "$1"
@@ -524,10 +524,20 @@
     }
   },
   "readInside": {
-    "message": "também dentro de outras palavras"
+    "message": "$W$, também dentro de outras palavras",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   },
   "readLonger": {
-    "message": "e palavras que começam assim"
+    "message": "$W$, também no começo de palavras mais longas",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   },
   "warnUnclosed": {
     "message": "Falta a aspa de fechamento, então o Shoo procura a própria aspa"
@@ -556,5 +566,13 @@
   },
   "warnEmpty": {
     "message": "Aqui não há nada para procurar, então esta linha não oculta nada"
+  },
+  "readEnd": {
+    "message": "$W$, também no fim de palavras mais longas",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   }
 }

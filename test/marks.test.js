@@ -11,7 +11,7 @@ const misses = (f, titles) => titles.filter((t) => f(t) === null);
 test("N1-01 quotes: the whole word or phrase only, in every quote style", () => {
   const yes = ["«GTA» обзор", "“GTA” review", "GTA—обзор", "🔥GTA🔥", '"GTA 6"', "gta", "Best of GTA"];
   const no = ["GTAV", "GTA6", "megagta", "gtas"];
-  for (const line of ['"gta"', "“gta”", "„gta“", "„gta”", "«gta»", '  "GTA"  ']) {
+  for (const line of ['"gta"', "“gta”", "„gta“", "„gta”", "«gta»", "»gta«", "”gta”", '  "GTA"  ']) {
     const f = on([line]);
     assert.deepEqual(misses(f, yes), [], `${line} hides`);
     assert.deepEqual(hits(f, no), [], `${line} misses`);
@@ -76,18 +76,38 @@ test("N1-05 an unclosed quote is literal and the reading line warns", () => {
   assert.deepEqual(L.readWord('"gta 6'), { warn: "unclosed" });
   assert.deepEqual(L.readWord("«gta"), { warn: "unclosed" });
   assert.deepEqual(L.readWord('"'), { warn: "empty" }, "a lone quote has nothing to look for");
+  assert.deepEqual(L.readWord("»gta"), { warn: "unclosed" });
+  assert.deepEqual(L.readWord("”gta"), { warn: "unclosed" });
   assert.equal(on(["«gta"])("«GTA» обзор"), "«gta");
   assert.equal(on(["«gta"])("GTA обзор"), null);
 });
 
 test("N1-06 a line that parses to nothing hides nothing, never everything, and warns", () => {
   const titles = ["-", "*", '"', "«»", "a - b", "Spider-Man", "*ball", '" "', "anything at all", "", "🔥"];
-  for (const line of ["*", "**", '""', '" "', '"*"', "«»", "-", "***", "“”", "„“"]) {
+  for (const line of ["*", "**", '""', '" "', '"*"', "«»", "»«", "”*”", "***", "“”", "„“", '"', "* *"]) {
     assert.deepEqual(hits(on([line]), titles), [], JSON.stringify(line));
     assert.equal(L.readWord(line).warn, "empty", JSON.stringify(line));
     assert.equal(on([line, "gta"])("GTA 6"), "gta", `${JSON.stringify(line)} doesn't block the other words`);
   }
   assert.equal(L.checkTitle(["*"], "anything", { marks: true }), null);
+});
+
+test("code review #3: a plain line without marks keeps 0.1.1's literal match, even with no letters", () => {
+  for (const [w, yes, no] of [["!!!", ["Wow!!! look"], ["Wow! look"]], ["?!", ["What?!"], ["What?"]], ["-", ["a - b", "Spider-Man"], ["ab"]], ["...", ["Wait..."], ["Wait."]]]) {
+    assert.deepEqual(misses(on([w]), yes), [], `${w} hides`);
+    assert.deepEqual(hits(on([w]), no), [], `${w} keeps`);
+    assert.equal(L.readWord(w), null, `${w}: no warning`);
+  }
+  assert.equal(on(['"-"'])("a - b"), '"-"', "quoted punctuation is a literal too");
+  assert.equal(on(["*-*"])("Spider-Man"), "*-*");
+});
+
+test("code review #7: an edge * on 2 letters or fewer warns that it hides almost everything, and still applies", () => {
+  for (const w of ["*a*", "*'s", "*e", "ab*", "a*", "*ab*"]) assert.equal(L.readWord(w).warn, "tooShort", w);
+  for (const w of ["*abc", "abc*", '"a"', "a", "*f*ck", "*c++", "*猫", "*18+"]) assert.notEqual(L.readWord(w)?.warn, "tooShort", w);
+  assert.equal(L.readWord("*-*").warn, "tooShort", "a dash alone is as broad");
+  assert.equal(on(["*'s"])("Here’s why"), "*'s", "the mark still applies");
+  assert.equal(on(["a*"])("Apple pie"), "a*");
 });
 
 test("N1-07 symbols are literal: [hindi], c++, a&w, ac/dc, 18+, spider-man", () => {
@@ -118,7 +138,7 @@ test("N1-09 CJK: a single kanji is a substring, and quotes change nothing", () =
   for (const w of ["猫", '"猫"', "«猫»"]) for (const t of ["猫の動画", "AI猫まとめ", "猫cat", "Котик猫"]) assert.equal(on([w])(t), w, `${w} on ${t}`);
   assert.equal(on(['"ゲーム"'])("ゲーム実況まとめ"), '"ゲーム"');
   assert.equal(on(['"แมว"'])("วิดีโอแมวตลก"), '"แมว"');
-  assert.equal(L.readWord('"猫"'), null, "quotes change nothing in CJK, so there is no reading line to show");
+  assert.deepEqual(L.readWord('"猫"'), { term: "猫", kind: "sub", warn: null }, "quotes change nothing in CJK: it reads as anywhere inside words");
   assert.deepEqual(L.readWord("*猫"), { term: "猫", kind: "sub", warn: null });
 });
 
@@ -145,13 +165,14 @@ test("N1-15 a line over 200 characters is a plain word, with a quiet note when i
 });
 
 test("readWord: the reading line says how Shoo reads a marked word; plain words have none", () => {
-  assert.deepEqual(L.readWord('"news"'), { whole: "news", warn: null });
-  assert.deepEqual(L.readWord("«Hello  World»"), { whole: "Hello World", warn: null }, "shown as typed, spaces collapsed");
+  assert.deepEqual(L.readWord('"news"'), { term: "news", kind: "se", warn: null });
+  assert.deepEqual(L.readWord("«Hello  World»"), { term: "Hello World", kind: "se", warn: null }, "shown as typed, spaces collapsed");
+  assert.deepEqual(L.readWord('"c++"'), { term: "c++", kind: "s", warn: null }, "a symbol at the edge reads by its compiled kind");
   assert.deepEqual(L.readWord("*Ball"), { term: "Ball", kind: "sub", warn: null });
   assert.deepEqual(L.readWord("*ball"), { term: "ball", kind: "sub", warn: null });
   assert.deepEqual(L.readWord("cat*"), { term: "cat", kind: "s", warn: null });
   assert.deepEqual(L.readWord("*cat*"), { term: "cat", kind: "sub", warn: null });
-  for (const w of ["news", "c++", "spider-man", "here's", "猫", "gta\"", "a*b*"]) assert.equal(L.readWord(w)?.whole ?? L.readWord(w)?.term ?? null, w === "a*b*" ? "a*b" : null, w);
+  for (const w of ["news", "c++", "spider-man", "here's", "猫", "gta\"", "a*b*"]) assert.equal(L.readWord(w)?.term ?? null, w === "a*b*" ? "a*b" : null, w);
   assert.equal(L.readWord("gta\""), null, "a closing quote alone is just a character");
 });
 
@@ -173,7 +194,7 @@ test("UX r1: the reading line names the kind the word compiles to, and each kind
     assert.deepEqual(misses(on([w]), yes), [], `${w} (${kind}) hides`);
     assert.deepEqual(hits(on([w]), no), [], `${w} (${kind}) keeps`);
   }
-  assert.equal(L.readWord('"news"').kind, undefined, "quotes read as the whole word, not a kind");
+  assert.equal(L.readWord('"news"').kind, "se", "quotes read as the whole word");
 });
 
 test("N1-13 the reason is the stored line, and Remove deletes that line (tech #4)", () => {
@@ -222,6 +243,11 @@ const COMPAT = [
   ["f*ck", ["F*ck this", "Fuck this"]],
   ["*", ["*", "a * b", "anything"]],
   ['""', ['""', "anything"]],
+  ["***", ["***", "a *** b", "anything"]],
+  ["!!!", ["Wow!!!", "Wow!"]],
+  ["?!", ["What?!", "What?"]],
+  ["-", ["a - b", "ab"]],
+  ["...", ["Wait...", "Wait"]],
 ];
 const CHANGED = [
   '"gta" | GTA 6',
@@ -238,6 +264,8 @@ const CHANGED = [
   "* | *",
   "* | a * b",
   '"" | ""',
+  "*** | ***",
+  "*** | a *** b",
 ];
 
 test("N1-11 compat table: every 0.1.1 word with a quote or an edge star, old and new verdict; changed rows named", (t) => {
@@ -302,7 +330,7 @@ test("N1-12 property: for unmarked words 0.2 gives 0.1.1's verdict on ~10,000 ge
   const diffs = [];
   for (let i = 0; i < 150; i++) {
     const words = Array.from({ length: 3 + Math.floor(r() * 8) }, () => genWord(r));
-    const plain = words.filter((w) => !L.parseMarks(w, { marks: true }).marked && !L.parseMarks(w, { marks: true }).empty && !APOSTROPHES.test(w));
+    const plain = words.filter((w) => !L.parseMarks(w, { marks: true }).marked && !APOSTROPHES.test(w));
     marked += words.filter((w) => L.parseMarks(w, { marks: true }).marked).length;
     if (!plain.length) continue;
     const before = OLD.compileWords(plain);

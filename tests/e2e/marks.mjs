@@ -80,8 +80,8 @@ if (!LIB.FEATURES.marks) {
   })));
   const want = {
     '"news"': [ctx.msg("wordReads", ctx.msg("readWhole", "news"))],
-    "*ball": [ctx.msg("wordReads", `ball (${ctx.msg("readInside")})`)],
-    "gta*": [ctx.msg("wordReads", `gta (${ctx.msg("readLonger")})`)],
+    "*ball": [ctx.msg("wordReads", ctx.msg("readInside", "ball"))],
+    "gta*": [ctx.msg("wordReads", ctx.msg("readLonger", "gta"))],
     "f*ck": [ctx.msg("warnMiddleStar")],
     '"gta 6': [ctx.msg("warnUnclosed")],
     "**": [ctx.msg("warnEmpty")],
@@ -114,7 +114,7 @@ if (!LIB.FEATURES.marks) {
   const ps = await preview("*gta");
   const pw = await preview("f*ck");
   const pp = await preview("plain");
-  check("UX r1 #6: typing in the add field shows how the line will read, before adding", pq.visible && pq.described && JSON.stringify(pq.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readWhole", "gta"))]) && ps.lines.length === 1 && ps.lines[0].startsWith(ctx.msg("wordReads", "gta (").slice(0, -1)) && JSON.stringify(pw.lines) === JSON.stringify([ctx.msg("warnMiddleStar")]) && !pp.visible, { pq, ps, pw, pp });
+  check("UX r1 #6: typing in the add field shows how the line will read, before adding", pq.visible && pq.described && JSON.stringify(pq.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readWhole", "gta"))]) && JSON.stringify(ps.lines) === JSON.stringify([ctx.msg("wordReads", ctx.msg("readEnd", "gta"))]) && JSON.stringify(pw.lines) === JSON.stringify([ctx.msg("warnMiddleStar")]) && !pp.visible, { pq, ps, pw, pp });
   await page.fill("#addWord", "");
 
   await page.fill('#words .row[data-word="minecraft"] input', '"minecraft"');

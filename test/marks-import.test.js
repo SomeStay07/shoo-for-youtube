@@ -10,7 +10,12 @@ const bt = (title, channelName = []) => JSON.stringify({ filterData: { channelId
 
 const FORMS = [
   ["/\\bai\\b/i", ['"ai"']],
-  ["/\\bgta\\b/", ['"gta"']],
+  ["/\\bgta\\b/", null],
+  ["/\\bUS\\b/", null],
+  ["/GTA/", null],
+  ["/\\b2077\\b/", ['"2077"']],
+  ["/\\b(18\\+|21\\+)/", ["18+", "21+"]],
+  ["/\\bкот\\b/u", null],
   ["/\\bgta 6\\b/i", ['"gta 6"']],
   ["/\\b(gta|grand theft auto)\\b/i", ['"gta"', '"grand theft auto"']],
   ["/\\b(?:minecraft|roblox)\\b/gi", ['"minecraft"', '"roblox"']],
@@ -23,7 +28,8 @@ const FORMS = [
   ["/\\b(cat|dog)/i", ["cat*", "dog*"]],
   ["/\\bc\\+\\+/i", ["c++"]],
   ["/reaction/i", ["*reaction"]],
-  ["/cat/m", ["*cat*"]],
+  ["/cat/m", null],
+  ["/cat/im", ["*cat*"]],
   ["/(reaction|react)/i", ["*reaction", "*react"]],
   ["/here's why/i", ["*here's why"]],
   ["/c\\+\\+/i", ["*c++"]],
@@ -49,6 +55,9 @@ const FORMS = [
   ["/gta\\*/", null],
   ["/trailer\\b/i", null],
   ["/\\Bgta/", null],
+  ["/\\Bgta/i", null],
+  ["/\\dgta/i", null],
+  ["/gta\\w/i", null],
   ["/(?<name>gta)/", null],
   ["/gta{2}/", null],
 ];
@@ -62,6 +71,20 @@ test(`N1-16 BlockTube regex forms: ${FORMS.length} patterns, each converted or s
     assert.equal(p.converted, want ? 1 : 0, `${line} converted`);
     assert.equal(p.skipped.patterns, want ? 0 : 1, `${line} skipped`);
   }
+});
+
+test("code review #1: a pattern without the i flag converts only when it has no cased letters (Shoo can't match case)", () => {
+  const p = L.parseImport(bt(["/\\bUS\\b/", "/\\bUS\\b/i", "/\\b2077\\b/"]), ON);
+  assert.deepEqual(p.words, ['"US"', '"2077"']);
+  assert.equal(p.converted, 2);
+  assert.equal(p.skipped.patterns, 1);
+  assert.equal(L.compileWords(L.patternWords("/\\bUS\\b/i"), ON)("Join us"), '"US"', "with i, hiding 'Join us' is what the pattern meant");
+});
+
+test("code review #4: \\b patterns around non-ASCII words (never matched in BlockTube) still convert to the whole word and count as converted", () => {
+  const p = L.parseImport(bt(["/\\bкот\\b/iu", "/\\bfußball\\b/i"]), ON);
+  assert.deepEqual(p.words, ['"кот"', '"fußball"']);
+  assert.equal(p.converted, 2);
 });
 
 test("N1-16 every converted word hides what the pattern meant on fixed titles", () => {

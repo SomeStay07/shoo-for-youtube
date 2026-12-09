@@ -488,7 +488,7 @@
     "message": "gta*: auch längere Wörter, etwa GTA6"
   },
   "wordsExampleApostrophe": {
-    "message": "here's: findet auch Titel mit typografischem Apostroph"
+    "message": "Apostrophe erkennt Shoo von selbst: here's findet auch Titel mit typografischem Apostroph"
   },
   "checkTitle": {
     "message": "Titel prüfen"
@@ -497,7 +497,7 @@
     "message": "Videotitel einfügen"
   },
   "checkHidden": {
-    "message": "Treffer: $LINE$",
+    "message": "Ausgeblendet durch: $LINE$",
     "placeholders": {
       "line": {
         "content": "$1"
@@ -505,7 +505,7 @@
     }
   },
   "checkNotHidden": {
-    "message": "Kein Wort deiner Liste trifft diesen Titel"
+    "message": "Kein Wort deiner Liste blendet diesen Titel aus"
   },
   "wordReads": {
     "message": "Gelesen als: $READING$",
@@ -516,7 +516,7 @@
     }
   },
   "readWhole": {
-    "message": "nur \"$W$\" als ganzes Wort oder ganze Phrase",
+    "message": "$W$, nur als ganzes Wort oder ganze Phrase",
     "placeholders": {
       "w": {
         "content": "$1"
@@ -524,10 +524,20 @@
     }
   },
   "readInside": {
-    "message": "auch als Teil anderer Wörter"
+    "message": "$W$, auch irgendwo in anderen Wörtern",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   },
   "readLonger": {
-    "message": "und Wörter, die so anfangen"
+    "message": "$W$, auch am Anfang längerer Wörter",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   },
   "warnUnclosed": {
     "message": "Kein schließendes Anführungszeichen: Shoo sucht das Zeichen selbst"
@@ -556,5 +566,13 @@
   },
   "warnEmpty": {
     "message": "Hier gibt es nichts zu suchen, also blendet diese Zeile nichts aus"
+  },
+  "readEnd": {
+    "message": "$W$, auch am Ende längerer Wörter",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
   }
 }
