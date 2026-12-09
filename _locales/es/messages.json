@@ -193,7 +193,7 @@
     }
   },
   "importSkippedOther": {
-    "message": "Otras entradas omitidas: $COUNT$ (videos sueltos, filtros de comentarios y JavaScript, excepciones)",
+    "message": "Otras entradas omitidas: $COUNT$ (videos sueltos, filtros de texto de comentarios y de JavaScript)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Palabra"
   },
   "listWordHint": {
-    "message": "Solo revisa los títulos de los videos. Una palabra oculta también las que empiezan con ella: \"alfa\" oculta \"alfas\". Las de 3 letras o menos cuentan solo completas: \"sol\" no oculta \"soldado\"."
+    "message": "Solo revisa los títulos de los videos. Una palabra oculta también las que empiezan con ella: \"alfa\" oculta \"alfas\". Las de 3 letras o menos cuentan solo completas: \"sol\" no oculta \"soldado\". Para conservar los videos de un canal, agrégalo en \"Las palabras no ocultan estos canales\"."
   },
   "listAddMany": {
     "message": "Pegar una lista"

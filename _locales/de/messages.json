@@ -193,7 +193,7 @@
     }
   },
   "importSkippedOther": {
-    "message": "Andere Einträge übersprungen: $COUNT$ (einzelne Videos, Kommentar- und JavaScript-Filter, Ausnahmen)",
+    "message": "Andere Einträge übersprungen: $COUNT$ (einzelne Videos, Filter für Kommentartext, JavaScript-Filter)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Wort"
   },
   "listWordHint": {
-    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: \"Krypto\" trifft auch \"Kryptowährung\". Wörter mit bis zu 3 Buchstaben zählen nur ganz: \"Rad\" trifft nicht \"Radio\"."
+    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: \"Krypto\" trifft auch \"Kryptowährung\". Wörter mit bis zu 3 Buchstaben zählen nur ganz: \"Rad\" trifft nicht \"Radio\". Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
   },
   "listAddMany": {
     "message": "Liste einfügen"

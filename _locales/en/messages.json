@@ -193,7 +193,7 @@
     }
   },
   "importSkippedOther": {
-    "message": "Other entries skipped: $COUNT$ (single videos, comment and JavaScript filters, exceptions)",
+    "message": "Other entries skipped: $COUNT$ (single videos, comment text filters, JavaScript filters)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Word"
   },
   "listWordHint": {
-    "message": "Checks video titles only. A word also hides longer words that start with it: \"alpha\" hides \"alphas\" too. Words of 3 letters or fewer match whole words only: \"AI\" hides \"AI tools\", not \"air\"."
+    "message": "Checks video titles only. A word also hides longer words that start with it: \"alpha\" hides \"alphas\" too. Words of 3 letters or fewer match whole words only: \"AI\" hides \"AI tools\", not \"air\". To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
   },
   "listAddMany": {
     "message": "Paste a list"
