@@ -574,5 +574,8 @@
         "content": "$1"
       }
     }
+  },
+  "warnTooShort": {
+    "message": "Solo 1 o 2 letras o números junto al *, así que puede ocultar muchísimos títulos"
   }
 }

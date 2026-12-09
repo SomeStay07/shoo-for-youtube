@@ -8,7 +8,7 @@ const LIB = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js"
 const VERSION = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8")).version;
 const SHOTS = join(OUT, `v${VERSION}`);
 mkdirSync(SHOTS, { recursive: true });
-const WORDS = ['"news"', "*ball", "gta*", "f*ck", '"gta 6', "minecraft", "**"];
+const WORDS = ['"news"', "*ball", "gta*", "f*ck", '"gta 6', "minecraft", "**", "*'s"];
 const LIST = { v: 1, channels: [], words: WORDS };
 
 async function openList(ctx, page) {
@@ -85,16 +85,17 @@ if (!LIB.FEATURES.marks) {
     "f*ck": [ctx.msg("warnMiddleStar")],
     '"gta 6': [ctx.msg("warnUnclosed")],
     "**": [ctx.msg("warnEmpty")],
+    "*'s": [ctx.msg("wordReads", ctx.msg("readInside", "'s")), ctx.msg("warnTooShort")],
     minecraft: null,
     roblox: null,
   };
   const bad = Object.entries(want).filter(([w, lines]) => JSON.stringify(reads[w]?.lines ?? null) !== JSON.stringify(lines) || (lines && !(reads[w].described && reads[w].below)));
-  check("N1-04/05/06/11 under each marked word a reading line or warning, below the field and tied to it; plain words have none", bad.length === 0, { bad, reads });
+  check("N1-04/05/06/11, code review #7: under each marked word a reading line or warning, below the field and tied to it; plain words have none", bad.length === 0, { bad, reads });
 
   const styles = await page.evaluate(() => [...document.querySelectorAll("#words .reads p")].map((p) => ({ warn: p.classList.contains("warn"), disc: getComputedStyle(p, "::before").content, color: getComputedStyle(p).color })));
   const warnings = styles.filter((s) => s.warn);
   const readings = styles.filter((s) => !s.warn);
-  check("UX r1 #2: warnings carry the '!' disc and full text colour; reading lines stay muted without it", warnings.length === 3 && readings.length >= 3 && warnings.every((s) => s.disc === '"!"') && readings.every((s) => s.disc === "none" && s.color !== warnings[0].color), { warnings, readings: readings.slice(0, 2) });
+  check("UX r1 #2: warnings carry the '!' disc and full text colour; reading lines stay muted without it", warnings.length === 4 && readings.length >= 3 && warnings.every((s) => s.disc === '"!"') && readings.every((s) => s.disc === "none" && s.color !== warnings[0].color), { warnings, readings: readings.slice(0, 2) });
 
   await page.fill("#checkTitle", "Football tonight");
   await page.click("#checkAnswer button");
@@ -147,7 +148,7 @@ for (const loc of LOCALES) {
     continue;
   }
   const M = JSON.parse(readFileSync(file, "utf8"));
-  lengths[loc] = Object.fromEntries(["warnUnclosed", "warnMiddleStar", "warnTooLong", "warnEmpty"].map((k) => [k, M[k].message.length]));
+  lengths[loc] = Object.fromEntries(["warnUnclosed", "warnMiddleStar", "warnTooLong", "warnEmpty", "warnTooShort"].map((k) => [k, M[k].message.length]));
   for (const scheme of ["light", "dark"]) {
     const ctx = await launch({ name: `marks-${loc}-${scheme}`, colorScheme: scheme, width: 680, height: 900 });
     await closeWelcome(ctx);
@@ -176,7 +177,7 @@ for (const loc of LOCALES) {
       }, width);
       await page.screenshot({ path: join(SHOTS, `marks-list-${loc}-${scheme}-${width}.png`), fullPage: true });
       const roomy = width >= 640 ? fit.exampleLines.every((n) => n === 1) : true;
-      check(`N1-21 ${loc} ${scheme} ${width} px: 'Fine-tune', examples, the check answer, reading lines and warnings fit${width >= 640 ? "; each example on one line" : ""}`, fit.docWidth <= width && fit.bad.length === 0 && fit.reads === 9 && fit.answer === M.checkHidden.message.replace("$LINE$", "*ball") && fit.warnLines <= 3 && roomy && fit.lang.startsWith(loc.slice(0, 2)), fit);
+      check(`N1-21 ${loc} ${scheme} ${width} px: 'Fine-tune', examples, the check answer, reading lines and warnings fit${width >= 640 ? "; each example on one line" : ""}`, fit.docWidth <= width && fit.bad.length === 0 && fit.reads === 10 && fit.answer === M.checkHidden.message.replace("$LINE$", "*ball") && fit.warnLines <= 3 && roomy && fit.lang.startsWith(loc.slice(0, 2)), fit);
     }
     await finish(ctx, check);
   }

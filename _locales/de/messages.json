@@ -574,5 +574,8 @@
         "content": "$1"
       }
     }
+  },
+  "warnTooShort": {
+    "message": "Nur 1 oder 2 Buchstaben oder Ziffern neben *, also blendet das womöglich sehr viele Titel aus"
   }
 }

@@ -296,7 +296,7 @@ async function init() {
   document.body.dataset.ready = "1";
 }
 
-const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong"), empty: () => t("warnEmpty") };
+const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong"), empty: () => t("warnEmpty"), tooShort: () => t("warnTooShort") };
 const READ_KIND = { se: (w) => t("readWhole", w), s: (w) => t("readLonger", w), e: (w) => t("readEnd", w), sub: (w) => t("readInside", w) };
 function readingLines(word) {
   if (!L.FEATURES.marks) return [];
