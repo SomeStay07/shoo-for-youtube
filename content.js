@@ -834,7 +834,9 @@
   function unhideEntry(box, v) {
     if (!alive()) return showReload(box);
     clearFailed(box);
-    const done = REVEAL[v.kind].remove(v);
+    const kind = REVEAL[v.kind];
+    if (!kind) return;
+    const done = kind.remove(v);
     if (!done) return;
     removed.set(box, { name: done.name, focus: true, undo: () => {
       localChange(done.undo.next());
@@ -873,6 +875,7 @@
 
   function syncReason(box, v) {
     const kind = REVEAL[v.kind];
+    if (!kind) return;
     const current = box.querySelector(":scope > .shoo-reason");
     const state = removed.get(box);
     const label = `${kind.text(v)}|${kind.id(v)}|${state?.name ?? ""}`;
