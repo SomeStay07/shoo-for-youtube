@@ -54,7 +54,7 @@
   }
 
   const ENTRY_KEYS = ["handle", "id", "name", "added", "source"];
-  const LIST_KEYS = ["v", "channels", "words"];
+  const LIST_KEYS = ["v", "channels", "words", "allow"];
   const EXTRA_MAX = 1024;
   const ADDED_MAX = 8.64e15;
   const IMPORT_EXTRA_MAX = 256 * 1024;
@@ -87,11 +87,16 @@
     return extras(raw, ENTRY_KEYS, e, EXTRA_MAX);
   }
 
+  const cleanEntries = (v) => (Array.isArray(v) ? v.map(cleanEntry).filter(Boolean) : []);
+
+  function shaped(list, allow = list.allow || []) {
+    return extras(list, LIST_KEYS, { v: list.v, channels: list.channels, words: list.words, ...(allow.length ? { allow } : {}) });
+  }
+
   function readList(stored) {
     const s = stored && typeof stored === "object" ? stored : {};
-    const channels = Array.isArray(s.channels) ? s.channels.map(cleanEntry).filter(Boolean) : [];
     const words = Array.isArray(s.words) ? s.words.filter((w) => typeof w === "string" && norm(w)) : [];
-    return extras(s, LIST_KEYS, { v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels, words });
+    return shaped({ ...s, v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels: cleanEntries(s.channels), words }, cleanEntries(s.allow));
   }
 
   const NO_SPACE_SCRIPTS = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}";
@@ -147,12 +152,11 @@
     };
   }
 
-  function compile(stored) {
-    const list = readList(stored);
+  function slotIndex(entries) {
     const handles = new Map();
     const ids = new Map();
     const names = new Map();
-    for (const e of list.channels) {
+    for (const e of entries) {
       if (e.handle) handles.set(normHandle(e.handle), e);
       if (e.id) ids.set(e.id, e);
       if (e.name) {
@@ -161,7 +165,12 @@
         names.get(n).push(e);
       }
     }
-    return { list, handles, ids, names, words: compileWords(list.words), size: list.channels.length + list.words.length };
+    return { handles, ids, names };
+  }
+
+  function compile(stored, features = FEATURES) {
+    const list = readList(stored);
+    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(list.words), size: list.channels.length + list.words.length };
   }
 
   function comparable(entry, slot) {
@@ -258,15 +267,19 @@
       if (r && !skip(r)) return found(r, i === 0 && firstSlot ? firstSlot : slot);
     }
     const word = card.title ? m.words(card.title) : null;
-    if (word) return { kind: "word", word };
-    return null;
+    if (!word) return null;
+    if (!m.allow) return { kind: "word", word };
+    const channels = cardChannels(card);
+    if (channels.some((c) => matchSlot(m.allow, c))) return null;
+    return { kind: "word", word, channel: channels[0] || null };
   }
 
-  function findIndex(list, key) {
-    const exact = list.channels.findIndex((e) => entryKey(e) === key);
+  function findIn(entries, key) {
+    const exact = entries.findIndex((e) => entryKey(e) === key);
     if (exact >= 0 || typeof key !== "string" || !key.startsWith("i:")) return exact;
-    return list.channels.findIndex((e) => Boolean(e.id) && e.id === key.slice(2));
+    return entries.findIndex((e) => Boolean(e.id) && e.id === key.slice(2));
   }
+  const findIndex = (list, key) => findIn(list.channels, key);
 
   function keyIndex(keys) {
     const byHandle = new Map();
@@ -286,7 +299,8 @@
     if (!res?.key) return null;
     const mine = local?.list?.channels?.[local.index];
     const own = Boolean(res.prev && mine && SAME_FIELDS.every((k) => res.prev[k] === mine[k]) && (local.prev || Number(res.prev.added) >= sentAt));
-    return own ? { key: res.key, prev: local.prev, index: local.index } : { key: res.key, prev: res.prev, index: res.index };
+    const from = own ? local : res;
+    return { key: res.key, prev: from.prev, index: from.index, allowPrev: res.allowPrev ?? null, allowIndex: res.allowIndex ?? -1 };
   }
 
   function findDuplicate(channels, c) {
@@ -324,21 +338,76 @@
     return extras(e, ENTRY_KEYS, knownOf(e), EXTRA_MAX);
   }
 
-  function addChannel(stored, slot, source, now) {
+  function upsert(entries, c, slot) {
+    const out = [...entries];
+    const i = findDuplicate(out, c);
+    if (i >= 0) {
+      const prev = out[i];
+      out[i] = fillEntry(prev, c);
+      if (slot.name && norm(slot.name) && norm(slot.name) !== norm(prev.name)) out[i] = orderEntry({ ...out[i], name: slot.name.trim() });
+      return { entries: out, key: entryKey(out[i]), prev, index: i };
+    }
+    out.push(orderEntry(c));
+    return { entries: out, key: entryKey(out[out.length - 1]), prev: null, index: out.length - 1 };
+  }
+
+  function takeOut(entries, c) {
+    const i = findDuplicate(entries, c);
+    if (i < 0) return { entries, prev: null, index: -1 };
+    const out = [...entries];
+    const [prev] = out.splice(i, 1);
+    return { entries: out, prev, index: i };
+  }
+
+  function addChannel(stored, slot, source, now, features = FEATURES) {
     const list = readList(stored);
     const c = cleanEntry({ ...slot, added: now, source });
     if (!c) return { list, key: null, prev: null };
-    const channels = [...list.channels];
-    const i = findDuplicate(channels, c);
-    if (i >= 0) {
-      const prev = channels[i];
-      channels[i] = fillEntry(prev, c);
-      if (slot.name && norm(slot.name) && norm(slot.name) !== norm(prev.name)) channels[i] = orderEntry({ ...channels[i], name: slot.name.trim() });
-      return { list: { ...list, channels }, key: entryKey(channels[i]), prev, index: i };
-    }
-    const entry = orderEntry(c);
-    channels.push(entry);
-    return { list: { ...list, channels }, key: entryKey(entry), prev: null, index: channels.length - 1 };
+    const r = upsert(list.channels, c, slot);
+    const res = { list: { ...list, channels: r.entries }, key: r.key, prev: r.prev, index: r.index };
+    if (!features.allow || !list.allow) return res;
+    const out = takeOut(list.allow, c);
+    if (!out.prev) return res;
+    return { ...res, list: shaped(res.list, out.entries), allowPrev: out.prev, allowIndex: out.index };
+  }
+
+  function allowChannel(stored, slot, source, now) {
+    const list = readList(stored);
+    const c = cleanEntry({ ...slot, added: now, source });
+    if (!c) return { list, key: null, prev: null };
+    const blocked = takeOut(list.channels, c);
+    const r = upsert(list.allow || [], c, slot);
+    return { list: shaped({ ...list, channels: blocked.entries }, r.entries), key: r.key, prev: r.prev, index: r.index, blockPrev: blocked.prev, blockIndex: blocked.index };
+  }
+
+  function putBack(entries, entry, index) {
+    const clean = cleanEntry(entry);
+    if (!clean) return entries;
+    const out = entries.filter((e) => entryKey(e) !== entryKey(clean));
+    out.splice(Number.isInteger(index) && index >= 0 && index <= out.length ? index : out.length, 0, orderEntry(clean));
+    return out;
+  }
+
+  function restoreAllow(stored, entry, index) {
+    const list = readList(stored);
+    return shaped(list, putBack(list.allow || [], entry, index));
+  }
+
+  function unallow(stored, { key, prev = null, index, blockPrev = null, blockIndex } = {}) {
+    const list = readList(stored);
+    const allow = [...(list.allow || [])];
+    const i = findIn(allow, key);
+    if (i < 0) return { list, removed: null, index: -1 };
+    const [removed] = allow.splice(i, 1);
+    const kept = prev ? putBack(allow, prev, index) : allow;
+    const out = shaped(list, kept);
+    return { list: blockPrev ? restoreChannel(out, blockPrev, blockIndex) : out, removed, index: i };
+  }
+
+  function undoBlock(stored, { key, prev = null, index, allowPrev = null, allowIndex } = {}) {
+    const { list } = removeChannel(stored, key);
+    const back = prev ? restoreChannel(list, prev, index) : list;
+    return allowPrev ? restoreAllow(back, allowPrev, allowIndex) : back;
   }
 
   function removeChannel(stored, key) {
@@ -352,12 +421,7 @@
 
   function restoreChannel(stored, entry, index) {
     const list = readList(stored);
-    const clean = cleanEntry(entry);
-    if (!clean) return list;
-    const channels = list.channels.filter((e) => entryKey(e) !== entryKey(clean));
-    const at = Number.isInteger(index) && index >= 0 && index <= channels.length ? index : channels.length;
-    channels.splice(at, 0, orderEntry(clean));
-    return { ...list, channels };
+    return { ...list, channels: putBack(list.channels, entry, index) };
   }
 
   function patchChannel(stored, key, patch) {
@@ -422,8 +486,8 @@
     return samples(String(src)).some((part) => part.includes("\u0000") || (part.match(BINARY)?.length || 0) > part.length * 0.1);
   }
 
-  function parseImport(text) {
-    const out = { format: null, channels: [], words: [], skipped: { patterns: 0, other: 0, settings: [] } };
+  function parseImport(text, features = FEATURES) {
+    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
     const src = String(text ?? "").replace(/^﻿/, "");
     if (src.length > IMPORT_MAX_CHARS) {
       out.format = looksBinary(src) ? "unknown" : "too-big";
@@ -436,29 +500,33 @@
       parsed = true;
     } catch {}
     const object = Boolean(json && typeof json === "object" && !Array.isArray(json));
-    const pushChannel = (c, extra = {}) => {
+    const pushChannel = (c, extra = {}, into = out.channels) => {
       if (!c) return;
       if (c.skip) {
         out.skipped.other++;
         return;
       }
-      out.channels.push({ ...c, ...extra });
+      into.push({ ...c, ...extra });
     };
     if (object && json.format === EXPORT_FORMAT) {
       out.format = "shoo";
       let room = IMPORT_EXTRA_MAX;
-      for (const e of Array.isArray(json.channels) ? json.channels : []) {
-        const c = cleanEntry(e);
-        if (!c) continue;
-        const more = extras(c, ENTRY_KEYS);
-        const size = Object.keys(more).length ? JSON.stringify(more).length : 0;
-        if (size > room) {
-          out.channels.push(knownOf(c));
-          continue;
+      const entries = (v, into) => {
+        for (const e of Array.isArray(v) ? v : []) {
+          const c = cleanEntry(e);
+          if (!c) continue;
+          const more = extras(c, ENTRY_KEYS);
+          const size = Object.keys(more).length ? JSON.stringify(more).length : 0;
+          if (size > room) {
+            into.push(knownOf(c));
+            continue;
+          }
+          room -= size;
+          into.push(orderEntry(c));
         }
-        room -= size;
-        out.channels.push(orderEntry(c));
-      }
+      };
+      entries(json.channels, out.channels);
+      if (features.allow) entries(json.allow, out.allow);
       for (const w of Array.isArray(json.words) ? json.words : []) if (typeof w === "string" && norm(w)) out.words.push(w);
     } else if (object && json.filterData) {
       out.format = "blocktube";
@@ -504,7 +572,9 @@
       }
       out.skipped.patterns += keys(old ? json["2"] : json.blockedChannelsRegExp).length;
       out.skipped.other += keys(old ? json["3"] : json.blockedComments).length;
-      out.skipped.other += keys(old ? json["4"] : json.excludedChannels).length;
+      const excluded = keys(old ? json["4"] : json.excludedChannels);
+      if (features.allow) for (const c of excluded) pushChannel(channelFromText(c), {}, out.allow);
+      else out.skipped.other += excluded.length;
     } else if ((parsed && json && typeof json === "object") || JSON_START.test(src) || looksBinary(src)) {
       out.format = "unknown";
     } else {
@@ -516,18 +586,15 @@
         if (out.channels.length > IMPORT_MAX_ENTRIES) break;
       }
     }
-    if (out.channels.length + out.words.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], skipped: { patterns: 0, other: 0, settings: [] } };
+    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
     return out;
   }
 
-  function mergeImport(stored, parsed, now) {
-    const list = readList(stored);
-    const channels = [...list.channels];
-    const known = channels.length;
+  function entryIndex(entries) {
     const byHandle = new Map();
     const byId = new Map();
     const byName = new Map();
-    const index = (e, i) => {
+    const add = (e, i) => {
       if (e.handle && !byHandle.has(normHandle(e.handle))) byHandle.set(normHandle(e.handle), i);
       if (e.id && !byId.has(e.id)) byId.set(e.id, i);
       if (e.name) {
@@ -537,7 +604,7 @@
         else if (!at.includes(i)) at.push(i);
       }
     };
-    channels.forEach(index);
+    entries.forEach(add);
     const find = (c) => {
       if (c.handle) {
         const i = byHandle.get(normHandle(c.handle));
@@ -548,62 +615,87 @@
         if (i !== undefined) return i;
       }
       let best = -1;
-      if (c.name) for (const i of byName.get(norm(c.name)) || []) if ((best < 0 || i < best) && (!hasLink(channels[i]) || !hasLink(c))) best = i;
+      if (c.name) for (const i of byName.get(norm(c.name)) || []) if ((best < 0 || i < best) && (!hasLink(entries[i]) || !hasLink(c))) best = i;
       return best;
     };
-    const added = { channels: 0, words: 0 };
-    const addedAt = [];
-    const filled = new Map();
+    return { add, find };
+  }
+
+  function mergeImport(stored, parsed, now) {
+    const list = readList(stored);
+    const lists = { channels: [...list.channels], allow: [...(list.allow || [])] };
+    const index = { channels: entryIndex(lists.channels), allow: entryIndex(lists.allow) };
+    const other = { channels: "allow", allow: "channels" };
+    const added = { channels: 0, words: 0, allow: 0 };
+    const undo = { channels: [], words: [], filled: [], allow: [], allowFilled: [] };
     let idOnly = 0;
-    for (const raw of parsed.channels || []) {
-      const c = cleanEntry({ added: now, source: "import", ...raw });
-      if (!c) continue;
-      const i = find(c);
-      if (i >= 0) {
-        const next = fillEntry(channels[i], c);
-        if (JSON.stringify(next) !== JSON.stringify(channels[i])) {
-          if (i < known && !filled.has(i)) filled.set(i, channels[i]);
-          channels[i] = next;
-          index(next, i);
+    let noLink = 0;
+    let conflicts = 0;
+    for (const kind of ["channels", "allow"]) {
+      const entries = lists[kind];
+      const known = entries.length;
+      const filled = new Map();
+      const addedAt = [];
+      for (const raw of parsed[kind] || []) {
+        const c = cleanEntry({ added: now, source: "import", ...raw });
+        if (!c) continue;
+        const i = index[kind].find(c);
+        if (i >= 0) {
+          const next = fillEntry(entries[i], c);
+          if (JSON.stringify(next) !== JSON.stringify(entries[i])) {
+            if (i < known && !filled.has(i)) filled.set(i, entries[i]);
+            entries[i] = next;
+            index[kind].add(next, i);
+          }
+          continue;
         }
-        continue;
+        if (index[other[kind]].find(c) >= 0) {
+          conflicts++;
+          continue;
+        }
+        const entry = orderEntry(c);
+        entries.push(entry);
+        index[kind].add(entry, entries.length - 1);
+        addedAt.push(entries.length - 1);
+        added[kind]++;
+        if (!c.handle) noLink++;
+        if (kind === "channels" && c.id && !c.handle && !c.name) idOnly++;
       }
-      const entry = orderEntry(c);
-      channels.push(entry);
-      index(entry, channels.length - 1);
-      addedAt.push(channels.length - 1);
-      added.channels++;
-      if (c.id && !c.handle && !c.name) idOnly++;
+      undo[kind] = addedAt.map((i) => entryKey(entries[i]));
+      undo[kind === "channels" ? "filled" : "allowFilled"] = [...filled].map(([i, before]) => ({ key: entryKey(entries[i]), before }));
     }
     const words = [...list.words];
     const seen = new Set(words.map(norm));
-    const addedWords = [];
     for (const w of parsed.words || []) {
       const t = String(w).trim();
       const n = norm(t);
       if (!n || seen.has(n)) continue;
       seen.add(n);
       words.push(t);
-      addedWords.push(t);
+      undo.words.push(t);
       added.words++;
     }
-    const undo = { channels: addedAt.map((i) => entryKey(channels[i])), words: addedWords, filled: [...filled].map(([i, before]) => ({ key: entryKey(channels[i]), before })) };
-    return { list: { ...list, channels, words }, added, idOnly, undo };
+    return { list: shaped({ ...list, channels: lists.channels, words }, lists.allow), added, idOnly, noLink, conflicts, undo };
+  }
+
+  function undoEntries(entries, added, filled) {
+    const drop = keyIndex(Array.isArray(added) ? added : []);
+    const restore = new Map((Array.isArray(filled) ? filled : []).map((f) => [f?.key, cleanEntry(f?.before)]).filter(([k, e]) => typeof k === "string" && e));
+    const restoreKey = keyIndex([...restore.keys()]);
+    const out = [];
+    for (const e of entries) {
+      if (drop(e)) continue;
+      const key = restoreKey(e);
+      out.push(key ? orderEntry(restore.get(key)) : e);
+    }
+    return out;
   }
 
   function undoImport(stored, undo) {
     const list = readList(stored);
-    const drop = keyIndex(Array.isArray(undo?.channels) ? undo.channels : []);
-    const restore = new Map((Array.isArray(undo?.filled) ? undo.filled : []).map((f) => [f?.key, cleanEntry(f?.before)]).filter(([k, e]) => typeof k === "string" && e));
-    const restoreKey = keyIndex([...restore.keys()]);
     const dropWords = new Set((Array.isArray(undo?.words) ? undo.words : []).map(norm));
-    const channels = [];
-    for (const e of list.channels) {
-      if (drop(e)) continue;
-      const key = restoreKey(e);
-      channels.push(key ? orderEntry(restore.get(key)) : e);
-    }
-    return { ...list, channels, words: list.words.filter((w) => !dropWords.has(norm(w))) };
+    const channels = undoEntries(list.channels, undo?.channels, undo?.filled);
+    return shaped({ ...list, channels, words: list.words.filter((w) => !dropWords.has(norm(w))) }, undoEntries(list.allow || [], undo?.allow, undo?.allowFilled));
   }
 
   const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"];
@@ -613,7 +705,7 @@
 
   function exportList(stored) {
     const list = readList(stored);
-    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words };
+    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words, ...(list.allow ? { allow: list.allow } : {}) };
   }
 
   function healthStep(pending, fresh, missing) {
@@ -810,6 +902,10 @@
     cardChannels,
     cardVerdict,
     addChannel,
+    allowChannel,
+    unallow,
+    restoreAllow,
+    undoBlock,
     removeChannel,
     restoreChannel,
     settleBlock,

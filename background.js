@@ -21,12 +21,11 @@ async function mutate(m, fn) {
 }
 
 const OPS = {
-  block: (m) => mutate(m, (l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index })),
-  undoBlock: (m) =>
-    mutate(m, (l) => {
-      const { list } = L.removeChannel(l, m.key);
-      return { list: m.prev ? L.restoreChannel(list, m.prev, m.index) : list };
-    }).then(() => true),
+  block: (m) => mutate(m, (l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now(), L.FEATURES)).then((r) => ({ key: r.key, prev: r.prev, index: r.index, allowPrev: r.allowPrev ?? null, allowIndex: r.allowIndex ?? -1 })),
+  undoBlock: (m) => mutate(m, (l) => ({ list: L.undoBlock(l, m) })).then(() => true),
+  allow: (m) => mutate(m, (l) => L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index, blockPrev: r.blockPrev ?? null, blockIndex: r.blockIndex ?? -1 })),
+  unallow: (m) => mutate(m, (l) => L.unallow(l, m)).then((r) => ({ removed: r.removed, index: r.index })),
+  restoreAllow: (m) => mutate(m, (l) => ({ list: L.restoreAllow(l, m.entry, m.index) })).then(() => true),
   unhide: (m) => mutate(m, (l) => L.removeChannel(l, m.key)).then((r) => ({ removed: r.removed, index: r.index })),
   restore: (m) => mutate(m, (l) => ({ list: L.restoreChannel(l, m.entry, m.index) })).then(() => true),
   learnMany: (m) =>
@@ -44,14 +43,14 @@ const PAGE_OPS = {
   editWord: (m) => mutate(m, (l) => ({ list: L.editWord(l, m.from, m.to) })).then((r) => ({ changed: JSON.stringify(r.list) !== JSON.stringify(L.readList(r.raw)) })),
   import: (m) =>
     mutate(m, (l) => {
-      const parsed = L.parseImport(String(m.text ?? ""));
+      const parsed = L.parseImport(String(m.text ?? ""), L.FEATURES);
       const merged = L.mergeImport(l, parsed, Date.now());
-      return { list: merged.list, report: { format: parsed.format, found: parsed.channels.length + parsed.words.length, added: merged.added, idOnly: merged.idOnly, skipped: parsed.skipped, undo: merged.undo } };
+      return { list: merged.list, report: { format: parsed.format, found: parsed.channels.length + parsed.words.length + parsed.allow.length, added: merged.added, idOnly: merged.idOnly, noLink: merged.noLink, conflicts: merged.conflicts, skipped: parsed.skipped, undo: merged.undo } };
     }).then((r) => ({ ...r.report, hadList: r.raw !== undefined })),
   undoImport: async (m) => {
     const r = await mutate(m, (l) => ({ list: L.undoImport(l, m.undo) }));
     const left = r.list;
-    if (m.hadList === false && !left.channels.length && !left.words.length) await chrome.storage.local.remove("list");
+    if (m.hadList === false && !L.listSize(left)) await chrome.storage.local.remove("list");
     return true;
   },
 };
