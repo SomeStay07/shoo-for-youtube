@@ -183,6 +183,21 @@ await lp.click('#allow .row[data-key="h:shooother"] button');
 await page.bringToFront();
 const live2 = await until(state, (s) => s.a3.hide === "word", 3000);
 check("A1-13: removing that row hides them again in the open tab without a reload", live2.ok, live2.value.a3);
+
+const LEARN_ID = "UCshoolearnedfixture0001";
+const CHANNEL_URL = `https://www.youtube.com/channel/${LEARN_ID}`;
+await serve(ctx.context, CHANNEL_URL, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta itemprop="identifier" content="${LEARN_ID}"></head><body><ytd-app><ytd-page-manager><ytd-browse page-subtype="channels"><yt-page-header-view-model><div><h1><span role="text">Learned Channel</span></h1>
+  <yt-content-metadata-view-model><div role="group"><span role="text">@shoolearned</span><span aria-hidden="true"> • </span><span role="text">1K subscribers</span></div></yt-content-metadata-view-model>
+  <div class="actions"><yt-flexible-actions-view-model><div><button>Subscribe</button></div></yt-flexible-actions-view-model></div></div></yt-page-header-view-model></ytd-browse></ytd-page-manager></ytd-app></body></html>`);
+await lp.bringToFront();
+await lp.fill("#addAllow", CHANNEL_URL);
+await lp.press("#addAllow", "Enter");
+const byLink = await until(async () => ({ list: await getList(ctx), echo: await lp.evaluate(() => document.querySelector("#allowEcho .echo")?.textContent ?? null) }), (v) => v.list.allow?.some((c) => c.id === LEARN_ID), 3000);
+check("UX r2 W: a channel added to the section by its /channel/UC… link is stored by ID only, and the echo says 'open the channel's page once'", byLink.ok && byLink.value.echo === ctx.msg("addedAsLink") && !byLink.value.list.allow.find((c) => c.id === LEARN_ID).handle, byLink.value);
+await page.bringToFront();
+await page.goto(CHANNEL_URL, { waitUntil: "domcontentloaded" });
+const learned = await until(() => getList(ctx), (l) => l.allow?.some((c) => c.id === LEARN_ID && c.handle === "@shoolearned" && c.name === "Learned Channel"), 6000);
+check("UX r2 W: opening that channel's page once teaches the section entry its @handle and name (the echo's promise holds); nothing is blocked", learned.ok && !learned.value.channels.some((c) => c.id === LEARN_ID), learned.value.allow?.find((c) => c.id === LEARN_ID));
 const HOME = "https://www.youtube.com/?shoo-allow-home";
 await serve(ctx.context, HOME, realPage([
   realLockup({ vid: "h1aaaaaaaaa", title: "GTA 6 trailer breakdown", ...FAV, views: ["1M views", "2 days ago"] }),

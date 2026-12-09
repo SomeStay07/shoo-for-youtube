@@ -70,7 +70,7 @@
           e.preventDefault();
           section.scrollIntoView({ block: "start" });
           document.getElementById("allowHead")?.focus({ preventScroll: true });
-        } }, said) : said));
+        } }, said) : el("a", { href: "list.html#allowSection", class: "to-allow", target: "_blank", rel: "noopener" }, said)));
       }
       const names = (c) => (c.count > c.names.length ? t("importConflictsMore", c.names.join(", "), n(c.count - c.names.length)) : c.names.join(", "));
       if (res.conflicts?.hidden?.count) lines.push(el("p", { class: "muted" }, t("importConflictsHidden", names(res.conflicts.hidden))));

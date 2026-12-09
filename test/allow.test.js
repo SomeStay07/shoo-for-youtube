@@ -320,3 +320,32 @@ test("UX r1 W3: a channel in both lists of one file goes to 'Words don't hide' (
   const many = L.mergeImport(list, { channels: [{ name: "Kept" }], words: [], allow: ["A", "B", "C", "D", "E"].map((n) => ({ name: `Hidden ${n}` })) }, 1, ON);
   assert.deepEqual(many.conflicts, { hidden: { names: ["Hidden A", "Hidden B", "Hidden C"], count: 5 }, allowed: { names: ["Kept"], count: 1 } });
 });
+
+test("UX r2 W: a /channel/UC… page loaded in full (its own identifier in the page) is identified with its header @handle, so learning can run there; after an in-app move it stays ID-only", () => {
+  const id = "UCabcdefghijklmnopqrstuv";
+  assert.deepEqual(L.channelOfPage(`/channel/${id}`, { docPath: `/channel/${id}`, metaId: id, headerHandle: "@learned" }), { id, handle: "@learned" });
+  assert.deepEqual(L.channelOfPage(`/channel/${id}/videos`, { docPath: `/channel/${id}`, metaId: id, headerHandle: "@learned" }), { id, handle: "@learned" });
+  assert.deepEqual(L.channelOfPage(`/channel/${id}`, { docPath: "/watch", metaId: id, headerHandle: "@stale" }), { id }, "in-app move: header may be stale");
+  assert.deepEqual(L.channelOfPage(`/channel/${id}`, { docPath: `/channel/${id}`, metaId: "UC0123456789abcdefghijkl", headerHandle: "@other" }), { id }, "identifier of another channel");
+  assert.deepEqual(L.channelOfPage(`/channel/${id}`, { docPath: `/channel/${id}`, metaId: id, headerHandle: "Not a handle" }), { id });
+  const { slot, verified } = L.headerSlot(L.channelOfPage(`/channel/${id}`, { docPath: `/channel/${id}`, metaId: id, headerHandle: "@learned" }), { name: "Learned Name", handle: "@learned" });
+  assert.equal(verified, true);
+  assert.deepEqual(L.learnFrom({ id, added: 1, source: "list" }, slot, "id"), { name: "Learned Name", handle: "@learned" });
+});
+
+test("UX r2 W: section entries learn too: learnMany patches a 'Words don't hide' entry when the patch says list: allow; sizes unchanged", async () => {
+  const id = "UCabcdefghijklmnopqrstuv";
+  const start = { v: 1, channels: [e({ id, name: "Blocked Twin" })], words: [], allow: [e({ id: "UC0123456789abcdefghijkl", source: "list" })] };
+  const bg = loadBackground({ lib: LIB_ON, list: start });
+  assert.equal(await bg.send({ type: "learnMany", patches: [{ key: "i:UC0123456789abcdefghijkl", list: "allow", patch: { name: "Kept Name", handle: "@kept" } }] }, { id: "shoo-test", tab: { id: 1 } }), true);
+  assert.deepEqual(bg.store.list.allow.map((x) => [x.handle, x.name]), [["@kept", "Kept Name"]]);
+  assert.deepEqual(bg.store.list.channels, start.channels, "the blocked list is untouched");
+  assert.equal(L.shrinks("learnMany", start, bg.store.list), false);
+});
+
+test("UX r2 S2: allowing a channel that was blocked by exactly one entry keeps that entry's @handle and ID", () => {
+  const r = L.allowChannel({ v: 1, channels: [e({ handle: "@dustclips", name: "Dust" })], words: [] }, { name: "Dust" }, "list", 5);
+  assert.deepEqual([r.list.allow[0].handle, r.list.allow[0].name, r.list.allow[0].source], ["@dustclips", "Dust", "list"]);
+  const two = L.allowChannel({ v: 1, channels: [e({ handle: "@a1", name: "Same" }), e({ id: "UCabcdefghijklmnopqrstuv", name: "Same" })], words: [] }, { name: "Same" }, "list", 5);
+  assert.equal(two.list.allow[0].handle, undefined, "two taken entries: nothing guessed");
+});

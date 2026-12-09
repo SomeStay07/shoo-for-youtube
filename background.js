@@ -23,7 +23,7 @@ async function mutate(m, fn) {
 const OPS = {
   block: (m) => mutate(m, (l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now(), L.FEATURES)).then((r) => ({ key: r.key, prev: r.prev, index: r.index, allowTaken: r.allowTaken ?? [] })),
   undoBlock: (m) => mutate(m, (l) => ({ list: L.undoBlock(l, m) })).then(() => true),
-  allow: (m) => mutate(m, (l) => L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken ?? [] })),
+  allow: (m) => mutate(m, (l) => L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken ?? [], as: r.key ? L.readAs(r.list.allow?.[r.index]) : null })),
   unallow: (m) => mutate(m, (l) => L.unallow(l, m)).then((r) => ({ removed: r.removed, index: r.index })),
   restoreAllow: (m) => mutate(m, (l) => ({ list: L.restoreAllow(l, m.entry, m.index) })).then(() => true),
   unhide: (m) => mutate(m, (l) => L.removeChannel(l, m.key)).then((r) => ({ removed: r.removed, index: r.index })),
@@ -31,7 +31,7 @@ const OPS = {
   learnMany: (m) =>
     mutate(m, (l) => {
       let list = l;
-      for (const p of Array.isArray(m.patches) ? m.patches.slice(0, 500) : []) if (p && typeof p.key === "string") list = L.patchChannel(list, p.key, p.patch);
+      for (const p of Array.isArray(m.patches) ? m.patches.slice(0, 500) : []) if (p && typeof p.key === "string") list = L.patchChannel(list, p.key, p.patch, p.list === "allow" ? "allow" : "channels");
       return { list };
     }).then(() => true),
   addWord: (m) => mutate(m, (l) => ({ list: L.addWord(l, m.word) })).then(() => true),

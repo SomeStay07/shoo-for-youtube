@@ -356,7 +356,7 @@
   const learnQueue = new Map();
   let learnTimer = 0;
   function learn(v) {
-    const key = L.entryKey(v.entry);
+    const key = `${v.field || "channels"}|${L.entryKey(v.entry)}`;
     const sig = key + JSON.stringify(v.learn);
     if (learned.has(sig)) return;
     learned.add(sig);
@@ -366,7 +366,10 @@
 
   function flushLearn() {
     learnTimer = 0;
-    const patches = [...learnQueue].map(([key, patch]) => ({ key, patch }));
+    const patches = [...learnQueue].map(([at, patch]) => {
+      const cut = at.indexOf("|");
+      return { key: at.slice(cut + 1), patch, ...(at.slice(0, cut) === "allow" ? { list: "allow" } : {}) };
+    });
     learnQueue.clear();
     if (patches.length && alive()) write({ type: "learnMany", patches }, null, () => {});
   }
@@ -1044,6 +1047,11 @@
     if (listed && info.source === "channel" && info.verified) {
       const patch = L.learnFrom(listed.entry, info.slot, listed.by);
       if (patch) learn({ entry: listed.entry, learn: patch });
+    }
+    const kept = !listed && matcher.allow && info.source === "channel" && info.verified ? L.matchSlot(matcher.allow, info.slot) : null;
+    if (kept) {
+      const patch = L.learnFrom(kept.entry, info.slot, kept.by);
+      if (patch) learn({ entry: kept.entry, learn: patch, field: "allow" });
     }
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;

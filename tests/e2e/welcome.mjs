@@ -86,6 +86,10 @@ await page.setInputFiles("#box input[type=file]", { name: "ChannelBlocker 2026-1
 const r3 = await until(result, (r) => r.length > 0, 3000);
 const cbLines = FEATURES.allow ? [ctx.msg("importAllowedChannelBlocker", 1), ctx.msg("importSkippedOther", 1)] : [ctx.msg("importSkippedOther", 2)];
 check(`'Choose a file' imports a Channel Blocker .save${FEATURES.allow ? " (its one exception goes to 'Words don't hide these channels', A1-14)" : ""}`, r3.value[0] === ctx.msg("importResult", 3, 1) && r3.value.includes(ctx.msg("importSkippedPatterns", 2)) && cbLines.every((l) => r3.value.includes(l)), r3.value);
+if (FEATURES.allow) {
+  const to = await page.evaluate(() => { const a = document.querySelector("#result a.to-allow"); return a && { href: a.getAttribute("href"), text: a.textContent, target: a.target }; });
+  check("UX r2 S3: on the welcome page the 'added to Words don't hide' line links to the list page's section (list.html#allowSection, new tab)", to?.href === "list.html#allowSection" && to.text === ctx.msg("importAllowedChannelBlocker", 1) && to.target === "_blank", to);
+}
 await page.locator(".import-undo").click();
 await until(async () => JSON.stringify(await getList(ctx)), (s) => s === before, 3000);
 

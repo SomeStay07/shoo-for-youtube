@@ -378,9 +378,10 @@
 
   function allowChannel(stored, slot, source, now) {
     const list = readList(stored);
-    const c = cleanEntry({ ...slot, added: now, source });
-    if (!c) return { list, key: null, prev: null };
-    const blocked = takeOut(list.channels, c);
+    const typed = cleanEntry({ ...slot, added: now, source });
+    if (!typed) return { list, key: null, prev: null };
+    const blocked = takeOut(list.channels, typed);
+    const c = blocked.taken.length === 1 ? fillEntry(typed, blocked.taken[0].entry) : typed;
     const r = upsert(list.allow || [], c, slot);
     return { list: shaped({ ...list, channels: blocked.entries }, r.entries), key: r.key, prev: r.prev, index: r.index, blockTaken: blocked.taken };
   }
@@ -448,17 +449,18 @@
     return out.allow ? shaped(out, takeOut(out.allow, clean).entries) : out;
   }
 
-  function patchChannel(stored, key, patch) {
+  function patchChannel(stored, key, patch, field = "channels") {
     const list = readList(stored);
-    const i = findIndex(list, key);
+    const entries = field === "allow" ? list.allow || [] : list.channels;
+    const i = findIn(entries, key);
     if (i < 0 || !patch) return list;
-    const next = { ...list.channels[i] };
+    const next = { ...entries[i] };
     if (typeof patch.name === "string" && norm(patch.name)) next.name = patch.name.trim();
     if (typeof patch.handle === "string" && !next.handle) next.handle = patch.handle;
     if (typeof patch.id === "string" && UC.test(patch.id) && !next.id) next.id = patch.id;
-    const channels = [...list.channels];
-    channels[i] = orderEntry(next);
-    return { ...list, channels };
+    const out = [...entries];
+    out[i] = orderEntry(next);
+    return field === "allow" ? shaped(list, out) : { ...list, channels: out };
   }
 
   const addWord = (stored, word) => restoreWord(stored, word);
@@ -876,8 +878,12 @@
 
   function channelOfPage(pathname, { docPath = "", metaId = "", headerHandle = "" } = {}) {
     const fromPath = channelOfPath(pathname);
-    if (fromPath?.id) return fromPath;
     const root = channelRoot(pathname);
+    if (fromPath?.id) {
+      const own = String(headerHandle).trim();
+      const full = root === channelRoot(docPath) && String(metaId) === fromPath.id && /^@\S+$/.test(own);
+      return full ? { ...fromPath, ...parseChannelHref(`/${own}`) } : fromPath;
+    }
     const id = root && root === channelRoot(docPath) && UC.test(String(metaId)) ? String(metaId) : null;
     if (!fromPath && !id) {
       const own = String(headerHandle).trim();

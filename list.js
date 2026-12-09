@@ -251,15 +251,16 @@ async function init() {
       if (!r?.key) return;
       allowInput.value = "";
       syncAllow();
-      const as = L.readAs(slot);
+      const as = r.as || L.readAs(slot);
       const said = el("p", { class: "muted echo" }, as === "handle" ? t("addedAsHandle") : as === "link" ? t("addedAsLink") : t("addedAsName"));
       if (!r.blockTaken?.length) return echo(said);
+      const name = labelOf(r.blockTaken[0].entry);
       const undo = el("button", { type: "button", class: "link", onclick: async () => {
-        echo();
+        echo(el("p", { class: "muted echo" }, t("cardHidden", name)));
         allowInput.focus();
         await send({ type: "unallow", key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken });
       } }, t("undo"));
-      echo(said, el("p", { class: "moved" }, el("span", {}, t("allowMovedFromHidden", labelOf(r.blockTaken[0].entry))), " ", undo));
+      echo(said, el("p", { class: "moved" }, el("span", {}, t("allowMovedFromHidden", name)), " ", undo));
     });
   } else $("allowSection").remove();
   const g0 = performance.now();
@@ -269,6 +270,10 @@ async function init() {
   render();
   document.body.dataset.getMs = getMs.toFixed(1);
   document.body.dataset.loadMs = (performance.now() - T0).toFixed(1);
+  if (ALLOW && location.hash === "#allowSection") {
+    $("allowSection").scrollIntoView({ block: "start" });
+    $("allowHead").focus({ preventScroll: true });
+  }
   document.body.dataset.ready = "1";
 }
 

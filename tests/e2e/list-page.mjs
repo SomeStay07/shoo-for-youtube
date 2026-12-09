@@ -280,10 +280,11 @@ if (FEATURES.allow) {
   await page.fill("#addAllow", "Dust");
   await page.press("#addAllow", "Enter");
   const moved = await until(async () => ({ list: await getList(ctx), line: await page.evaluate(() => document.querySelector("#allowEcho .moved")?.innerText.replace(/\s+/g, " ").trim() ?? null) }), (v) => v.line && !v.list.channels.length, 3000);
-  check("UX C1: typing a hidden channel's name into the section moves it, and says so: 'Dust was hidden. Shoo shows its videos now. · Undo'", moved.ok && moved.value.line === `${ctx.msg("allowMovedFromHidden", "Dust")} ${ctx.msg("undo")}` && moved.value.list.allow.some((c) => c.name === "Dust"), moved.value);
+  check("UX C1 + r2 S2: typing a hidden channel's name into the section moves it with its @handle, and says so: 'Dust was hidden. Shoo shows its videos now. · Undo'", moved.ok && moved.value.line === `${ctx.msg("allowMovedFromHidden", "Dust")} ${ctx.msg("undo")}` && moved.value.list.allow.some((c) => c.name === "Dust" && c.handle === "@dustclips") && (await page.evaluate(() => document.querySelector("#allowEcho .echo")?.textContent)) === ctx.msg("addedAsHandle"), moved.value);
   await page.click("#allowEcho .moved button");
   const unmoved = await until(() => getList(ctx), (l) => l.channels.some((c) => c.handle === "@dustclips") && !l.allow.some((c) => c.name === "Dust"), 3000);
-  check("UX C1: its Undo takes the channel out of the section and hides it again (block restored, @handle kept), focus back in the field", unmoved.ok && (await page.evaluate(() => document.activeElement?.id)) === "addAllow", { channels: unmoved.value.channels, allow: unmoved.value.allow?.map((c) => c.name || c.handle) });
+  const after = await page.evaluate(() => ({ focus: document.activeElement?.id, status: [...document.querySelectorAll("#allowEcho p")].map((p) => p.textContent) }));
+  check("UX C1 + r2 S4: its Undo takes the channel out of the section and hides it again (block restored, @handle kept), focus back in the field, and a status line says it's hidden", unmoved.ok && after.focus === "addAllow" && JSON.stringify(after.status) === JSON.stringify([ctx.msg("cardHidden", "Dust")]), { channels: unmoved.value.channels, allow: unmoved.value.allow?.map((c) => c.name || c.handle), after });
   await setList(ctx, withBlocked);
   await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 0, 3000);
   await page.fill("#addAllow", "Typing here");
@@ -308,6 +309,12 @@ if (FEATURES.allow) {
   const filteredAllow = await page.evaluate(() => document.querySelectorAll("#allow .row").length);
   await page.fill("#filter", "");
   check("the filter also narrows the section's rows", filteredAllow === 1, { filteredAllow });
+  const hp = await ctx.context.newPage();
+  await hp.goto(`chrome-extension://${ctx.extId}/list.html#allowSection`);
+  await hp.waitForFunction(() => document.body.dataset.ready === "1");
+  const hashed = await hp.evaluate(() => ({ focus: document.activeElement?.id, top: Math.round(document.getElementById("allowHead").getBoundingClientRect().top), vh: innerHeight }));
+  check("UX r2 S3: list.html#allowSection opens with the section in view and its heading focused", hashed.focus === "allowHead" && hashed.top >= 0 && hashed.top < hashed.vh, hashed);
+  await hp.close();
 } else {
   check("A1-20 [F]: flag off: no 'Words don't hide these channels' section on the list page", !(await page.$("#allowSection, #addAllow")));
 }
