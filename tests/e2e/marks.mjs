@@ -8,7 +8,7 @@ const LIB = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js"
 const VERSION = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8")).version;
 const SHOTS = join(OUT, `v${VERSION}`);
 mkdirSync(SHOTS, { recursive: true });
-const WORDS = ['"news"', "*ball", "gta*", "f*ck", '"gta 6', "minecraft"];
+const WORDS = ['"news"', "*ball", "gta*", "f*ck", '"gta 6', "minecraft", "**"];
 const LIST = { v: 1, channels: [], words: WORDS };
 
 async function openList(ctx, page) {
@@ -84,11 +84,12 @@ if (!LIB.FEATURES.marks) {
     "gta*": [ctx.msg("wordReads", `gta (${ctx.msg("readLonger")})`)],
     "f*ck": [ctx.msg("warnMiddleStar")],
     '"gta 6': [ctx.msg("warnUnclosed")],
+    "**": [ctx.msg("warnEmpty")],
     minecraft: null,
     roblox: null,
   };
   const bad = Object.entries(want).filter(([w, lines]) => JSON.stringify(reads[w]?.lines ?? null) !== JSON.stringify(lines) || (lines && !(reads[w].described && reads[w].below)));
-  check("N1-04/05/11 under each marked word a reading line or warning, below the field and tied to it; plain words have none", bad.length === 0, { bad, reads });
+  check("N1-04/05/06/11 under each marked word a reading line or warning, below the field and tied to it; plain words have none", bad.length === 0, { bad, reads });
 
   await page.fill('#words .row[data-word="minecraft"] input', '"minecraft"');
   await page.press('#words .row[data-word="minecraft"] input', "Enter");
@@ -120,7 +121,7 @@ for (const loc of LOCALES) {
     continue;
   }
   const M = JSON.parse(readFileSync(file, "utf8"));
-  lengths[loc] = Object.fromEntries(["warnUnclosed", "warnMiddleStar", "warnTooLong"].map((k) => [k, M[k].message.length]));
+  lengths[loc] = Object.fromEntries(["warnUnclosed", "warnMiddleStar", "warnTooLong", "warnEmpty"].map((k) => [k, M[k].message.length]));
   for (const scheme of ["light", "dark"]) {
     const ctx = await launch({ name: `marks-${loc}-${scheme}`, colorScheme: scheme, width: 680, height: 900 });
     await closeWelcome(ctx);
@@ -149,7 +150,7 @@ for (const loc of LOCALES) {
       }, width);
       await page.screenshot({ path: join(SHOTS, `marks-list-${loc}-${scheme}-${width}.png`), fullPage: true });
       const roomy = width >= 640 ? fit.exampleLines.every((n) => n === 1) : true;
-      check(`N1-21 ${loc} ${scheme} ${width} px: 'Fine-tune', examples, the check answer, reading lines and warnings fit${width >= 640 ? "; each example on one line" : ""}`, fit.docWidth <= width && fit.bad.length === 0 && fit.reads === 8 && fit.answer === M.checkHidden.message.replace("$LINE$", "*ball") && fit.warnLines <= 3 && roomy && fit.lang.startsWith(loc.slice(0, 2)), fit);
+      check(`N1-21 ${loc} ${scheme} ${width} px: 'Fine-tune', examples, the check answer, reading lines and warnings fit${width >= 640 ? "; each example on one line" : ""}`, fit.docWidth <= width && fit.bad.length === 0 && fit.reads === 9 && fit.answer === M.checkHidden.message.replace("$LINE$", "*ball") && fit.warnLines <= 3 && roomy && fit.lang.startsWith(loc.slice(0, 2)), fit);
     }
     await finish(ctx, check);
   }

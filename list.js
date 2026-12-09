@@ -292,7 +292,7 @@ async function init() {
   document.body.dataset.ready = "1";
 }
 
-const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong") };
+const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong"), empty: () => t("warnEmpty") };
 let readingIds = 0;
 function wordReading(word, input) {
   if (!L.FEATURES.marks) return [];

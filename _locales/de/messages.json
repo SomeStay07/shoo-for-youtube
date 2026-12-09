@@ -553,5 +553,8 @@
         "content": "$1"
       }
     }
+  },
+  "warnEmpty": {
+    "message": "Hier gibt es nichts zu suchen, also blendet diese Zeile nichts aus"
   }
 }

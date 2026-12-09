@@ -553,5 +553,8 @@
         "content": "$1"
       }
     }
+  },
+  "warnEmpty": {
+    "message": "Aqui não há nada para procurar, então esta linha não oculta nada"
   }
 }
