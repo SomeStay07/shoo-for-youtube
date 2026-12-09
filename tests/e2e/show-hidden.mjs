@@ -1,4 +1,8 @@
-import { launch, reporter, closeWelcome, setList, getList, goSearch, until, sleep, finish, openRealPopup } from "./harness.mjs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { launch, reporter, closeWelcome, setList, getList, goSearch, until, sleep, finish, openRealPopup, EXT } from "./harness.mjs";
+
+const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
 
 const { check } = reporter("show-hidden");
 const ctx = await launch({ name: "show-hidden" });
@@ -59,6 +63,9 @@ const s = shown.value;
 check("hidden cards come back dimmed (40%, 80% while pointed at)", shown.ok && dim.dimmed === dim.boxes && Math.abs(hovered - 0.8) < 0.05, { boxes: s.boxes, visible: s.visible, ...dim, hovered });
 const want = new Set([`${ctx.msg("reasonChannel", pick.name)}|${ctx.msg("unhideChannel")}`, `${ctx.msg("reasonWord", pick.otherWord)}|${ctx.msg("unhideWord")}`, `${ctx.msg("reasonWord", pick.mineWord)}|${ctx.msg("unhideWord")}`]);
 check("each has one reason line and its own Unhide button", s.reasons.every(([r, b]) => want.has(`${r}|${b}`)), { total: s.reasons.length, unexpected: s.reasons.filter(([r, b]) => !want.has(`${r}|${b}`)) });
+const spare = await page.evaluate(() => [...document.querySelectorAll("ytd-search:not([hidden]) [data-shoo-hide]")].map((b) => [b.getAttribute("data-shoo-hide"), Boolean(b.querySelector('ytd-channel-name a[href^="/@"], #channel-info a[href^="/@"]')), b.querySelector(":scope > .shoo-reason button.shoo-allow")?.textContent ?? null]));
+if (FEATURES.allow) check("A1.4 live: 'Don't hide <channel> by words' on every word-hidden card that shows a channel link, never on a channel-hidden card", spare.some(([kind]) => kind === "word") && spare.every(([kind, named, btn]) => (kind === "channel" ? btn === null : !named || Boolean(btn))), spare);
+else check("flag off: no 'Don't hide <channel> by words' on any card", spare.every(([, , btn]) => btn === null), spare);
 
 const wordBox = '[data-shoo-hide="word"]';
 const clickedTag = await page.evaluate((s) => { const b = document.querySelector(s); b?.setAttribute("data-qa-word", ""); return b?.tagName; }, wordBox);
@@ -85,7 +92,7 @@ if (both) {
     return { kind: b.getAttribute("data-shoo-hide"), reason: b.querySelector(".shoo-reason span")?.textContent, removed: b.querySelector(".shoo-removed .shoo-text")?.textContent };
   }), (v) => v.kind === "word", 3000);
   check("card matching channel and word: after Unhide channel it stays dimmed with the word reason", step.ok && step.value.reason === ctx.msg("reasonWord", pick.mineWord) && step.value.removed === ctx.msg("listRemoved", pick.name), step.value);
-  await page.locator("[data-qa-both] .shoo-reason .shoo-row button").click();
+  await page.locator(`[data-qa-both] .shoo-reason button:text-is("${ctx.msg("unhideWord")}")`).click();
   const gone = await until(() => page.evaluate(() => document.querySelector("[data-qa-both]").getAttribute("data-shoo-hide")), (v) => v === null, 3000);
   check("…and is shown only when the last matching entry is gone", gone.ok, gone.value);
 } else check("card matching channel and word", null, "no veritasium card with that word on the page");

@@ -828,7 +828,7 @@
         const word = list.words[index];
         return { name: word, next: L.removeWord(list, word), message: { type: "removeWord", word }, undo: { next: () => L.restoreWord(list, word, index), message: { type: "restoreWord", word, index } } };
       },
-      spare: L.FEATURES.allow && {
+      spare: L.FEATURES.allow ? {
         label: (v) => (v.channel ? t("allowByWords", labelOf(v.channel)) : ""),
         run(v) {
           const r = L.allowChannel(list, v.channel, "reveal", Date.now());
@@ -836,7 +836,7 @@
           const back = { key: r.key, prev: r.prev, index: r.index, blockPrev: r.blockPrev, blockIndex: r.blockIndex };
           return { text: t("allowDone", labelOf(v.channel)), next: r.list, message: { type: "allow", slot: v.channel, source: "reveal" }, undo: { next: () => L.unallow(list, back).list, message: { type: "unallow", ...back } } };
         },
-      },
+      } : null,
     },
   };
 

@@ -225,3 +225,11 @@ test("A1-20: with the flag off a stored section is kept as it is through every r
   await bg.send({ type: "unhide", key: "h:b" });
   assert.deepEqual(bg.store.list.allow, stored.allow);
 });
+
+test("strings that name the section quote each locale's listAllowed heading exactly", () => {
+  const keys = ["cardHiddenWasAllowed", "allowRemovedNote", "importAllowed", "importAllowedChannelBlocker", "importConflicts", ...(L.FEATURES.allow ? ["listWordHint"] : [])];
+  for (const loc of fs.readdirSync(path.join(root, "_locales"))) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, "_locales", loc, "messages.json"), "utf8"));
+    for (const k of keys) assert.ok(m[k].message.includes(`"${m.listAllowed.message}"`), `${loc}.${k}`);
+  }
+});

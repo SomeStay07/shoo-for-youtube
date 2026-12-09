@@ -73,8 +73,6 @@ if (!FEATURES.allow) {
   const s = await state();
   check("A1-20 [F]: flag off: 'Show hidden' offers no 'Don't hide <channel> by words'", Object.values(s).every((c) => c.allowButton === null) && !(await page.$(".shoo-allow, .shoo-acts, [data-shoo-done]")), s);
   await tell("hide");
-  await page.hover('[data-qa="a3aaaaaaaaa"]');
-  await sleep(300);
   const lp = await ctx.context.newPage();
   await lp.goto(`chrome-extension://${ctx.extId}/list.html`);
   await lp.waitForFunction(() => document.body.dataset.ready === "1");
@@ -158,12 +156,26 @@ await until(state, (s) => s.a3.hide === "word", 3000);
 const lp = await ctx.context.newPage();
 await lp.goto(`chrome-extension://${ctx.extId}/list.html`);
 await lp.waitForFunction(() => document.body.dataset.ready === "1");
+const sectionShot = async (name) => {
+  for (const scheme of ["light", "dark"]) {
+    await lp.emulateMedia({ colorScheme: scheme });
+    await sleep(150);
+    await lp.locator("#allowSection").screenshot({ path: join(SHOTS, `a1-list-${name}-${scheme}.png`) });
+  }
+  await lp.emulateMedia({ colorScheme: "light" });
+};
+await setList(ctx, { ...START, allow: undefined });
+await until(() => lp.evaluate(() => document.querySelectorAll("#allow > li").length), (n) => n === 0, 3000);
+await sectionShot("empty");
+await setList(ctx, START);
+await until(() => lp.evaluate(() => document.querySelectorAll("#allow > li").length), (n) => n === 1, 3000);
 await lp.fill("#addAllow", "https://www.youtube.com/@shooother");
 await lp.press("#addAllow", "Enter");
 await page.bringToFront();
 const live = await until(state, (s) => s.a3.hide === "-", 3000);
 check("A1-13: adding a channel on the list page shows its cards in an open YouTube tab without a reload", live.ok && (await page.evaluate(() => document.querySelector('[data-qa="a3aaaaaaaaa"]').checkVisibility())), live.value.a3);
 await lp.bringToFront();
+await sectionShot("rows");
 await lp.click('#allow .row[data-key="h:shooother"] button');
 await page.bringToFront();
 const live2 = await until(state, (s) => s.a3.hide === "word", 3000);
