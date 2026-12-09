@@ -68,6 +68,97 @@ check("removing a word leaves 'Removed: <word> · Undo'", wr.value === ctx.msg("
 await page.click("#words .removed button");
 const l4 = await until(() => getList(ctx), (l) => l.words[0] === "alpha", 3000);
 check("Undo puts the word back", l4.ok, l4.value.words);
+
+const W = (w) => `#words .row[data-word="${w}"] input`;
+const listed = await getList(ctx);
+await page.click(W("betas"));
+await page.press(W("betas"), "End");
+await page.keyboard.type("on");
+await page.evaluate((s) => (document.querySelector(s).dataset.qaSame = "1"), W("betas"));
+await ctx.worker.evaluate((l) => chrome.storage.local.set({ list: l }), JSON.parse(JSON.stringify(listed)));
+await sleep(400);
+const same = await page.evaluate((s) => document.querySelector(s)?.dataset.qaSame === "1", W("betas"));
+await ctx.worker.evaluate((l) => chrome.storage.local.set({ list: l }), { ...listed, channels: listed.channels.map((c) => (c.handle === "@AAA" ? { ...c, name: "Alpha Channel Renamed" } : c)) });
+await until(() => page.evaluate(() => [...document.querySelectorAll("#channels .row .name")].map((n) => n.textContent)), (n) => n.includes("Alpha Channel Renamed"), 3000);
+const typing = await page.evaluate(() => {
+  const a = document.activeElement;
+  return { value: a?.value, row: a?.closest?.("li")?.dataset.word ?? null, caret: [a?.selectionStart, a?.selectionEnd] };
+});
+check("a YouTube tab saves a learned name while a word is being edited: the field keeps focus, the typed text and the caret; a save that changes nothing redraws nothing", same && typing.value === "betason" && typing.row === "betas" && typing.caret[0] === 7 && typing.caret[1] === 7, { same, typing });
+await page.keyboard.type("s");
+await page.keyboard.press("Enter");
+const l4b = await until(() => getList(ctx), (l) => l.words.includes("betasons"), 3000);
+check("…and that edit, finished after the redraw, is saved on Enter", l4b.ok && !l4b.value.words.includes("betas"), l4b.value.words);
+if (!l4b.ok) await setList(ctx, { ...listed, words: ["alpha", "betasons"] });
+await page.waitForSelector(W("betasons"));
+
+const removedLine = () => page.evaluate(() => document.querySelector("#words .removed")?.textContent || null);
+const undoRemoved = async (want) => {
+  if (await removedLine()) await page.click("#words .removed button");
+  const back = await until(() => getList(ctx), (l) => JSON.stringify(l.words) === JSON.stringify(want), 3000);
+  if (!back.ok) await setList(ctx, { ...(await getList(ctx)), words: want });
+  return back;
+};
+await page.fill(W("betasons"), "Alpha");
+await page.press(W("betasons"), "Enter");
+const merged = await until(removedLine, Boolean, 3000);
+const l4m = await getList(ctx);
+check("editing a word into another listed word merges them: the edited one goes with 'Removed: <word> · Undo'", merged.value === ctx.msg("listRemoved", "betasons") + ctx.msg("undo") && JSON.stringify(l4m.words) === '["alpha"]', { shown: merged.value, words: l4m.words });
+const lm = await undoRemoved(["alpha", "betasons"]);
+check("…and Undo brings the edited word back", lm.ok, lm.value.words);
+await page.waitForSelector(W("betasons"));
+await page.fill(W("betasons"), "");
+await page.press(W("betasons"), "Enter");
+const cleared = await until(removedLine, Boolean, 3000);
+const l4c = await getList(ctx);
+const undoFocused = await page.evaluate(() => document.activeElement?.closest("#words .removed") !== null && document.activeElement?.tagName === "BUTTON");
+check("emptying a word and pressing Enter removes it like Remove does: 'Removed: <word> · Undo', focus on Undo", cleared.value === ctx.msg("listRemoved", "betasons") + ctx.msg("undo") && !l4c.words.includes("betasons") && undoFocused, { shown: cleared.value, words: l4c.words, undoFocused });
+const l4d = await undoRemoved(["alpha", "betasons"]);
+check("…and Undo puts it back in its place", l4d.ok, l4d.value.words);
+
+await page.waitForSelector(W("betasons"));
+await page.fill(W("betasons"), "");
+await page.click(W("alpha"));
+await until(removedLine, Boolean, 3000);
+await sleep(300);
+const stayed = await page.evaluate(() => document.activeElement?.closest("li")?.dataset.word ?? document.activeElement?.tagName);
+check("emptying a word, then clicking into another word: that word is removed with Undo, and focus stays where it was clicked", stayed === "alpha", { stayed });
+await undoRemoved(["alpha", "betasons"]);
+
+await page.waitForSelector(W("betasons"));
+await page.fill(W("betasons"), "betas typo");
+await page.press(W("betasons"), "Escape");
+await sleep(300);
+const esc = { field: await page.evaluate((s) => document.querySelector(s)?.value ?? null, W("betasons")), focus: await page.evaluate(() => document.activeElement?.tagName), words: (await getList(ctx)).words };
+check("Esc while editing a word puts the old word back and leaves the field", esc.field === "betasons" && esc.focus !== "INPUT" && JSON.stringify(esc.words) === '["alpha","betasons"]', esc);
+
+await page.fill(W("betasons"), "betaz");
+await page.click('#words .row[data-word="betasons"] button', { delay: 150 });
+const renamedGone = await until(removedLine, Boolean, 3000);
+const l4r = await until(() => getList(ctx), (l) => JSON.stringify(l.words) === '["alpha"]', 3000);
+check("edit a word, then press its Remove with a normal 150 ms click: the click lands and that word goes (the unsaved edit with it), nothing is left behind", renamedGone.value === ctx.msg("listRemoved", "betasons") + ctx.msg("undo") && l4r.ok, { shown: renamedGone.value, words: l4r.value.words });
+await undoRemoved(["alpha", "betasons"]);
+await page.waitForSelector(W("betasons"));
+
+await page.fill(W("betasons"), "");
+await page.evaluate((q) => {
+  window.__hasFocus = Document.prototype.hasFocus;
+  Document.prototype.hasFocus = () => false;
+  document.querySelector(q).blur();
+}, W("betasons"));
+await sleep(600);
+const away = { words: (await getList(ctx)).words, field: await page.evaluate((q) => document.querySelector(q)?.value ?? null, W("betasons")) };
+await page.evaluate((q) => {
+  Document.prototype.hasFocus = window.__hasFocus;
+  const f = document.querySelector(q);
+  if (f) f.value = "betasons";
+}, W("betasons"));
+check("a word field emptied and then left by a tab or window switch (blur while the page has no focus) saves nothing: the word stays listed, the field keeps what was typed", JSON.stringify(away.words) === '["alpha","betasons"]' && away.field === "", away);
+await undoRemoved(["alpha", "betasons"]);
+await page.waitForSelector(W("betasons"));
+await setList(ctx, { ...(await getList(ctx)), words: ["alpha", "betasons"] });
+await page.waitForSelector(W("betasons"));
+
 const emptyAdd = await page.evaluate(() => document.getElementById("addWordButton").disabled);
 await page.fill("#addWord", "  ");
 const blankAdd = await page.evaluate(() => document.getElementById("addWordButton").disabled);

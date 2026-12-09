@@ -48,3 +48,13 @@ test("the collab button lists the readable channels, first with its link", () =>
   assert.deepEqual(L.cardChannels({ links: [{ handle: "@tj" }], nameText: "Tom and Jerry", collab: false }), [{ handle: "@tj", name: "Tom and Jerry" }]);
   assert.deepEqual(L.cardChannels({ links: [], nameText: "", collab: false }), []);
 });
+
+test("the sidebar row's partner parts ('and B', ', C') use the same conjunctions collabNames splits on", () => {
+  for (const sep of ["and", "und", "и", "y", "e"]) {
+    assert.ok(L.COLLAB_PART.test(`${sep} Beta`), sep);
+    assert.deepEqual(L.collabNames(`Alpha ${sep} Beta`).parts, ["Alpha", "Beta"], sep);
+  }
+  assert.ok(L.COLLAB_PART.test(", Gamma"));
+  assert.equal(L.COLLAB_PART.test("Andromeda"), false, "a name that starts with a conjunction's letters is not a partner part");
+  assert.equal(L.COLLAB_PART.test("Beta"), false);
+});

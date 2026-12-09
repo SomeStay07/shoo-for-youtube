@@ -25,7 +25,7 @@ Status, 2026-12-07: automated end-to-end tests run in a signed-out browser, on l
 - The Shorts shelf in search shows only titles, so only words work there.
 - Channels with an ID but no name are matched where YouTube shows channel IDs (hashtag pages, a few search cards) until Shoo sees their name. To teach it sooner, open the channel from Shoo's list page: on the channel's page Shoo learns its name.
 - It doesn't hide comments, Shorts in the Shorts player, or single videos. It doesn't detect AI videos.
-- In video grids, such as Home, Subscriptions and the grid some people get next to the player, ⊘ goes under the channel avatar or after the channel name. If neither spot has room, that video has no ⊘. This happens more in a narrow window: at 1000 px wide, 4 of 5 videos on /podcasts had none (2026-12-07). In Home and Subscriptions, videos by two or more channels and upcoming premieres with a reminder button have no ⊘ either. Open the channel and use "Hide this channel's videos" next to Subscribe instead.
+- In video grids, such as Home, Subscriptions and the grid some people get next to the player, ⊘ goes under the channel avatar or after the channel name. In the list next to the player, ⊘ goes under the video's text, below the views and date, away from YouTube's ⋮ menu. Without room there, it goes after the channel name. If neither spot has room, that video has no ⊘. This happens more in a narrow window: at 1000 px wide, 4 of 5 videos on /podcasts had none (2026-12-07). In Home and Subscriptions, videos by two or more channels and upcoming premieres with a reminder button have no ⊘ either. Open the channel and use "Hide this channel's videos" next to Subscribe instead.
 
 ## Known issues
 

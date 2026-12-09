@@ -137,6 +137,20 @@ html[dark] :is(.shoo-btn, .shoo-line, .shoo-reason, .shoo-menu, .shoo-page, .sho
   box-shadow: inset 0 0 0 12px var(--shoo-chip-active);
 }
 
+.shoo-btn.shoo-pin.shoo-foot {
+  background: transparent;
+}
+
+.shoo-btn.shoo-pin.shoo-foot:is(:hover, [aria-expanded="true"]) {
+  background: var(--shoo-chip-hover);
+  box-shadow: none;
+}
+
+.shoo-btn.shoo-pin.shoo-foot:active {
+  background: var(--shoo-chip-active);
+  box-shadow: none;
+}
+
 .shoo-btn.shoo-none {
   display: none;
 }

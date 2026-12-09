@@ -33,7 +33,7 @@
   const HIDE = "data-shoo-hide";
   const SLOT = "data-shoo-slot";
   const SHELF_GONE = "data-shoo-shelf";
-  const SEP = /^(?:,|(?:and|und|и|y|e)\s)/u;
+  const SEP = L.COLLAB_PART;
 
   let list = L.emptyList();
   let listJSON = null;
@@ -432,9 +432,7 @@
     box?.querySelector(":scope > .shoo-failed")?.remove();
   }
 
-  function labelOf(c) {
-    return c.name || c.handle || c.id || "";
-  }
+  const labelOf = L.labelOf;
 
   let shared = null;
   let current = null;
@@ -487,11 +485,15 @@
   function anchorOf(card, box) {
     if (card.matches("yt-lockup-view-model")) {
       const row = card.querySelector("yt-content-metadata-view-model [role=group]");
-      const name = (box !== card || card.closest("ytd-watch-grid")) && nameParts(row).at(-1);
+      const grid = box !== card || Boolean(card.closest("ytd-watch-grid"));
+      const side = !grid && Boolean(card.closest(SIDEBAR));
+      const name = (grid || side) && nameParts(row).at(-1);
       if (name) {
         let after = name;
         while (after.nextElementSibling?.matches("span[aria-label]:not([role])") && !text(after.nextElementSibling)) after = after.nextElementSibling;
-        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null } };
+        const block = side ? box.querySelector("h3")?.parentElement : null;
+        const foot = side ? (block?.contains(row) ? block : row.closest("yt-content-metadata-view-model")) : null;
+        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null, foot } };
       }
       if (row) return { node: row, append: true, kind: "shoo-lockup" };
     }
@@ -589,7 +591,7 @@
     sizes.disconnect();
     if (anchor.pin) {
       pin(btn, box, anchor.pin, keep);
-      for (const node of new Set([box, anchor.pin.row, anchor.pin.name, anchor.pin.after, anchor.pin.avatar].filter(Boolean))) sizes.observe(node);
+      for (const node of new Set([box, anchor.pin.row, anchor.pin.name, anchor.pin.after, anchor.pin.avatar, anchor.pin.foot].filter(Boolean))) sizes.observe(node);
     } else setKind(btn, anchor.kind);
     if (focused) keepFocus(btn, card);
     labelButton(info);
@@ -600,6 +602,7 @@
     btn.classList.toggle("shoo-lockup", kind === "shoo-lockup");
     btn.classList.toggle("shoo-none", kind === "shoo-none");
     btn.classList.toggle("shoo-pin", Boolean(spot));
+    btn.classList.toggle("shoo-foot", Boolean(spot?.foot));
     for (const side of ["left", "right", "top"]) {
       if (spot && side in spot) btn.style.setProperty(side, `${spot[side]}px`);
       else btn.style.removeProperty(side);
@@ -607,6 +610,16 @@
   }
 
   const touchOnly = matchMedia("(hover: none)");
+  function gapBelow(box) {
+    const bottom = box.getBoundingClientRect().bottom;
+    for (let n = box; n && !n.matches(SIDEBAR); n = n.parentElement) {
+      for (let next = n.nextElementSibling; next; next = next.nextElementSibling) {
+        const r = next.getBoundingClientRect();
+        if (r.height) return r.top - bottom;
+      }
+    }
+    return 0;
+  }
   function pin(btn, box, p, keep = false) {
     const { row, after } = p;
     const rtl = getComputedStyle(row).direction === "rtl";
@@ -622,7 +635,7 @@
       const m = slot.getBoundingClientRect();
       if (!m.width && !m.height && getComputedStyle(slot).position === "absolute") buttons.push(L.menuSlot(m, rtl));
     }
-    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: avatar?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: avatar && !touchOnly.matches ? parseFloat(getComputedStyle(box).marginBottom) : 0 });
+    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: avatar?.getBoundingClientRect() ?? null, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? gapBelow(box) : 0 });
     if (spot.kind === "pin") setKind(btn, "shoo-lockup", spot);
     else if (keep) placeLate = true;
     else setKind(btn, "shoo-none");

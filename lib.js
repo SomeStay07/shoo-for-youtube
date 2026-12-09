@@ -45,6 +45,24 @@
     return `n:${norm(e.name)}`;
   }
 
+  const ENTRY_KEYS = ["handle", "id", "name", "added", "source"];
+  const LIST_KEYS = ["v", "channels", "words"];
+  const EXTRA_MAX = 1024;
+  const ADDED_MAX = 8.64e15;
+  const IMPORT_EXTRA_MAX = 256 * 1024;
+  function extras(o, known, into = {}, room = Infinity) {
+    for (const k of Object.keys(o)) {
+      if (k === "__proto__" || known.includes(k)) continue;
+      if (room !== Infinity) {
+        const size = k.length + (JSON.stringify(o[k])?.length ?? 0);
+        if (size > room) continue;
+        room -= size;
+      }
+      into[k] = o[k];
+    }
+    return into;
+  }
+
   function emptyList() {
     return { v: 1, channels: [], words: [] };
   }
@@ -56,16 +74,16 @@
     if (typeof raw.id === "string" && UC.test(raw.id)) e.id = raw.id;
     if (typeof raw.name === "string" && norm(raw.name)) e.name = raw.name.trim();
     if (!e.handle && !e.id && !e.name) return null;
-    e.added = Number.isFinite(raw.added) ? raw.added : 0;
+    e.added = Number.isFinite(raw.added) && Math.abs(raw.added) <= ADDED_MAX ? raw.added : 0;
     e.source = typeof raw.source === "string" ? raw.source : "import";
-    return e;
+    return extras(raw, ENTRY_KEYS, e, EXTRA_MAX);
   }
 
   function readList(stored) {
     const s = stored && typeof stored === "object" ? stored : {};
     const channels = Array.isArray(s.channels) ? s.channels.map(cleanEntry).filter(Boolean) : [];
     const words = Array.isArray(s.words) ? s.words.filter((w) => typeof w === "string" && norm(w)) : [];
-    return { v: 1, channels, words };
+    return extras(s, LIST_KEYS, { v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels, words });
   }
 
   const NO_SPACE_SCRIPTS = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}";
@@ -117,7 +135,7 @@
       const m = re.exec(t);
       if (!m) return null;
       const hit = m[0].replace(/\s+/g, " ");
-      return byNorm.get(hit) ?? byNorm.get(keys.find((k) => wordsRegex([k]).test(hit))) ?? hit;
+      return byNorm.get(hit) ?? hit;
     };
   }
 
@@ -169,7 +187,10 @@
     return Object.keys(patch).length ? patch : null;
   }
 
-  const SEPARATOR = /\s*,\s*|\s+(?:and|und|и|y|e)\s+/u;
+  const AND = "and|und|и|y|e";
+  const SEPARATOR = new RegExp(`\\s*,\\s*|\\s+(?:${AND})\\s+`, "u");
+  const LEADING_AND = new RegExp(`^(?:${AND})\\s+`, "u");
+  const COLLAB_PART = new RegExp(`^(?:,|(?:${AND})\\s)`, "u");
   const MORE = /^(?:\d+\s+(?:more|weitere|más|mas|mais|autres?|altri)|(?:ещё|еще|mais)\s+\d+|more)$/iu;
 
   function collabNames(text) {
@@ -180,7 +201,7 @@
     let more = false;
     const parts = [];
     for (const raw of whole ? whole.split(SEPARATOR) : []) {
-      const part = raw.trim().replace(/^(?:and|und|и|y|e)\s+/u, "");
+      const part = raw.trim().replace(LEADING_AND, "");
       if (!part) continue;
       if (MORE.test(part)) {
         more = true;
@@ -190,6 +211,8 @@
     }
     return { whole, parts, more };
   }
+
+  const labelOf = (c) => c.name || c.handle || c.id || "";
 
   function cardChannels(card) {
     const links = card.links || [];
@@ -231,16 +254,10 @@
     return null;
   }
 
-  function keyMatches(e, key) {
-    if (typeof key !== "string") return false;
-    if (key.startsWith("h:")) return Boolean(e.handle) && normHandle(e.handle) === key.slice(2);
-    if (key.startsWith("i:")) return Boolean(e.id) && e.id === key.slice(2);
-    return entryKey(e) === key;
-  }
-
   function findIndex(list, key) {
     const exact = list.channels.findIndex((e) => entryKey(e) === key);
-    return exact >= 0 ? exact : list.channels.findIndex((e) => keyMatches(e, key));
+    if (exact >= 0 || typeof key !== "string" || !key.startsWith("i:")) return exact;
+    return list.channels.findIndex((e) => Boolean(e.id) && e.id === key.slice(2));
   }
 
   function keyIndex(keys) {
@@ -289,10 +306,14 @@
     return orderEntry(out);
   }
 
-  function orderEntry(e) {
+  function knownOf(e) {
     const out = {};
-    for (const k of ["handle", "id", "name", "added", "source"]) if (e[k] !== undefined) out[k] = e[k];
+    for (const k of ENTRY_KEYS) if (e[k] !== undefined) out[k] = e[k];
     return out;
+  }
+
+  function orderEntry(e) {
+    return extras(e, ENTRY_KEYS, knownOf(e), EXTRA_MAX);
   }
 
   function addChannel(stored, slot, source, now) {
@@ -344,12 +365,7 @@
     return { ...list, channels };
   }
 
-  function addWord(stored, word) {
-    const list = readList(stored);
-    const w = String(word ?? "").trim();
-    if (!norm(w) || list.words.some((x) => norm(x) === norm(w))) return list;
-    return { ...list, words: [...list.words, w] };
-  }
+  const addWord = (stored, word) => restoreWord(stored, word);
 
   function removeWord(stored, word) {
     const list = readList(stored);
@@ -368,8 +384,7 @@
   function editWord(stored, from, to) {
     const list = readList(stored);
     const w = String(to ?? "").trim();
-    if (!norm(w)) return removeWord(list, from);
-    if (norm(w) !== norm(from) && list.words.some((x) => norm(x) === norm(w))) return removeWord(list, from);
+    if (!norm(w) || (norm(w) !== norm(from) && list.words.some((x) => norm(x) === norm(w)))) return list;
     return { ...list, words: list.words.map((x) => (norm(x) === norm(from) ? w : x)) };
   }
 
@@ -400,7 +415,7 @@
   }
 
   function parseImport(text) {
-    const out = { format: null, channels: [], words: [], skipped: { patterns: 0, other: 0 } };
+    const out = { format: null, channels: [], words: [], skipped: { patterns: 0, other: 0, settings: [] } };
     const src = String(text ?? "").replace(/^﻿/, "");
     if (src.length > IMPORT_MAX_CHARS) {
       out.format = looksBinary(src) ? "unknown" : "too-big";
@@ -423,9 +438,18 @@
     };
     if (object && json.format === EXPORT_FORMAT) {
       out.format = "shoo";
+      let room = IMPORT_EXTRA_MAX;
       for (const e of Array.isArray(json.channels) ? json.channels : []) {
         const c = cleanEntry(e);
-        if (c) out.channels.push(orderEntry(c));
+        if (!c) continue;
+        const more = extras(c, ENTRY_KEYS);
+        const size = Object.keys(more).length ? JSON.stringify(more).length : 0;
+        if (size > room) {
+          out.channels.push(knownOf(c));
+          continue;
+        }
+        room -= size;
+        out.channels.push(orderEntry(c));
       }
       for (const w of Array.isArray(json.words) ? json.words : []) if (typeof w === "string" && norm(w)) out.words.push(w);
     } else if (object && json.filterData) {
@@ -457,6 +481,10 @@
       }
       for (const key of ["videoId", "comment"]) out.skipped.other += lines(f[key]).filter((t) => !t.startsWith("//")).length;
       if (typeof f.javascript === "string" && /return\s+(?!false\s*;?\s*\}?\s*$)/m.test(f.javascript.replace(/\/\/.*$/gm, ""))) out.skipped.other++;
+      const o = json.options && typeof json.options === "object" ? json.options : {};
+      for (const kind of ["shorts", "movies", "mixes", "trending"]) if (o[kind] === true) out.skipped.settings.push(kind);
+      if (Array.isArray(f.vidLength) && f.vidLength.some(Number.isFinite)) out.skipped.settings.push("length");
+      if (Number.isFinite(o.percent_watched_hide)) out.skipped.settings.push("watched");
     } else if (object && (Array.isArray(json.blockedChannels) || (json["0"] && typeof json["0"] === "object"))) {
       const old = !json.version;
       out.format = old ? "channelblocker-old" : "channelblocker";
@@ -480,7 +508,7 @@
         if (out.channels.length > IMPORT_MAX_ENTRIES) break;
       }
     }
-    if (out.channels.length + out.words.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], skipped: { patterns: 0, other: 0 } };
+    if (out.channels.length + out.words.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], skipped: { patterns: 0, other: 0, settings: [] } };
     return out;
   }
 
@@ -552,7 +580,7 @@
       added.words++;
     }
     const undo = { channels: addedAt.map((i) => entryKey(channels[i])), words: addedWords, filled: [...filled].map(([i, before]) => ({ key: entryKey(channels[i]), before })) };
-    return { list: { v: 1, channels, words }, added, idOnly, undo };
+    return { list: { ...list, channels, words }, added, idOnly, undo };
   }
 
   function undoImport(stored, undo) {
@@ -572,11 +600,7 @@
 
   function exportList(stored) {
     const list = readList(stored);
-    return { format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words };
-  }
-
-  function listBytes(list) {
-    return new TextEncoder().encode(JSON.stringify(list)).length;
+    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words };
   }
 
   function healthStep(pending, fresh, missing) {
@@ -686,7 +710,7 @@
     if (Number.isFinite(head) && m.top < head - AVATAR_RISE) return false;
     return rtl ? m.left >= row.right : m.right <= row.left;
   }
-  function pinSpot({ rtl = false, box, row, end, avatar = null, next = null, buttons = [], below = 0 }) {
+  function pinSpot({ rtl = false, box, row, end, avatar = null, foot = null, next = null, buttons = [], below = 0 }) {
     const clear = (s) => buttons.every((b) => rectGap(s, b) >= PIN_CLEAR);
     const out = (s) => (rtl ? { kind: "pin", right: Math.round(box.right - s.right), top: Math.round(s.top - box.top) } : { kind: "pin", left: Math.round(s.left - box.left), top: Math.round(s.top - box.top) });
     if (avatar) {
@@ -695,6 +719,13 @@
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
       const spill = Math.max(PIN_SPILL, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
       if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s)) return out(s);
+    }
+    if (foot) {
+      const spill = Math.max(0, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
+      const top = Math.round(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
+      const left = Math.round(rtl ? foot.right - PIN_SIZE : foot.left);
+      const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
+      if (top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s)) return { ...out(s), foot: true };
     }
     const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
     const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
@@ -746,10 +777,9 @@
     BREAKAGE_LISTS_SHOO,
     SURFACES,
     HEALTH_DELAY_MS,
-    IDENTITY_MIN_CARDS,
-    EXPORT_FORMAT,
     IMPORT_MAX_CHARS,
-    IMPORT_MAX_ENTRIES,
+    SAMPLE,
+    COLLAB_PART,
     norm,
     normHandle,
     parseChannelHref,
@@ -761,6 +791,7 @@
     matchSlot,
     learnFrom,
     collabNames,
+    labelOf,
     cardChannels,
     cardVerdict,
     addChannel,
@@ -777,13 +808,11 @@
     mergeImport,
     undoImport,
     exportList,
-    listBytes,
     confirmHealth,
     healthStep,
     identityMissing,
     reportUrl,
     pageOf,
-    channelOfPath,
     channelOfPage,
     headerSlot,
     channelRoot,

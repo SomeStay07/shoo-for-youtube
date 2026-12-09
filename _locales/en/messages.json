@@ -193,12 +193,38 @@
     }
   },
   "importSkippedOther": {
-    "message": "Other entries skipped: $COUNT$ (single videos, comment filters, exceptions, JavaScript filters)",
+    "message": "Other entries skipped: $COUNT$ (single videos, comment and JavaScript filters, exceptions)",
     "placeholders": {
       "count": {
         "content": "$1"
       }
     }
+  },
+  "importSkippedSettings": {
+    "message": "BlockTube settings not carried over: $LIST$. Shoo doesn't have them.",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importSetShorts": {
+    "message": "hide all Shorts"
+  },
+  "importSetMovies": {
+    "message": "hide movies"
+  },
+  "importSetMixes": {
+    "message": "hide mixes"
+  },
+  "importSetTrending": {
+    "message": "hide Trending"
+  },
+  "importSetLength": {
+    "message": "hide by video length"
+  },
+  "importSetWatched": {
+    "message": "hide watched videos"
   },
   "importIdOnly": {
     "message": "Channels with an ID but no name: $COUNT$. In most places Shoo can't spot them yet. If one of their videos still shows up, hide it once and Shoo will remember the channel.",
@@ -213,6 +239,9 @@
   },
   "importNothing": {
     "message": "No channels or words found here. Try the export file from your old blocker, or one channel per line."
+  },
+  "importNothingToAdd": {
+    "message": "Nothing to add from this file."
   },
   "importTooBig": {
     "message": "This list is too long. Shoo takes up to 20,000 channels and words at once."
@@ -279,10 +308,10 @@
     "message": "No name yet: Shoo misses this channel in most places. Hide one of its videos once and Shoo will remember it."
   },
   "listMisses": {
-    "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere and aren't updated after a rename. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player. In the row of Shorts in search, only words work."
+    "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere and aren't updated after a rename. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player."
   },
   "noButtonHint": {
-    "message": "If a video shows no ⊘ when you hover it, open its channel and click \"Hide this channel's videos\". Shorts can be hidden only by words."
+    "message": "If a video shows no ⊘ when you hover it, open the video or its channel and click \"Hide this channel's videos\" next to Subscribe. In the row of Shorts in search, only words work."
   },
   "listEmpty": {
     "message": "The list is empty. Hide a channel from one of its videos on YouTube, or add a word above."

@@ -73,10 +73,10 @@ test("the only outside link is Rate Shoo in the list page footer: exact reviews 
   for (const file of ["list.js", "lib.js", "importui.js", "popup.js", "background.js", "content.js", "welcome.js"]) assert.ok(!fs.readFileSync(path.join(root, file), "utf8").includes("rateShoo"), `${file} must not show or trigger the rate link`);
 });
 
-test("version 0.1.1 in manifest.json, package.json and package-lock.json", () => {
+test("version 0.2.0 in manifest.json, package.json and package-lock.json", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
-  assert.equal(manifest.version, "0.1.1");
+  assert.equal(manifest.version, "0.2.0");
   assert.equal(pkg.version, manifest.version);
   assert.equal(lock.version, manifest.version);
   assert.equal(lock.packages[""].version, manifest.version);

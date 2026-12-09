@@ -54,6 +54,8 @@ check("paste box keeps the text after 'nothing found' (Add button)", r2[0] === c
 const r3 = await pasteEvent(junk);
 const kept3 = await box();
 check("paste box keeps the text after 'nothing found' (paste)", r3[0] === ctx.msg("importNothing") && kept3 === junk, { result: r3, kept: kept3 });
+const empty = await pasteAdd('{"filterData":{"channelId":[],"title":[]},"options":{"shorts":true}}');
+check("a BlockTube file with nothing to add says so and still names the setting it can't carry over", JSON.stringify(empty) === JSON.stringify([ctx.msg("importNothingToAdd"), ctx.msg("importSkippedSettings", ctx.msg("importSetShorts"))]) && JSON.stringify(await getList(ctx)) === base, empty);
 const r4 = await pasteAdd("@okchannel\nAnother Name");
 const kept4 = await box();
 check("a paste that imports something still clears the box", /: 2\b/.test(r4[0] || "") && kept4 === "", { result: r4, kept: kept4 });

@@ -114,7 +114,6 @@ p {
 }
 
 .card.over,
-.drop .over,
 .paste.over {
   outline: 2px dashed var(--accent);
 }

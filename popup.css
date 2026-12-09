@@ -118,18 +118,15 @@ p {
 
 /* the page action sits above a hairline; the links live under it */
 #here {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
 
 #here:empty {
   padding-bottom: 0;
-}
-
-#here {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 #nothing,

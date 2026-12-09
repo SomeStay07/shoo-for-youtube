@@ -10,9 +10,10 @@ let list = L.emptyList();
 const removedChannels = new Map();
 const removedWords = new Map();
 let focusAfter = null;
+let rendering = false;
 
 const send = (message) => chrome.runtime.sendMessage(message).catch(() => null);
-const labelOf = (e) => e.name || e.handle || e.id || "";
+const labelOf = L.labelOf;
 const channelUrl = (e) => (e.handle ? `https://www.youtube.com/${e.handle}` : `https://www.youtube.com/channel/${e.id}`);
 
 function matches(q, ...values) {
@@ -42,20 +43,109 @@ function channelRow(e) {
   return el("li", { class: "row", "data-key": key }, main, unhide);
 }
 
+async function removeWord(word, index, focusUndo = () => true) {
+  await send({ type: "removeWord", word });
+  removedWords.set(L.norm(word), { word, index });
+  if (focusUndo()) focusAfter = `removedw-${L.norm(word)}`;
+  render();
+}
+
 function wordRow(word) {
   const input = el("input", { type: "text", value: word, "aria-label": t("listWordLabel"), spellcheck: "false" });
-  input.addEventListener("change", () => send({ type: "editWord", from: word, to: input.value }));
-  const remove = el("button", { type: "button", class: "secondary", onclick: async () => {
-    const index = list.words.indexOf(word);
-    await send({ type: "removeWord", word });
-    removedWords.set(L.norm(word), { word, index });
-    focusAfter = `removedw-${L.norm(word)}`;
-    render();
+  let current = word;
+  let done = false;
+  let held = false;
+  let gone = false;
+  const indexNow = () => list.words.findIndex((w) => L.norm(w) === L.norm(current) || L.norm(w) === L.norm(word));
+  const commit = async (stays) => {
+    if (done || rendering || !input.isConnected) return;
+    const to = input.value.trim();
+    if (to === word) return;
+    const taken = L.norm(to) !== L.norm(word) && list.words.some((w) => L.norm(w) === L.norm(to));
+    if (!L.norm(to) || taken) {
+      done = true;
+      removeWord(word, indexNow(), () => stays || document.activeElement === document.body || document.activeElement === input);
+      return;
+    }
+    done = true;
+    current = to;
+    const res = await send({ type: "editWord", from: word, to });
+    if (res?.changed) return;
+    done = false;
+    current = word;
+    if (input.isConnected) input.value = word;
+  };
+  input.addEventListener("blur", (e) => {
+    if (held || !document.hasFocus()) return;
+    commit(!e.relatedTarget);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") commit(true);
+    if (e.key === "Escape") {
+      input.value = current;
+      input.blur();
+    }
+  });
+  const remove = el("button", { type: "button", class: "secondary", onclick: () => {
+    gone = true;
+    removeWord(current, indexNow());
   } }, t("unhideWord"));
+  remove.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    held = true;
+    const up = () => {
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+      setTimeout(() => {
+        held = false;
+        if (!gone && document.activeElement !== input) commit(false);
+      }, 0);
+    };
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+  });
   return el("li", { class: "row word", "data-word": word }, input, remove);
 }
 
+const FOCUSABLE = "a, button, input";
+const rowId = (row) => row.dataset.key ?? row.dataset.word ?? row.id;
+function focusState() {
+  const a = document.activeElement;
+  const row = a instanceof HTMLElement ? a.closest("#channels > li, #words > li") : null;
+  if (!row) return null;
+  const typed = a.tagName === "INPUT";
+  return { box: row.parentElement.id, id: rowId(row), at: [...row.parentElement.children].indexOf(row), item: [...row.querySelectorAll(FOCUSABLE)].indexOf(a), typed, value: a.value, start: typed ? a.selectionStart : 0, end: typed ? a.selectionEnd : 0, dir: typed ? a.selectionDirection : "none" };
+}
+
+function refocus(s) {
+  const rows = [...$(s.box).children];
+  const same = rows.find((r) => rowId(r) === s.id);
+  const row = same || rows[Math.min(s.at, rows.length - 1)];
+  if (!row) return;
+  const items = [...row.querySelectorAll(FOCUSABLE)];
+  const to = items[s.item] || items[0];
+  if (!to) return;
+  to.focus({ preventScroll: true });
+  if (!same || !s.typed || to.tagName !== "INPUT") return;
+  to.value = s.value;
+  to.setSelectionRange(s.start, s.end, s.dir);
+}
+
 function render() {
+  const kept = focusState();
+  rendering = true;
+  try {
+    draw();
+  } finally {
+    rendering = false;
+  }
+  if (focusAfter) {
+    document.getElementById(focusAfter)?.querySelector("button")?.focus();
+    focusAfter = null;
+  } else if (kept) refocus(kept);
+}
+
+function draw() {
   const q = L.norm($("filter").value);
   const items = list.channels.map((e, i) => ({ e, i }));
   for (const [key, r] of removedChannels) if (!list.channels.some((e) => L.entryKey(e) === key)) items.push({ e: r.entry, i: r.index, removed: key });
@@ -93,10 +183,6 @@ function render() {
       ),
   );
   $("empty").hidden = Boolean(list.channels.length || list.words.length || removedChannels.size || removedWords.size);
-  if (focusAfter) {
-    document.getElementById(focusAfter)?.querySelector("button")?.focus();
-    focusAfter = null;
-  }
 }
 
 function exportFile() {
@@ -147,7 +233,9 @@ async function init() {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !changes.list) return;
-  list = L.readList(changes.list.newValue);
+  const next = L.readList(changes.list.newValue);
+  if (JSON.stringify(next) === JSON.stringify(list)) return;
+  list = next;
   render();
 });
 

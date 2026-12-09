@@ -193,12 +193,38 @@
     }
   },
   "importSkippedOther": {
-    "message": "Andere Einträge übersprungen: $COUNT$ (einzelne Videos, Kommentarfilter, Ausnahmen, JavaScript-Filter)",
+    "message": "Andere Einträge übersprungen: $COUNT$ (einzelne Videos, Kommentar- und JavaScript-Filter, Ausnahmen)",
     "placeholders": {
       "count": {
         "content": "$1"
       }
     }
+  },
+  "importSkippedSettings": {
+    "message": "Nicht aus BlockTube übernommen: $LIST$. Diese Einstellungen hat Shoo nicht.",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "importSetShorts": {
+    "message": "alle Shorts ausblenden"
+  },
+  "importSetMovies": {
+    "message": "Filme ausblenden"
+  },
+  "importSetMixes": {
+    "message": "Mixe ausblenden"
+  },
+  "importSetTrending": {
+    "message": "Trends ausblenden"
+  },
+  "importSetLength": {
+    "message": "nach Videolänge ausblenden"
+  },
+  "importSetWatched": {
+    "message": "angesehene Videos ausblenden"
   },
   "importIdOnly": {
     "message": "Kanäle mit ID, aber ohne Namen: $COUNT$. An den meisten Stellen erkennt Shoo sie noch nicht. Taucht ein Video von einem auf, blende es einmal aus, dann merkt sich Shoo den Kanal.",
@@ -213,6 +239,9 @@
   },
   "importNothing": {
     "message": "Keine Kanäle oder Wörter gefunden. Nimm die Exportdatei deines alten Blockers oder einen Kanal pro Zeile."
+  },
+  "importNothingToAdd": {
+    "message": "Nichts aus dieser Datei hinzuzufügen."
   },
   "importTooBig": {
     "message": "Diese Liste ist zu lang. Shoo nimmt bis zu 20.000 Kanäle und Wörter auf einmal."
@@ -279,10 +308,10 @@
     "message": "Noch ohne Namen: Shoo erkennt den Kanal an den meisten Stellen nicht. Blende eins seiner Videos einmal aus, dann merkt Shoo ihn sich."
   },
   "listMisses": {
-    "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall nach Namen. Eine Umbenennung bekommt es nicht mit. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player. Im Shorts-Regal der Suche wirken nur Wörter."
+    "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall nach Namen. Eine Umbenennung bekommt es nicht mit. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player."
   },
   "noButtonHint": {
-    "message": "Zeigt ein Video beim Darüberfahren mit der Maus kein ⊘, öffne seinen Kanal und klick dort auf \"Videos dieses Kanals ausblenden\". Shorts blendest du nur über Wörter aus."
+    "message": "Zeigt ein Video beim Darüberfahren mit der Maus kein ⊘, öffne das Video oder seinen Kanal und klick neben dem Abo-Button auf \"Videos dieses Kanals ausblenden\". Im Shorts-Regal der Suche wirken nur Wörter."
   },
   "listEmpty": {
     "message": "Die Liste ist leer. Blende einen Kanal über eines seiner Videos auf YouTube aus oder füg oben ein Wort hinzu."

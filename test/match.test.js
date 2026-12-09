@@ -108,6 +108,14 @@ test("words: add, edit, remove; duplicates ignored case-insensitively", () => {
   assert.deepEqual(L.removeWord(list, "BETA").words, []);
 });
 
+test("editing a word to nothing or to another listed word never loses it: the list stays as it was", () => {
+  const list = { v: 1, channels: [], words: ["alpha", "beta"] };
+  assert.deepEqual(L.editWord(list, "beta", "   "), list, "emptied: kept (the list page offers Remove with Undo instead)");
+  assert.deepEqual(L.editWord(list, "beta", "Alpha"), list, "made a duplicate of another word: both kept as they were");
+  assert.deepEqual(L.editWord(list, "beta", "BETA").words, ["alpha", "BETA"], "its own word in another case is a real edit");
+  assert.deepEqual(L.editWord(list, "beta", "gamma ").words, ["alpha", "gamma"]);
+});
+
 test("a removed word comes back at its old place", () => {
   const list = { v: 1, channels: [], words: ["a1", "b2", "c3"] };
   const index = list.words.indexOf("b2");
@@ -279,6 +287,37 @@ test("after-name ⊘ never covers the rest of a one-line row (name · views · d
   assert.deepEqual(L.pinSpot({ box, row, end, avatar, next: rect(1294, 482, 1308, 496), buttons: [] }), { kind: "pin", left: 6, top: 349 }, "under the avatar still wins on that row");
   assert.deepEqual(L.pinSpot({ rtl: true, box: rect(100, 0, 400, 300), row: rect(200, 200, 400, 220), end: rect(250, 200, 300, 220), next: rect(230, 202, 246, 218), buttons: [] }), { kind: "none" }, "RTL: views just left of the name");
   assert.deepEqual(L.pinSpot({ rtl: true, box: rect(100, 0, 400, 300), row: rect(200, 200, 400, 220), end: rect(250, 200, 300, 220), next: rect(200, 202, 218, 218), buttons: [] }), { kind: "pin", right: 154, top: 198 }, "RTL: 32 px free");
+});
+
+test("sidebar ⊘: under the card's text at its start, ≥ 24 px from the ⋮ YouTube puts at the bottom right; never the after-name spot 1 px above ⋮", () => {
+  const box = rect(912, 68, 1264, 192);
+  const row = rect(1144, 130, 1264, 148);
+  const end = rect(1144, 130, 1194, 148);
+  const kebab = rect(1224, 152, 1264, 192);
+  const foot = rect(1144, 68, 1264, 168);
+  assert.deepEqual(L.pinSpot({ box, row, end, buttons: [kebab] }), { kind: "none" }, "live sidebar 1280 px: after the name the ⊘ would be 2 px from ⋮");
+  const s = L.pinSpot({ box, row, end, foot, buttons: [kebab] });
+  assert.deepEqual(s, { kind: "pin", left: 232, top: 100, foot: true }, "three-line title: the 24 px left under the text, flush with the card bottom");
+  assert.ok(kebab.left - (box.left + s.left + 24) >= 24, "…56 px left of ⋮");
+  assert.deepEqual(L.pinSpot({ box: rect(912, 439, 1264, 562), row: rect(1144, 481, 1264, 499), end: rect(1144, 481, 1220, 499), foot: rect(1144, 439, 1264, 519), buttons: [rect(1224, 522, 1264, 562)] }), { kind: "pin", left: 232, top: 84, foot: true }, "two-line title: 4 px under the text");
+  assert.deepEqual(L.pinSpot({ box: rect(0, 0, 475, 167), row: rect(309, 62, 475, 80), end: rect(309, 62, 385, 80), foot: rect(309, 0, 475, 100), buttons: [rect(435, 127, 475, 167)] }), { kind: "pin", left: 309, top: 104, foot: true }, "1728 px: room after the name too, but the spot under the text comes first, so every card has ⊘ in the same place");
+  assert.deepEqual(L.pinSpot({ box, row, end, foot: rect(1144, 68, 1264, 175), buttons: [kebab] }), { kind: "none" }, "17 px under the text: no room, and after the name is too close to ⋮");
+  assert.deepEqual(L.pinSpot({ box, row, end, foot, buttons: [rect(1144, 152, 1184, 192)] }), { kind: "none" }, "a button under the text: neither spot is clear");
+  assert.deepEqual(L.pinSpot({ rtl: true, box: rect(0, 0, 352, 124), row: rect(0, 62, 120, 80), end: rect(70, 62, 120, 80), foot: rect(0, 0, 120, 100), buttons: [rect(0, 84, 40, 124)] }), { kind: "pin", right: 232, top: 100, foot: true }, "RTL: under the text at its right edge, ⋮ at the bottom left");
+});
+
+test("sidebar ⊘ under the text: sub-pixel layout still fits; it may hang into the gap below the card only while it keeps 8 px clear of the next card", () => {
+  const row = rect(1144, 130, 1264, 148);
+  const end = rect(1144, 130, 1194, 148);
+  const kebab = rect(1224.2, 152.3, 1264.2, 192.3);
+  assert.deepEqual(L.pinSpot({ box: rect(912, 68.3, 1264, 192.3), row, end, foot: rect(1144, 68.3, 1264, 168.8), buttons: [kebab] }), { kind: "pin", left: 232, top: 100, foot: true }, "live 1280 px, cards loaded on scroll: 23.5 px under the text");
+  const tight = { box: rect(912, 68, 1264, 192), row, end, foot: rect(1144, 68, 1264, 177), buttons: [rect(1224, 152, 1264, 192)] };
+  assert.deepEqual(L.pinSpot({ ...tight, below: 8 }), { kind: "none" }, "15 px under the text, YouTube's 8 px between sidebar cards: no room without touching the next card");
+  assert.deepEqual(L.pinSpot({ ...tight, below: 32 }), { kind: "pin", left: 232, top: 113, foot: true }, "a 32 px gap: 4 px under the text, 13 px into the gap, 19 px clear of the next card");
+  assert.deepEqual(L.pinSpot({ ...tight, below: 20 }), { kind: "pin", left: 232, top: 112, foot: true }, "a 20 px gap: as low as 8 px clear of the next card allows");
+  assert.deepEqual(L.pinSpot({ ...tight, below: 18 }), { kind: "pin", left: 232, top: 110, foot: true }, "an 18 px gap: right under the text, 8 px clear of the next card");
+  assert.deepEqual(L.pinSpot({ ...tight, below: 12 }), { kind: "none" }, "a 12 px gap: 4 px of spill is not enough");
+  assert.deepEqual(L.pinSpot({ ...tight, below: NaN }), { kind: "none" }, "unreadable gap counts as none");
 });
 
 test("the avatar for the under-avatar ⊘: a 24–48 px square beside the name row, level with the title or below it, never a square link up in the thumbnail", () => {

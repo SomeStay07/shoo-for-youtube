@@ -6,15 +6,22 @@ const RUNS = [
   { key: "/podcasts", url: "https://www.youtube.com/podcasts", width: 1280, click: true },
   { key: "/podcasts", url: "https://www.youtube.com/podcasts", width: 1728 },
   { key: "watch-page grid (kevlar_watch_grid)", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", width: 1280, grid: true, click: true },
+  { key: "watch sidebar", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", width: 1000, side: true },
+  { key: "watch sidebar", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", width: 1280, side: true, click: true },
+  { key: "watch sidebar", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", width: 1728, side: true },
 ];
 const MAX = 12;
 
-const mark = (page, grid) => page.evaluate((grid) => {
-  const scope = grid ? "ytd-watch-grid:not([hidden]) yt-lockup-view-model" : "ytd-page-manager > :not([hidden]) ytd-rich-item-renderer yt-lockup-view-model";
+const SCOPES = {
+  grid: "ytd-watch-grid:not([hidden]) yt-lockup-view-model",
+  side: "ytd-watch-flexy:not([hidden]) :is(#secondary, #related) yt-lockup-view-model",
+  rich: "ytd-page-manager > :not([hidden]) ytd-rich-item-renderer yt-lockup-view-model",
+};
+const mark = (page, run) => page.evaluate((scope) => {
   const cards = [...document.querySelectorAll(scope)].filter((c) => !c.parentElement.closest("yt-lockup-view-model") && c.checkVisibility() && c.querySelector("yt-content-metadata-view-model [role=group] > span") && !c.closest("ytd-playlist-panel-renderer"));
   cards.forEach((c, i) => (c.closest("ytd-rich-item-renderer") || c).setAttribute("data-qa-live", String(i)));
   return cards.length;
-}, grid);
+}, SCOPES[run.grid ? "grid" : run.side ? "side" : "rich"]);
 
 const layout = (page, sel) => page.evaluate((s) => {
   const c = document.querySelector(s);
@@ -43,10 +50,11 @@ const geometry = (page, sel) => page.evaluate((s) => {
   return {
     placed: true,
     name: nameNode.textContent.trim().slice(0, 40),
-    kind: btn.classList.contains("shoo-pin") ? "after-name" : btn.classList.contains("shoo-float") ? "corner" : "inline",
+    kind: btn.classList.contains("shoo-pin") ? (b.top >= Math.max(...[...c.querySelectorAll("yt-content-metadata-view-model [role=group]")].map((g) => g.getBoundingClientRect().bottom)) - 1 ? "under-text" : "after-name") : btn.classList.contains("shoo-float") ? "corner" : "inline",
     coversName: covers(name),
     coversBadge: covers(badge),
     coversRow: kids.filter((x) => x !== nameNode && x !== badgeNode).map((x) => x.getBoundingClientRect()).map((x) => ({ left: Math.max(x.left, r.left), right: Math.min(x.right, r.right), top: x.top, bottom: x.bottom })).some((x) => x.right - x.left > 0 && b.left < x.right + 4 && b.right > x.left - 4 && b.top < x.bottom && b.bottom > x.top),
+    coversText: [...c.querySelectorAll("h3, yt-content-metadata-view-model [role=group] > *")].filter((x) => !x.closest(".shoo-btn") && x.textContent.trim()).some((x) => covers(x.getBoundingClientRect())),
     minGap: others.length ? Math.min(...others.map((o) => o.gap)) : null,
     buttons: others.length,
     onTop: Boolean(at && btn.contains(at)),
@@ -55,23 +63,23 @@ const geometry = (page, sel) => page.evaluate((s) => {
   };
 }, sel);
 
-for (const run of process.env.FLOAT_ONLY ? [] : RUNS) {
+for (const run of process.env.FLOAT_ONLY ? [] : RUNS.filter((r) => !process.env.SIDE_ONLY || r.side)) {
   const label = `${run.key} at ${run.width} px`;
-  const ctx = await launch({ name: `grid-live-${run.width}${run.grid ? "-grid" : ""}`, width: run.width, height: 1000 });
+  const ctx = await launch({ name: `grid-live-${run.width}${run.grid ? "-grid" : run.side ? "-side" : ""}`, width: run.width, height: 1000 });
   await closeWelcome(ctx);
   await setList(ctx, null);
   const page = ctx.context.pages().find((p) => !p.url().startsWith("chrome-extension://")) || (await ctx.context.newPage());
   if (run.grid) await forceWatchGrid(page);
   await page.goto(run.url, { waitUntil: "domcontentloaded" });
   await consent(page);
-  const found = await until(() => mark(page, run.grid), (n) => n >= 3, 20000, 500);
+  const found = await until(() => mark(page, run), (n) => n >= 3, 20000, 500);
   if (!found.ok) {
     check(`${label}: rich lockup cards on the page`, null, `NOT TESTABLE live: ${found.value} cards`);
     await finish(ctx, check);
     continue;
   }
   await sleep(1500);
-  const n = Math.min(await mark(page, run.grid), MAX);
+  const n = Math.min(await mark(page, run), MAX);
   const rows = [];
   for (let i = 0; i < n; i++) {
     const sel = `[data-qa-live="${i}"]`;
@@ -87,9 +95,13 @@ for (const run of process.env.FLOAT_ONLY ? [] : RUNS) {
     rows.push({ i, ...g.value, shift, height: before.height === during.height });
   }
   const corner = await page.evaluate(() => document.querySelectorAll("ytd-rich-item-renderer .shoo-btn.shoo-float, ytd-watch-grid .shoo-btn.shoo-float").length);
-  const bad = rows.filter((r) => r.kind === "corner" || r.corner || (r.placed && (!r.onTop || !r.inCard || r.coversName || r.coversBadge || r.coversRow || (r.minGap !== null && r.minGap < 24))));
+  const bad = rows.filter((r) => r.kind === "corner" || r.corner || (r.placed && (!r.onTop || !r.inCard || r.coversName || r.coversBadge || r.coversRow || (run.side && r.coversText) || (r.minGap !== null && r.minGap < 24))));
   const kinds = rows.reduce((a, r) => ({ ...a, [r.placed ? r.kind : "none"]: (a[r.placed ? r.kind : "none"] || 0) + 1 }), {});
   check(`${label}: ${rows.length} cards — never a ⊘ in the thumbnail corner (no ⊘ where nothing fits); every ⊘ shown is on top, covers neither the channel name, its badge nor the views and date after them, ≥ 24 px from every YouTube button (${JSON.stringify(kinds)})`, rows.length >= 3 && bad.length === 0 && corner === 0, bad.length ? bad : rows.map((r) => `${r.name}: ${r.placed ? r.kind : "none"}, gap ${r.minGap}`));
+  if (run.side) {
+    const placed = rows.filter((r) => r.placed).length;
+    check(`${label}: ⊘ shows on at least 80% of sidebar cards, never over their text (${placed} of ${rows.length})`, rows.length >= 3 && placed >= rows.length * 0.8, rows.map((r) => `${r.name}: ${r.placed ? `gap ${r.minGap}` : "none"}`));
+  }
   const moved = rows.filter((r) => r.shift !== 0 || !r.height);
   check(`${label}: showing ⊘ moves no text and keeps the card height`, moved.length === 0, moved);
 
@@ -126,7 +138,7 @@ const SWEEP = [
   { key: "the watch sidebar", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", sidebar: true },
 ];
 const SWEEP_MAX = 40;
-for (const run of SWEEP) {
+for (const run of process.env.SIDE_ONLY ? [] : SWEEP) {
   const label = `float sweep, ${run.key}`;
   const ctx = await launch({ name: "grid-live-sweep", width: 1280, height: 1000 });
   await closeWelcome(ctx);

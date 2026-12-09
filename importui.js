@@ -10,6 +10,14 @@
   }
 
   function createImporter(t, result) {
+    const SETTINGS = {
+      shorts: () => t("importSetShorts"),
+      movies: () => t("importSetMovies"),
+      mixes: () => t("importSetMixes"),
+      trending: () => t("importSetTrending"),
+      length: () => t("importSetLength"),
+      watched: () => t("importSetWatched"),
+    };
     async function run(text) {
       if (!String(text ?? "").trim()) return null;
       const res = await chrome.runtime.sendMessage({ type: "import", text }).catch(() => null);
@@ -18,10 +26,10 @@
     }
 
     async function runFile(file) {
-      const { IMPORT_MAX_CHARS, looksBinary } = globalThis.ShooLib;
+      const { IMPORT_MAX_CHARS, SAMPLE, looksBinary } = globalThis.ShooLib;
       if (file.size > IMPORT_MAX_CHARS) {
-        const mid = Math.floor(file.size / 2) - 4000;
-        const parts = await Promise.all([0, mid, file.size - 8000].map((at) => file.slice(at, at + 8000).text())).catch(() => ["\u0000"]);
+        const mid = Math.floor(file.size / 2 - SAMPLE / 2);
+        const parts = await Promise.all([0, mid, file.size - SAMPLE].map((at) => file.slice(at, at + SAMPLE).text())).catch(() => ["\u0000"]);
         if (parts.some((part) => looksBinary(part))) return render({ format: "unknown", found: 0 });
         if (file.size > IMPORT_MAX_CHARS * 4) return render({ format: "too-big", found: 0 });
       }
@@ -37,6 +45,7 @@
       }
       return numbers.format(v);
     };
+    const KNOWN = new Set(["shoo", "blocktube", "channelblocker", "channelblocker-old"]);
     const taken = (res) => Boolean(res && res.format !== "too-big" && res.found);
 
     function render(res) {
@@ -48,11 +57,13 @@
         result.replaceChildren(el("p", {}, t("importTooBig")));
         return;
       }
-      if (!res.found) {
+      if (!res.found && !KNOWN.has(res.format)) {
         result.replaceChildren(el("p", {}, t("importNothing")));
         return;
       }
-      const lines = [el("p", { class: "import-added" }, t("importResult", n(res.added.channels), n(res.added.words)))];
+      const lines = [el("p", {}, res.found ? t("importResult", n(res.added.channels), n(res.added.words)) : t("importNothingToAdd"))];
+      const settings = (res.skipped.settings || []).map((s) => SETTINGS[s]?.()).filter(Boolean);
+      if (settings.length) lines.push(el("p", { class: "muted" }, t("importSkippedSettings", settings.join(", "))));
       if (res.skipped.patterns) lines.push(el("p", { class: "muted" }, t("importSkippedPatterns", n(res.skipped.patterns))));
       if (res.skipped.other) lines.push(el("p", { class: "muted" }, t("importSkippedOther", n(res.skipped.other))));
       if (res.idOnly) lines.push(el("p", { class: "muted" }, t("importIdOnly", n(res.idOnly))));
@@ -74,7 +85,7 @@
         input.value = "";
       } });
       const btn = el("button", { type: "button", class: "secondary", onclick: () => input.click() }, label);
-      return el("span", { class: "file" }, btn, input);
+      return el("span", {}, btn, input);
     }
 
     function dropOn(zone) {

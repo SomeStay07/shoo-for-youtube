@@ -19,6 +19,22 @@ test("BlockTube backup: UC ids with names from context-menu comments, names, pla
   assert.deepEqual(p.words, ["reaction", "10 hours"]);
   assert.equal(p.skipped.patterns, 2, "/ai\\s*story/i in names and /\\bai\\b/i in titles");
   assert.equal(p.skipped.other, 1, "one video id; the default JS filter returns false and is not counted");
+  assert.deepEqual(p.skipped.settings, ["shorts"], "the 'hide Shorts' setting is on; the empty length filter is not");
+});
+
+test("BlockTube settings Shoo doesn't have are listed by name when they were on, never counted as entries: video length, % watched, hide Shorts / movies / mixes / trending", () => {
+  const bt = (filterData, options) => L.parseImport(JSON.stringify({ filterData: { channelId: [], title: [], ...filterData }, options }));
+  const off = { trending: false, shorts: false, movies: false, mixes: false, autoplay: true, suggestions_only: false, vidLength_type: "block", percent_watched_hide: null, block_message: "" };
+  const settings = (p) => [p.skipped.settings, p.skipped.other];
+  assert.deepEqual(settings(bt({ vidLength: [null, null] }, off)), [[], 0], "defaults: nothing on");
+  assert.deepEqual(settings(bt({}, undefined)), [[], 0], "an old backup without options");
+  assert.deepEqual(settings(bt({ vidLength: [60, null] }, off)), [["length"], 0], "a minimum length");
+  assert.deepEqual(settings(bt({ vidLength: [null, 3600] }, { ...off, vidLength_type: "allow" })), [["length"], 0], "a maximum length, 'allow' mode: one length setting");
+  assert.deepEqual(settings(bt({ vidLength: [null, null] }, { ...off, vidLength_type: "allow" })), [[], 0], "the mode alone, without a length, filters nothing");
+  assert.deepEqual(settings(bt({}, { ...off, percent_watched_hide: 90 })), [["watched"], 0], "hide watched videos");
+  assert.deepEqual(settings(bt({ vidLength: [60, 600] }, { ...off, percent_watched_hide: 50, trending: true, mixes: true, movies: true, shorts: true })), [["shorts", "movies", "mixes", "trending", "length", "watched"], 0], "all six, in one fixed order");
+  assert.deepEqual(settings(bt({}, { ...off, autoplay: false, suggestions_only: true, block_message: "x" })), [[], 0], "settings about how BlockTube behaves hide nothing and are not listed");
+  for (const text of ["@a\n@b", '{"blockedChannels": ["A"], "version": "1"}', "x".repeat(5_000_001)]) assert.deepEqual(L.parseImport(text).skipped.settings, [], "every format reports an empty list");
 });
 
 test("Channel Blocker 1.0 .save: display names, a typed @handle read as a handle, plain title words", () => {

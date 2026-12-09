@@ -40,7 +40,7 @@ const OPS = {
 };
 
 const PAGE_OPS = {
-  editWord: (m) => mutate((l) => ({ list: L.editWord(l, m.from, m.to) })).then(() => true),
+  editWord: (m) => mutate((l) => ({ list: L.editWord(l, m.from, m.to) })).then((r) => ({ changed: JSON.stringify(r.list) !== JSON.stringify(L.readList(r.raw)) })),
   import: (m) =>
     mutate((l) => {
       const parsed = L.parseImport(String(m.text ?? ""));

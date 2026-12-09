@@ -98,7 +98,16 @@ for (let i = 0; i < RUNS; i++) {
         });
     }, channels.map((c) => c.handle));
   if (hs.badge === "!") console.log("LEAK", JSON.stringify(await dump()).slice(0, 2000));
-  const watch = await page.evaluate(() => document.querySelector("ytd-search a#thumbnail[href^='/watch']:not([href*='list='])")?.getAttribute("href"));
+  const watch = await page.evaluate(() => {
+    const ok = (a) => a && !a.closest("ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer");
+    const thumb = [...document.querySelectorAll("ytd-search a#thumbnail[href^='/watch']:not([href*='list='])")].find(ok);
+    const lockup = [...document.querySelectorAll("ytd-search yt-lockup-view-model a[href^='/watch']:not([href*='list='])")].find(ok);
+    return (thumb || lockup)?.getAttribute("href") ?? null;
+  });
+  if (!watch) {
+    runs.push({ q, search: hs.entry?.missing ?? null, watch: null, error: "no video link on the results page (neither a#thumbnail nor a lockup)" });
+    continue;
+  }
   await page.goto(`https://www.youtube.com${watch.split("&")[0]}`, { waitUntil: "domcontentloaded" });
   await consent(page);
   await sleep(WAIT);

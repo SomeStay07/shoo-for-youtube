@@ -36,7 +36,7 @@ async function renderHealth(tab) {
     node.hidden = true;
     return;
   }
-  const names = entry.missing.map((s) => t(SURFACE_KEYS[s] || "surfaceSearch"));
+  const names = entry.missing.map((s) => t(SURFACE_KEYS[s]));
   const kids = [el("p", {}, t("popupBroken", new Intl.ListFormat(LANG).format(names)))];
   const links = [];
   if (report) links.push(el("a", { id: "reportHere", href: report, target: "_blank", rel: "noopener" }, t("report")));
