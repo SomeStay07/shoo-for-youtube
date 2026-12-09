@@ -1,0 +1,367 @@
+(() => {
+  const L = globalThis.ShooLib;
+  if (!L || !L.FEATURES.shortsSkip || window.top !== window) return;
+  const translate = L.translator(chrome.i18n);
+  const t = (key, ...subs) => {
+    try {
+      return translate(key, ...subs);
+    } catch {
+      return "";
+    }
+  };
+  const alive = () => {
+    try {
+      return Boolean(chrome.runtime?.id);
+    } catch {
+      return false;
+    }
+  };
+  const S = L.SHORTS;
+  const root = document.documentElement;
+  const docPath = location.pathname;
+  const NEXT = "ytd-shorts #navigation-button-down button";
+  const OVERLAY = "ytd-shorts #reel-overlay-container";
+  const BAR = `${OVERLAY} yt-reel-channel-bar-view-model a[href]`;
+  const PANEL = "ytd-shorts ytd-video-description-header-renderer #channel-info a[href]";
+  const ADS = ["ytd-ad-slot-renderer", "ytd-in-feed-ad-layout-renderer", "reels-ad-metadata-view-model", "yt-ad-metadata-shape", "ad-avatar-view-model", "ad-badge-view-model", "ad-button-view-model"].map((tag) => `${OVERLAY} ${tag}`).join(", ");
+  const ACTIONS = `${OVERLAY} reel-action-bar-view-model`;
+  const NAV = "ytd-shorts #navigation-button-up, ytd-shorts #navigation-button-down";
+  const GUIDE = "ytd-mini-guide-renderer, tp-yt-app-drawer #guide-content";
+  const HOLD_MS = { first: 6000, short: 4000, stopped: 8000 };
+  const MARK = "";
+
+  const stats = { calls: 0, ms: 0, maxMs: 0 };
+  let depth = 0;
+  function timed(fn) {
+    return function (...args) {
+      if (depth) return fn.apply(this, args);
+      depth++;
+      const t0 = performance.now();
+      try {
+        return fn.apply(this, args);
+      } finally {
+        depth--;
+        const dt = performance.now() - t0;
+        stats.calls++;
+        stats.ms += dt;
+        if (dt > stats.maxMs) stats.maxMs = dt;
+      }
+    };
+  }
+
+  let matcher = L.shortsMatcher(null);
+  let visit = null;
+  let cur = null;
+  let carry = 0;
+  let epoch = 0;
+  let navAt = -Infinity;
+  let navPanel = null;
+  let click = null;
+  let firstVisit = true;
+  let observing = null;
+  let lastPath = location.pathname;
+  let urlTimer = 0;
+  let urlUntil = 0;
+  let healthy = true;
+  let barEver = false;
+  const stamps = new WeakMap();
+  const log = [];
+
+  const keyOf = (c) => (c?.handle ? `h:${L.normHandle(c.handle)}` : c?.id ? `i:${c.id}` : null);
+  const hrefKey = (href) => keyOf(href ? L.parseChannelHref(href) : null);
+  const panelHref = () => document.querySelector(PANEL)?.getAttribute("href") || null;
+  const labelOf = (c) => c?.handle || c?.id || "";
+  const onShorts = () => location.pathname.startsWith("/shorts");
+
+  function note(entry) {
+    log.push(entry);
+    if (log.length > 40) log.shift();
+  }
+
+  function stampBar() {
+    const bar = document.querySelector(BAR);
+    if (bar && !stamps.has(bar)) stamps.set(bar, epoch);
+    if (bar) barEver = true;
+    return bar;
+  }
+
+  const onMutations = timed(() => {
+    if (observing === root && document.querySelector("ytd-shorts")) attach();
+    sweep();
+  });
+  const observer = new MutationObserver(onMutations);
+
+  function attach() {
+    if (!alive()) return stop();
+    if (!onShorts()) {
+      if (observing) {
+        observer.disconnect();
+        observing = null;
+      }
+      return;
+    }
+    const target = document.querySelector("ytd-shorts") || root;
+    if (observing === target) return;
+    observer.disconnect();
+    observer.observe(target, target === root ? { childList: true, subtree: true } : { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+    observing = target;
+  }
+
+  function stop() {
+    observer.disconnect();
+    observing = null;
+    toast?.remove();
+    toast = null;
+    visit = null;
+    cur = null;
+  }
+
+  function leave() {
+    if (visit) carry = visit.misses;
+    visit = null;
+    cur = null;
+    clearTimeout(hideTimer);
+    toast?.remove();
+    toast = null;
+  }
+
+  function sweep() {
+    if (!alive()) return stop();
+    const path = location.pathname;
+    if (path !== lastPath) {
+      lastPath = path;
+      attach();
+    }
+    if (!onShorts()) {
+      if (visit) leave();
+      return;
+    }
+    const id = L.shortsId(path);
+    if (!id) return startWatch();
+    const now = performance.now();
+    if (!cur || cur.id !== id) open(id, now);
+    read(now);
+  }
+  const tick = timed(sweep);
+
+  function startVisit(id, now) {
+    const a = L.shortsArrival({ now, click, docPath: firstVisit ? docPath : "" });
+    firstVisit = false;
+    visit = L.shortsVisit({ picked: a.picked === "first" ? id : a.picked, fromChannel: a.fromChannel, misses: carry });
+  }
+
+  function open(id, now) {
+    const fromNav = navAt > (cur?.t0 ?? -Infinity) && now - navAt < 3000;
+    if (!fromNav) {
+      stampBar();
+      epoch++;
+    }
+    if (!visit) startVisit(id, now);
+    if (!healthy) report("bad");
+    const picked = id === visit.picked || Boolean(click && L.shortsId(click.path) === id && now - click.at <= S.PICK_MS);
+    cur = { id, t0: now, epoch, barOk: fromNav || !barEver, panelBase: fromNav ? navPanel : panelHref(), panelAt: null, picked, matcher, decided: null, checking: false, skip: null, fired: false, left: false };
+    setTimeout(tick, S.FAST_MS + 5);
+    setTimeout(tick, S.DECIDE_MS + 5);
+  }
+
+  function read(now) {
+    const bar = stampBar();
+    if (!cur) return;
+    if (cur.decided) return crossCheck(bar);
+    if (cur.left) return;
+    const panel = panelHref();
+    const pk = hrefKey(panel);
+    if (cur.panelAt === null && pk && pk !== hrefKey(cur.panelBase)) cur.panelAt = now;
+    const r = L.reelChannel({ now, since: cur.t0, panelBase: cur.panelBase, panel, panelAt: cur.panelAt, bar: bar?.getAttribute("href") || null, barFresh: cur.barOk && Boolean(bar) && stamps.get(bar) === cur.epoch, ad: Boolean(document.querySelector(ADS)) });
+    if (r.state !== "wait") decide(r, now);
+  }
+
+  function decide(r, now) {
+    const p = cur;
+    p.decided = r;
+    const channel = r.state === "known" ? r.channel : null;
+    const s = L.shortsStep(visit, { id: p.id, channel, ad: r.state === "none" && r.ad, picked: p.picked }, p.matcher);
+    visit = s.visit;
+    note({ id: p.id, ch: labelOf(channel) || null, via: r.via || (r.ad ? "ad" : "none"), ms: Math.round(now - p.t0), act: s.act, why: s.why });
+    if (s.health) report(s.health);
+    p.checking = r.via === "panel";
+    if (s.act === "skip") {
+      p.skip = { notice: s.notice, label: labelOf(channel) };
+      setTimeout(timed(() => fire(p)), S.FIRE_MS);
+    } else if (s.notice === "stopped") notify("stopped", "");
+  }
+
+  function crossCheck(bar) {
+    if (!cur.checking || !bar || stamps.get(bar) !== cur.epoch) return;
+    cur.checking = false;
+    const agree = hrefKey(bar.getAttribute("href")) === keyOf(cur.decided.channel);
+    const s = L.shortsCheck(visit, agree);
+    visit = s.visit;
+    if (!agree) note({ id: cur.id, mismatch: bar.getAttribute("href") });
+    if (s.health) report(s.health);
+  }
+
+  function fire(p) {
+    if (!p.skip || p.fired) return;
+    const channel = p.decided.channel;
+    const verdict = L.shortsFire(p, { urlId: L.shortsId(location.pathname), listed: Boolean(L.reelListed(matcher, channel) && L.reelListed(p.matcher, channel)), alive: alive(), hidden: document.hidden, clicked: p.fired });
+    if (verdict === "hidden") return;
+    if (verdict !== "click") {
+      note({ id: p.id, drop: verdict });
+      p.skip = null;
+      return;
+    }
+    const next = document.querySelector(NEXT);
+    if (next) next.click();
+    p.fired = true;
+    note({ id: p.id, clicked: Boolean(next), ms: Math.round(performance.now() - p.t0) });
+    if (next) notify(p.skip.notice, p.skip.label);
+  }
+
+  function report(state) {
+    const bad = state === "bad";
+    if (!bad && healthy) return;
+    healthy = !bad;
+    try {
+      chrome.runtime.sendMessage({ type: "health", page: "shorts", missing: bad ? ["shorts"] : [] }).catch(() => {});
+    } catch {}
+  }
+
+  function glyph() {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    const circle = document.createElementNS(NS, "circle");
+    for (const [k, v] of Object.entries({ cx: "8", cy: "8", r: "6.25", fill: "none", stroke: "currentColor", "stroke-width": "1.5" })) circle.setAttribute(k, v);
+    const path = document.createElementNS(NS, "path");
+    for (const [k, v] of Object.entries({ d: "M3.6 3.6l8.8 8.8", stroke: "currentColor", "stroke-width": "1.5" })) path.setAttribute(k, v);
+    svg.append(circle, path);
+    return svg;
+  }
+
+  let toast = null;
+  let hideTimer = 0;
+  let hideAt = 0;
+  const hide = timed(() => toast?.classList.remove("shoo-on"));
+  const holdOn = timed(() => clearTimeout(hideTimer));
+  const holdOff = timed(() => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, Math.max(1500, hideAt - performance.now()));
+  });
+
+  const rectOf = (sel) => {
+    const r = document.querySelector(sel)?.getBoundingClientRect();
+    return r && r.width && r.height ? r : null;
+  };
+
+  function place(node, kind) {
+    const reel = rectOf(OVERLAY);
+    const vw = root.clientWidth || innerWidth;
+    node.classList.remove("shoo-in-reel", "shoo-long");
+    for (const p of ["left", "right", "top", "--shoo-room"]) node.style.removeProperty(p);
+    if (!reel) {
+      node.style.left = "24px";
+      return "side";
+    }
+    const acts = rectOf(ACTIONS);
+    const right = Math.max(reel.right, acts?.right ?? 0);
+    const navs = [...document.querySelectorAll(NAV)].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.left >= right);
+    const navLeft = navs.length ? Math.min(...navs.map((r) => r.left)) : vw;
+    const guides = [...document.querySelectorAll(GUIDE)].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.right <= reel.left);
+    const guideRight = guides.length ? Math.max(...guides.map((r) => r.right)) : 0;
+    const leftRoom = reel.left - guideRight - 48;
+    const rightRoom = navLeft - right - 48;
+    if (Math.max(leftRoom, rightRoom) >= 200) {
+      if (leftRoom >= rightRoom) node.style.left = `${Math.round(guideRight + 24)}px`;
+      else node.style.right = `${Math.round(vw - navLeft + 24)}px`;
+      node.style.setProperty("--shoo-room", `${Math.floor(Math.max(leftRoom, rightRoom))}px`);
+      return "side";
+    }
+    node.classList.add("shoo-in-reel");
+    if (kind === "stopped") node.classList.add("shoo-long");
+    node.style.left = `${Math.round(reel.left + reel.width / 2)}px`;
+    node.style.top = `${Math.round(reel.top + 64)}px`;
+    node.style.setProperty("--shoo-room", `${Math.floor(Math.max(0, reel.width - 24))}px`);
+    return "reel";
+  }
+
+  function notify(kind, label) {
+    if (!visit || document.hidden) return;
+    if (!toast || !toast.isConnected) {
+      toast = document.createElement("div");
+      toast.className = "shoo-toast";
+      toast.setAttribute("role", "status");
+      toast.setAttribute("aria-live", "polite");
+      toast.addEventListener("pointerenter", holdOn);
+      toast.addEventListener("pointerleave", holdOff);
+      (document.body || root).append(toast);
+    }
+    const spot = place(toast, kind);
+    const message = kind === "stopped" ? t("shortsStopped") : kind === "first" && spot === "side" ? t("shortSkippedFirst", MARK) : t("shortSkippedShort", MARK);
+    const [before = "", after = ""] = message.split(MARK);
+    const text = document.createElement("span");
+    if (kind === "stopped") text.textContent = before;
+    else text.append(before, Object.assign(document.createElement("b"), { textContent: label }), after);
+    toast.replaceChildren(glyph(), text);
+    toast.dataset.kind = kind;
+    toast.classList.add("shoo-on");
+    clearTimeout(hideTimer);
+    hideAt = performance.now() + HOLD_MS[kind];
+    hideTimer = setTimeout(hide, HOLD_MS[kind]);
+  }
+
+  const watchUrl = timed(() => {
+    clearTimeout(urlTimer);
+    if (location.pathname !== lastPath) sweep();
+    if (performance.now() < urlUntil) urlTimer = setTimeout(watchUrl, 20);
+  });
+  function startWatch() {
+    const was = urlUntil > performance.now();
+    urlUntil = performance.now() + 3000;
+    if (!was) watchUrl();
+  }
+
+  document.addEventListener("yt-navigate-start", timed(() => {
+    if (!alive()) return stop();
+    stampBar();
+    navPanel = panelHref();
+    epoch++;
+    navAt = performance.now();
+    if (cur && !cur.decided) cur.left = true;
+    startWatch();
+  }));
+  document.addEventListener("yt-navigate-finish", timed(() => {
+    attach();
+    startWatch();
+  }));
+  window.addEventListener("popstate", timed(() => {
+    sweep();
+    startWatch();
+  }));
+  document.addEventListener("click", timed((e) => {
+    if (!e.isTrusted) return;
+    const a = e.target?.closest?.("a[href]");
+    if (!a) return;
+    let u;
+    try {
+      u = new URL(a.getAttribute("href"), location.href);
+    } catch {
+      return;
+    }
+    if (u.origin === location.origin) click = { path: u.pathname, from: location.pathname, at: performance.now() };
+  }), true);
+  document.addEventListener("visibilitychange", timed(() => {
+    if (document.hidden) return;
+    if (cur?.skip && !cur.fired) fire(cur);
+    sweep();
+  }));
+  chrome.storage.local.get("list").then(timed(({ list }) => (matcher = L.shortsMatcher(list))), () => {});
+  chrome.storage.onChanged.addListener(timed((changes, area) => {
+    if (area === "local" && changes.list) matcher = L.shortsMatcher(changes.list.newValue);
+  }));
+  document.addEventListener("shoo:stats", timed((e) => { if (typeof e.detail === "string" && e.detail.startsWith("notice:")) { visit = visit || L.shortsVisit(); notify(e.detail.slice(7), "@shoodemo"); } root.setAttribute("data-shoo-shorts", JSON.stringify({ ...stats, observing: observing ? observing.localName : null, epoch, visit, log })); }));
+
+  attach();
+  if (onShorts() && !L.shortsId(location.pathname)) startWatch();
+})();

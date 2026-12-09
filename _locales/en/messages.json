@@ -143,6 +143,31 @@
   "surfaceSidebar": {
     "message": "next to the player"
   },
+  "surfaceShorts": {
+    "message": "in the Shorts feed"
+  },
+  "surfaceComments": {
+    "message": "in comments under videos"
+  },
+  "shortSkippedFirst": {
+    "message": "Shoo skipped a Short from $CHANNEL$ on your list. Scroll up to watch it.",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortSkippedShort": {
+    "message": "Shoo skipped $CHANNEL$",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortsStopped": {
+    "message": "Shoo stopped skipping after 3 Shorts in a row from your list, so the feed doesn't keep jumping. It starts again after a Short from a channel not on your list, or when you go back to Shorts."
+  },
   "report": {
     "message": "Report a problem"
   },

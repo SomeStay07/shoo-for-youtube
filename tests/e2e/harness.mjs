@@ -21,7 +21,7 @@ function resolveChrome() {
   throw new Error(`Chrome for Testing not found under ${base}; set CHROME=<path>`);
 }
 
-const SOURCES = ["manifest.json", "lib.js", "content.js", "background.js", "block.css", "popup.html", "popup.css", "popup.js", "welcome.html", "welcome.js", "list.html", "list.js", "importui.js", "pages.css", "_locales"];
+const SOURCES = ["manifest.json", "lib.js", "content.js", "shorts.js", "background.js", "block.css", "shorts.css", "popup.html", "popup.css", "popup.js", "welcome.html", "welcome.js", "list.html", "list.js", "importui.js", "pages.css", "_locales"];
 
 function listFiles(dir, rel = "") {
   const full = join(dir, rel);
@@ -32,7 +32,7 @@ function listFiles(dir, rel = "") {
 
 export function distStale(ext = join(ROOT, "dist/chrome")) {
   const hash = (p, shipped = false) => createHash("sha256").update(shipped ? stripTestHooks(readFileSync(p, "utf8")) : readFileSync(p)).digest("hex");
-  return SOURCES.flatMap((f) => listFiles(ROOT, f)).filter((rel) => !existsSync(join(ext, rel)) || (rel !== "manifest.json" && hash(join(ROOT, rel), rel === "content.js") !== hash(join(ext, rel))));
+  return SOURCES.flatMap((f) => listFiles(ROOT, f)).filter((rel) => !existsSync(join(ext, rel)) || (rel !== "manifest.json" && hash(join(ROOT, rel), rel === "content.js" || rel === "shorts.js") !== hash(join(ext, rel))));
 }
 
 export function reporter(name) {

@@ -7,7 +7,8 @@ import { TEST_HOOK, stripTestHooks } from "./ship.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = process.env.DIST || join(ROOT, "dist");
 const TEST_HOOKS = process.env.SHOO_TEST_HOOKS === "1";
-export const FILES = ["manifest.json", "lib.js", "content.js", "background.js", "block.css", "popup.html", "popup.css", "popup.js", "welcome.html", "welcome.js", "list.html", "list.js", "importui.js", "pages.css", "icons", "_locales"];
+export const FILES = ["manifest.json", "lib.js", "content.js", "shorts.js", "background.js", "block.css", "shorts.css", "popup.html", "popup.css", "popup.js", "welcome.html", "welcome.js", "list.html", "list.js", "importui.js", "pages.css", "icons", "_locales"];
+export const HOOKED = ["content.js", "shorts.js"];
 const SKIP = new Set([".DS_Store", "icon-1024.png", "shoo-mark.svg"]);
 
 const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8"));
@@ -40,7 +41,7 @@ for (const file of existsSync(DIST) ? readdirSync(DIST).filter((f) => /^shoo-chr
 mkdirSync(out, { recursive: true });
 for (const file of FILES) cpSync(join(ROOT, file), join(out, file), { recursive: true, filter: (src) => !SKIP.has(basename(src)) });
 writeFileSync(join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-if (!TEST_HOOKS) writeFileSync(join(out, "content.js"), stripTestHooks(readFileSync(join(ROOT, "content.js"), "utf8")));
+if (!TEST_HOOKS) for (const file of HOOKED) writeFileSync(join(out, file), stripTestHooks(readFileSync(join(ROOT, file), "utf8")));
 const hooked = readdirSync(out).filter((f) => f.endsWith(".js") && readFileSync(join(out, f), "utf8").includes(TEST_HOOK));
 if (!TEST_HOOKS && hooked.length) throw new Error(`test hook left in the package: ${hooked.join(", ")}`);
 if (TEST_HOOKS && !hooked.length) throw new Error("SHOO_TEST_HOOKS=1 but the test hook is missing");

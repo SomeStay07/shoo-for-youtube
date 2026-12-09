@@ -2,7 +2,7 @@ const L = globalThis.ShooLib;
 const t = L.translator(chrome.i18n);
 const LANG = chrome.i18n.getUILanguage();
 const $ = (id) => document.getElementById(id);
-const SURFACE_KEYS = { search: "surfaceSearch", subs: "surfaceSubs", home: "surfaceHome", sidebar: "surfaceSidebar" };
+const SURFACE_KEYS = { search: "surfaceSearch", subs: "surfaceSubs", home: "surfaceHome", sidebar: "surfaceSidebar", shorts: "surfaceShorts", comments: "surfaceComments" };
 
 function el(tag, attrs = {}, ...kids) {
   const node = document.createElement(tag);
@@ -66,7 +66,7 @@ async function renderHere(tab, list) {
     return;
   }
   if (!res.count) {
-    if (list.channels.length || list.words.length) node.append(el("p", { id: "nothing", class: "muted" }, t("popupNothingHere")));
+    if ((list.channels.length || list.words.length) && !/^https:\/\/www\.youtube\.com\/shorts(?:[/?#]|$)/.test(tab.url)) node.append(el("p", { id: "nothing", class: "muted" }, t("popupNothingHere")));
     return;
   }
   node.append(

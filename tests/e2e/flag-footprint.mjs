@@ -6,7 +6,7 @@ export const FOOTPRINT = {
   marks: { ui: [], observers: { ...none } },
   comments: { ui: [], observers: { ...none } },
   commentButton: { ui: [], observers: { ...none } },
-  shortsSkip: { ui: [], observers: { ...none } },
+  shortsSkip: { ui: [".shoo-toast"], observers: { ...none, MutationObserver: 1 } },
 };
 
 export function expectedObservers(features) {

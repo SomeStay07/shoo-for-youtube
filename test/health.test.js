@@ -29,8 +29,10 @@ test("no identity: a surface with cards but no channel link or name row on any o
   assert.deepEqual(L.identityMissing({ home: { cards: 30, identified: 1 } }), []);
 });
 
-test("health names map to the four surfaces the popup can name", () => {
-  assert.deepEqual(L.SURFACES, ["search", "subs", "home", "sidebar"]);
+test("health names map to the surfaces the popup can name: the four card surfaces, plus shorts and comments only with their flags on", () => {
+  assert.deepEqual(L.SURFACES, ["search", "subs", "home", "sidebar", ...(L.FEATURES.shortsSkip ? ["shorts"] : []), ...(L.FEATURES.comments ? ["comments"] : [])]);
+  const keys = require("node:fs").readFileSync(require("node:path").join(__dirname, "../popup.js"), "utf8");
+  for (const s of L.surfacesFor({ shortsSkip: true, comments: true })) assert.match(keys, new RegExp(`\\b${s}: "surface\\w+"`), `popup names ${s}`);
 });
 
 test("the report link stays hidden while the feedback form does not exist", () => {
