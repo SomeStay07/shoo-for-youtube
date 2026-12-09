@@ -16,12 +16,19 @@ const kinds = (body) => [...body.matchAll(/^    (\w+): \{$/gm)].map((k) => k[1])
 
 test("'Show hidden on this page' reads one table by kind: each kind carries its reason text, its key, its action and its removal with Undo", () => {
   const body = table();
-  assert.deepEqual(kinds(body), ["channel", "word"]);
+  assert.deepEqual(kinds(body), ["channel", "word", "comment"]);
   for (const kind of kinds(body)) {
     const part = new RegExp(`^    ${kind}: \\{\\n([\\s\\S]*?)^    \\},?$`, "m").exec(body)[1];
-    for (const field of [/^      text: /m, /^      id: /m, /^      action: "(\w+)",$/m, /^      remove\(v\) \{$/m, /undo: \{ next: /]) assert.match(part, field, `${kind} ${field}`);
+    const remove = kind === "comment" ? /^      remove: \(v\) => REVEAL\.channel\.remove\(v\),$/m : /^      remove\(v\) \{$/m;
+    for (const field of [/^      text: /m, /^      id: /m, /^      action: "(\w+)",$/m, remove, kind === "comment" ? /./ : /undo: \{ next: /]) assert.match(part, field, `${kind} ${field}`);
     assert.ok(en[/^      action: "(\w+)",$/m.exec(part)[1]], `${kind} action string exists`);
   }
+});
+
+test("a hidden comment reveals like a channel's card: same reason, same 'Stop hiding this channel', same removal with Undo (C1.4)", () => {
+  const part = /^    comment: \{\n([\s\S]*?)^    \},?$/m.exec(table())[1];
+  assert.match(part, /text: \(v\) => t\("reasonChannel", labelOf\(v\.entry\)\)/);
+  assert.match(part, /action: "unhideChannel"/);
 });
 
 test("the reveal code dispatches by kind through the table, with no per-kind branches left", () => {
