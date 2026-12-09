@@ -16,10 +16,10 @@ const shipped = BUILD_FILES.flatMap(jsUnder);
 const onYouTube = new Set(manifest.content_scripts.flatMap((c) => c.js || []));
 
 const NETWORK_AND_PAGE_DATA = [/\bfetch\s*\(/, /XMLHttpRequest/, /ytInitialData/, /__data\b/, /\bworld\s*:\s*["']MAIN/, /["']MAIN["']/, /\bsendBeacon\b/, /\bWebSocket\b/, /\bEventSource\b/, /\beval\s*\(/, /new Function\b/, /chrome\.scripting/, /\.polymer\b|\.__dataHost|\binst\.data\b/, /innerHTML|outerHTML\s*=|insertAdjacentHTML|document\.write/];
-const PLAYER = [/\.pause\s*\(/, /\.play\s*\(/, /\.muted\s*=(?!=)/, /\.volume\s*=(?!=)/, /\.currentTime\s*=(?!=)/, /\.playbackRate\s*=(?!=)/, /\bplayVideo\b/, /\bpauseVideo\b/, /\bseekTo\b/, /\bgetPlayerState\b/, /\b(?:mute|unMute)\s*\(/, /movie_player\s*\./, /dispatchEvent\s*\(\s*new\s+KeyboardEvent/, /new\s+(?:Keyboard|Mouse|Pointer)Event\b/];
-const SHORTS_SCROLL = [/\.scrollBy\s*\(/, /\.scrollTo\s*\(/, /scrollIntoView/, /\.scrollTop\s*=(?!=)/];
+const PLAYER = [/\.(?:pause|play)\s*(?:\?\.)?\s*\(/, /\.muted\s*=(?!=)/, /\.volume\s*=(?!=)/, /\.currentTime\s*=(?!=)/, /\.playbackRate\s*=(?!=)/, /\bplayVideo\b/, /\bpauseVideo\b/, /\bseekTo\b/, /\bgetPlayerState\b/, /\b(?:mute|unMute)\s*\(/, /movie_player\s*\./, /dispatchEvent\s*\(\s*new\s+KeyboardEvent/, /new\s+(?:Keyboard|Mouse|Pointer|Wheel|Touch)Event\b/];
+const SHORTS_SCROLL = [/\.scrollBy\s*\(/, /\.scrollTo\s*\(/, /\.scroll\s*\(/, /scrollIntoView/, /\.scrollTop\s*[-+*/]?=(?!=)/, /dispatchEvent\s*\(\s*new\s+(?:Custom)?Event\b/];
 const CLICKS = { "list.js": ["a.click()"], "importui.js": ["input.click()"], "shorts.js": [] };
-const CLICK = /[\w$\])]*\.click\s*\([^)]*\)/g;
+const CLICK = /[\w$\])]*\.click\s*(?:\?\.)?\s*\([^)]*\)/g;
 
 function banViolations(file, text, clicks = CLICKS) {
   const out = [];
@@ -56,7 +56,7 @@ test("the shipped JS list comes from scripts/build.mjs FILES and covers every sc
 test("shipped JS makes no network requests, never reads YouTube's page data, never drives the player, and clicks only allowlisted elements", (t) => {
   t.diagnostic(`network/page data: ${NETWORK_AND_PAGE_DATA.join(" ")}`);
   t.diagnostic(`player (every file): ${PLAYER.join(" ")}`);
-  t.diagnostic(`scroll (shorts.js): ${SHORTS_SCROLL.join(" ")}`);
+  t.diagnostic(`scroll and synthetic events (shorts.js): ${SHORTS_SCROLL.join(" ")}`);
   t.diagnostic(`.click( allowlist: ${JSON.stringify(CLICKS)}`);
   for (const file of shipped) assert.deepEqual(banViolations(file, fs.readFileSync(path.join(root, file), "utf8")), []);
 });
@@ -73,6 +73,17 @@ test("the ban checker catches each red example and passes look-alikes", () => {
     ["shorts.js", "window.scrollBy(0, innerHeight)"],
     ["shorts.js", "reel.scrollIntoView()"],
     ["list.js", "a.click(); b.click();"],
+    ["content.js", "video.pause?.();"],
+    ["content.js", "video.play ?.()"],
+    ["content.js", "el.dispatchEvent(new WheelEvent('wheel', { deltaY: 900 }))"],
+    ["content.js", "el.dispatchEvent(new TouchEvent('touchstart'))"],
+    ["content.js", "card.click?.();"],
+    ["shorts.js", "feed.scrollTop += innerHeight;"],
+    ["shorts.js", "feed.scrollTop -= 10;"],
+    ["shorts.js", "window.scroll(0, innerHeight)"],
+    ["shorts.js", "feed.scroll({ top: 900 })"],
+    ["shorts.js", 'next.dispatchEvent(new Event("click", { bubbles: true }))'],
+    ["shorts.js", 'reel.dispatchEvent(new CustomEvent("yt-navigate"))'],
   ];
   for (const [file, text] of red) assert.notDeepEqual(banViolations(file, text), [], `${file}: ${text}`);
   const withNext = { ...CLICKS, "shorts.js": ["next.click()"] };
