@@ -172,7 +172,11 @@ function channelRows(entries, kind, q) {
         const r = kind.removed.get(key);
         if (!r) return;
         kind.removed.delete(key);
-        await send({ type: kind.restore, entry: r.entry, index: r.index });
+        const res = await send({ type: kind.restore, entry: r.entry, index: r.index });
+        if (res === null || res === undefined) {
+          kind.removed.set(key, r);
+          $("result").replaceChildren(el("p", {}, t("cardNotSaved")));
+        }
         render();
       }, `${kind.id}${key}`));
     } else rows.push(channelRow(it.e, kind));

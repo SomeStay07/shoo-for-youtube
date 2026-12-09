@@ -24,13 +24,13 @@ const OPS = {
   block: (m) =>
     mutate(m, (l) => {
       const r = L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now(), L.FEATURES);
-      return { ...r, moved: r.allowTaken?.length || 0 };
+      return { ...r, moved: { from: "allow", count: r.allowTaken?.length || 0 } };
     }).then((r) => ({ key: r.key, prev: r.prev, index: r.index, allowTaken: r.allowTaken ?? [] })),
   undoBlock: (m) => mutate(m, (l) => ({ list: L.undoBlock(l, m) })).then(() => true),
   allow: (m) =>
     mutate(m, (l) => {
       const r = L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now());
-      return { ...r, moved: r.blockTaken?.length || 0 };
+      return { ...r, moved: { from: "channels", count: r.blockTaken?.length || 0 } };
     }).then((r) => {
       const entry = r.key ? r.list.allow?.[r.index] : null;
       const still = entry ? L.matchSlot(L.compile(r.list), entry) : null;
@@ -42,7 +42,7 @@ const OPS = {
   restore: (m) =>
     mutate(m, (l) => {
       const r = L.restoreChannelTaken(l, m.entry, m.index);
-      return { list: r.list, moved: r.taken.length };
+      return { list: r.list, moved: { from: "allow", count: r.taken.length } };
     }).then(() => true),
   learnMany: (m) =>
     mutate(m, (l) => {

@@ -734,7 +734,11 @@
   const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"];
   const count = (v) => (Array.isArray(v) ? v.length : 0);
   const listSize = (list) => count(list?.channels) + count(list?.words) + count(list?.allow);
-  const shrinks = (op, before, next, moved = 0) => !SHRINK_OPS.includes(op) && listSize(next) < listSize(before) - (Number.isInteger(moved) && moved > 0 ? moved : 0);
+  function shrinks(op, before, next, moved = null) {
+    if (SHRINK_OPS.includes(op)) return false;
+    const room = (field) => (moved && moved.from === field && Number.isInteger(moved.count) && moved.count > 0 ? moved.count : 0);
+    return ["channels", "words", "allow"].some((field) => count(next?.[field]) < count(before?.[field]) - (field === "words" ? 0 : room(field)));
+  }
 
   function exportList(stored) {
     const list = readList(stored);

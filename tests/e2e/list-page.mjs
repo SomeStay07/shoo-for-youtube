@@ -318,6 +318,22 @@ if (FEATURES.allow) {
   const filteredAllow = await page.evaluate(() => document.querySelectorAll("#allow .row").length);
   await page.fill("#filter", "");
   check("the filter also narrows the section's rows", filteredAllow === 1, { filteredAllow });
+  const pre5 = await getList(ctx);
+  await page.click('#allow .row[data-key="h:shoolinked"] button');
+  await until(() => page.evaluate(() => document.querySelector("#allow .removed")?.textContent || null), Boolean, 3000);
+  await page.evaluate(() => {
+    const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+    window.__realSend = real;
+    chrome.runtime.sendMessage = (m) => (m?.type === "restoreAllow" ? Promise.resolve(null) : real(m));
+  });
+  await page.evaluate(() => (document.getElementById("result").textContent = ""));
+  await page.click("#allow .removed button");
+  const refused = await until(() => page.evaluate(() => ({ result: document.getElementById("result").textContent, row: Boolean(document.querySelector("#allow .removed button")) })), (v) => v.result, 3000);
+  check("hardening: when the background refuses an Undo on the list page, it says 'Not saved…' and the Undo row stays", refused.ok && refused.value.result === ctx.msg("cardNotSaved") && refused.value.row, refused.value);
+  await page.evaluate(() => (chrome.runtime.sendMessage = window.__realSend));
+  await page.click("#allow .removed button");
+  const back5 = await until(() => getList(ctx), (l) => JSON.stringify(l.allow) === JSON.stringify(pre5.allow), 3000);
+  check("…and the next Undo goes through", back5.ok, back5.value.allow?.map((c) => c.handle || c.id || c.name));
   const hp = await ctx.context.newPage();
   await hp.goto(`chrome-extension://${ctx.extId}/list.html#allowSection`);
   await hp.waitForFunction(() => document.body.dataset.ready === "1");

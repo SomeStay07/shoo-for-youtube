@@ -297,10 +297,10 @@ test("code r1 #3: a block wins on every Undo path; the both-lists state is never
   assert.equal(onBoth(L.undoBlock({ v: 1, channels: [e({ handle: "@z" }), e({ handle: "@k" })], words: [] }, { key: "h:k", allowTaken: [{ entry: e({ handle: "@z" }), index: 0 }] })), false, "undoBlock never restores a section entry whose channel is blocked meanwhile");
   const tampered = { v: 1, channels: [e({ handle: "@x", name: "X" })], words: [], allow: [e({ handle: "@x", name: "X" })] };
   const tb = L.addChannel(tampered, { handle: "@x", name: "X" }, "card", 4, ON);
-  assert.equal(L.shrinks("block", tampered, tb.list, tb.allowTaken.length), false, "a block of a channel stored on both lists is not refused (it declares the entry it moved)");
+  assert.equal(L.shrinks("block", tampered, tb.list, { from: "allow", count: tb.allowTaken.length }), false, "a block of a channel stored on both lists is not refused (it declares the entry it moved)");
   const ta = L.allowChannel(tampered, { handle: "@x", name: "X" }, "list", 4);
-  assert.equal(L.shrinks("allow", tampered, ta.list, ta.blockTaken.length), false, "nor an allow");
-  assert.equal(L.shrinks("allow", tampered, ta.list, 0), true, "undeclared, the same shrink is refused");
+  assert.equal(L.shrinks("allow", tampered, ta.list, { from: "channels", count: ta.blockTaken.length }), false, "nor an allow");
+  assert.equal(L.shrinks("allow", tampered, ta.list), true, "undeclared, the same shrink is refused");
   const bg = loadBackground({ lib: LIB_ON, list: tampered });
   assert.notEqual(await bg.send({ type: "block", slot: { handle: "@x", name: "X" }, source: "card" }, { id: "shoo-test", tab: { id: 1 } }), null);
   assert.deepEqual([bg.store.list.channels.length, bg.store.list.allow?.length ?? 0], [1, 0]);
@@ -403,4 +403,17 @@ test("strings that name the Channels list quote each locale's listChannels headi
     const m = JSON.parse(fs.readFileSync(path.join(root, "_locales", loc, "messages.json"), "utf8"));
     assert.ok(m.allowStillHidden?.message.includes(`"${m.listChannels.message}"`), `${loc}.allowStillHidden`);
   }
+});
+
+test("hardening: the shrink tolerance applies only to the op's declared source list; words never shrink (background harness)", async () => {
+  const start = { v: 1, channels: [e({ handle: "@dust", name: "Dust" })], words: ["keep"] };
+  const wordEater = { ...LIB_ON, allowChannel: (l, s, src, now) => { const r = L.allowChannel(l, s, src, now); return { ...r, list: { ...r.list, words: [] } }; } };
+  const a = loadBackground({ lib: wordEater, list: start });
+  assert.equal(await a.send({ type: "allow", slot: { name: "Dust" }, source: "list" }), null, "an allow that moves 1 channel but also drops a word is refused");
+  assert.deepEqual(a.store.list, start, "nothing written");
+  const allowEater = { ...LIB_ON, addChannel: (l, s, src, now, f) => { const r = L.addChannel(l, s, src, now, f); return { ...r, allowTaken: [{ entry: e({ handle: "@x" }), index: 0 }], list: { ...r.list, channels: [] } }; } };
+  const b = loadBackground({ lib: allowEater, list: { v: 1, channels: [e({ handle: "@k" })], words: [], allow: [e({ handle: "@x" })] } });
+  assert.equal(await b.send({ type: "block", slot: { handle: "@new" }, source: "card" }, tab), null, "a block may shrink only the section, never the Channels list");
+  assert.equal(L.shrinks("allow", { channels: [1, 2], words: [1], allow: [] }, { channels: [], words: [1], allow: [1] }, { from: "channels", count: 2 }), false);
+  assert.equal(L.shrinks("allow", { channels: [1, 2], words: [1], allow: [] }, { channels: [], words: [1], allow: [1] }, { from: "allow", count: 2 }), true, "declared on the wrong list");
 });
