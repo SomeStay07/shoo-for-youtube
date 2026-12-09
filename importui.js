@@ -69,7 +69,16 @@
       if (settings.length) lines.push(el("p", { class: "muted" }, t("importSkippedSettings", settings.join(", "))));
       if (res.skipped.patterns) lines.push(el("p", { class: "muted" }, t("importSkippedPatterns", n(res.skipped.patterns))));
       if (res.skipped.other) lines.push(el("p", { class: "muted" }, t("importSkippedOther", n(res.skipped.other))));
-      if (res.idOnly) lines.push(el("p", { class: "muted" }, t("importIdOnly", n(res.idOnly))));
+      const F = globalThis.ShooLib.FEATURES;
+      if (res.one === "handle") lines.push(el("p", { class: "muted" }, t("addedAsHandle")));
+      else if (res.one === "link") lines.push(el("p", { class: "muted" }, t("addedAsLink")));
+      else if (res.one === "name") {
+        const why = F.shortsSkip && F.comments ? t("addedAsNameShortsComments") : F.shortsSkip ? t("addedAsNameShorts") : F.comments ? t("addedAsNameComments") : "";
+        lines.push(el("p", { class: "muted" }, why ? `${t("addedAsName")} ${why}` : t("addedAsName")));
+      } else {
+        if (res.nameOnly) lines.push(el("p", { class: "muted" }, F.shortsSkip && F.comments ? t("importNoLinkShortsComments", n(res.nameOnly)) : F.shortsSkip ? t("importNoLinkShorts", n(res.nameOnly)) : F.comments ? t("importNoLinkComments", n(res.nameOnly)) : t("importNoLink", n(res.nameOnly))));
+        if (res.idOnly) lines.push(el("p", { class: "muted" }, t("importIdOnly", n(res.idOnly))));
+      }
       if (res.added.channels || res.added.words || allowed) {
         lines.push(
           el("button", { type: "button", class: "link import-undo", onclick: async () => {

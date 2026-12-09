@@ -253,6 +253,14 @@ textarea {
   flex-wrap: wrap;
 }
 
+#allowEcho {
+  margin-top: 8px;
+}
+
+#allowEcho:empty {
+  display: none;
+}
+
 #allow .row .main {
   flex: 1 1 200px;
 }

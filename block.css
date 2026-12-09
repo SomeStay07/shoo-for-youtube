@@ -430,8 +430,7 @@ html[data-shoo-reveal] :is(ytd-video-renderer, yt-lockup-view-model, ytd-compact
   }
 }
 
-/* ---- "Show hidden": a word-hidden card with a channel has two actions on a wrapping row under its reason;
-   after "Don't hide <channel> by words" the confirmation takes the reason's place above the card ---- */
+/* A1 reveal */
 .shoo-reason .shoo-acts {
   display: flex;
   flex-wrap: wrap;

@@ -227,7 +227,7 @@
     "message": "ocultar vídeos assistidos"
   },
   "importIdOnly": {
-    "message": "Canais com ID mas sem nome: $COUNT$. Na maioria dos lugares o Shoo ainda não os reconhece. Se um vídeo de um deles aparecer, oculte-o uma vez e o Shoo vai lembrar do canal.",
+    "message": "Canais adicionados só pelo ID: $COUNT$. Na maioria dos lugares o Shoo ainda não os reconhece. Abra cada um uma vez pela página da lista do Shoo: na página do canal, o Shoo descobre o nome e o @identificador.",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -323,7 +323,7 @@
     "message": "As palavras não ocultam estes canais"
   },
   "listAllowedHint": {
-    "message": "Os vídeos destes canais ficam mesmo quando uma palavra aparece no título. O ⊘ num vídeo deles ainda oculta o canal. Na prateleira de Shorts da pesquisa, as palavras continuam ocultando os Shorts deles. Ao lado do player o Shoo compara pelo nome, então um canal com o mesmo nome também fica."
+    "message": "Adicione aqui os canais que você quer manter, por exemplo os das suas inscrições. Os vídeos deles ficam mesmo quando o título tem uma palavra da sua lista. O ⊘ num vídeo deles ainda oculta o canal. Na prateleira de Shorts da pesquisa, as palavras continuam ocultando os Shorts deles. Ao lado do player o Shoo compara pelo nome, então um canal com o mesmo nome também fica."
   },
   "listAllowedAdd": {
     "message": "@identificador, link ou nome"
@@ -376,6 +376,56 @@
   },
   "importConflicts": {
     "message": "Ficaram na lista onde já estavam (canais ocultos ou \"As palavras não ocultam estes canais\"): $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "addedAsHandle": {
+    "message": "Adicionado pelo @identificador"
+  },
+  "addedAsLink": {
+    "message": "Adicionado pelo link do canal. Até você abrir a página do canal uma vez, o Shoo não o reconhece na maioria dos lugares."
+  },
+  "addedAsName": {
+    "message": "Adicionado só pelo nome. O Shoo compara pelo nome, então não consegue distinguir este canal de outro com o mesmo nome."
+  },
+  "addedAsNameShortsComments": {
+    "message": "Para pular os Shorts deste canal e ocultar os comentários dele, o Shoo precisa do @identificador: procure a página do canal no YouTube e clique em \"É este canal\"."
+  },
+  "addedAsNameShorts": {
+    "message": "Para pular os Shorts deste canal, o Shoo precisa do @identificador: procure a página do canal no YouTube e clique em \"É este canal\"."
+  },
+  "addedAsNameComments": {
+    "message": "Para ocultar os comentários deste canal, o Shoo precisa do @identificador: procure a página do canal no YouTube e clique em \"É este canal\"."
+  },
+  "importNoLink": {
+    "message": "Canais adicionados só pelo nome: $COUNT$. Na pesquisa e ao lado do player, o Shoo já os oculta pelo nome. Para o Shoo continuar achando um canal depois que ele mudar de nome, procure a página dele no YouTube e clique em \"É este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShortsComments": {
+    "message": "Canais adicionados só pelo nome: $COUNT$. Na pesquisa e ao lado do player, o Shoo já os oculta pelo nome. Para pular os Shorts e ocultar os comentários deles, o Shoo precisa do @identificador: procure a página de cada canal no YouTube e clique ali em \"É este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShorts": {
+    "message": "Canais adicionados só pelo nome: $COUNT$. Na pesquisa e ao lado do player, o Shoo já os oculta pelo nome. Para pular os Shorts deles, o Shoo precisa do @identificador: procure a página de cada canal no YouTube e clique ali em \"É este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkComments": {
+    "message": "Canais adicionados só pelo nome: $COUNT$. Na pesquisa e ao lado do player, o Shoo já os oculta pelo nome. Para ocultar os comentários deles, o Shoo precisa do @identificador: procure a página de cada canal no YouTube e clique ali em \"É este canal\".",
     "placeholders": {
       "count": {
         "content": "$1"

@@ -112,6 +112,31 @@ if (FEATURES.allow) {
 } else {
   check("flag off: the Channel Blocker exception stays counted in 'Other entries skipped' (2), no section line", cb.includes(ctx.msg("importSkippedOther", "2")) && !cbList.allow, cb);
 }
+const noLinkKey = FEATURES.shortsSkip && FEATURES.comments ? "importNoLinkShortsComments" : FEATURES.shortsSkip ? "importNoLinkShorts" : FEATURES.comments ? "importNoLinkComments" : "importNoLink";
+const undoAll = async () => {
+  if (await lp.$("#result .import-undo")) await lp.click("#result .import-undo");
+  await until(() => getList(ctx), (l) => JSON.stringify(l) === base, 3000);
+};
+await setList(ctx, SEED);
+const btLines = await file(join(ROOT, "test/samples/blocktube_backup.json"));
+check(`BlockTube sample: one line per channel: '${noLinkKey}' counts the 1 name-only channel, 'importIdOnly' the 1 bare UC ID; the two UC ids with a name are on neither`, btLines.includes(ctx.msg(noLinkKey, "1")) && btLines.includes(ctx.msg("importIdOnly", "1")), btLines);
+await undoAll();
+if (FEATURES.allow) {
+  const cbOnly = join(OUT, "import-ui-cb-exceptions-only.save");
+  writeFileSync(cbOnly, JSON.stringify({ version: "1.0", blockedChannels: [], excludedChannels: ["Dust", "somecreator"], blockedVideoTitles: {}, blockedChannelsRegExp: {}, blockedComments: {} }));
+  const ex = await file(cbOnly);
+  check("Channel Blocker file with only exceptions: they go to the section, and neither the by-name nor the by-ID line shows", ex.includes(ctx.msg("importAllowedChannelBlocker", "2")) && !ex.some((l) => l === ctx.msg(noLinkKey, "2") || l === ctx.msg("importIdOnly", "2")) && ex.length === 2, ex);
+  await undoAll();
+}
+const why = FEATURES.shortsSkip && FEATURES.comments ? "addedAsNameShortsComments" : FEATURES.shortsSkip ? "addedAsNameShorts" : FEATURES.comments ? "addedAsNameComments" : null;
+for (const [text, want] of [["Solo Name Channel", why ? `${ctx.msg("addedAsName")} ${ctx.msg(why)}` : ctx.msg("addedAsName")], ["https://www.youtube.com/@solohandle", ctx.msg("addedAsHandle")], ["https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", ctx.msg("addedAsLink")]]) {
+  const got = await pasteAdd(text);
+  check(`L1-07 'Paste a list' with one channel (${text}): the echo line says how it was read, no count line`, got[0] === ctx.msg("importResult", "1", "0") && got[1] === want && !got.some((l) => l.startsWith(ctx.msg(noLinkKey, "").split(":")[0])), got);
+  await undoAll();
+}
+const two = await pasteAdd("Solo Name One\nSolo Name Two");
+check(`'Paste a list' with several names: the count line '${noLinkKey}' instead of an echo per entry`, two.includes(ctx.msg(noLinkKey, "2")) && !two.includes(ctx.msg("addedAsName")), two);
+await undoAll();
 await setList(ctx, null);
 await finish(ctx, check);
 

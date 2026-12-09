@@ -227,7 +227,7 @@
     "message": "angesehene Videos ausblenden"
   },
   "importIdOnly": {
-    "message": "Kanäle mit ID, aber ohne Namen: $COUNT$. An den meisten Stellen erkennt Shoo sie noch nicht. Taucht ein Video von einem auf, blende es einmal aus, dann merkt sich Shoo den Kanal.",
+    "message": "Nur per ID hinzugefügte Kanäle: $COUNT$. An den meisten Stellen erkennt Shoo sie noch nicht. Öffne jeden einmal von Shoos Listenseite aus: Auf der Kanalseite erfährt Shoo Namen und @Handle.",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -323,7 +323,7 @@
     "message": "Wörter blenden diese Kanäle nicht aus"
   },
   "listAllowedHint": {
-    "message": "Videos dieser Kanäle bleiben, auch wenn ein Wort im Titel vorkommt. ⊘ an einem ihrer Videos blendet den Kanal trotzdem aus. Im Shorts-Regal der Suche blenden Wörter ihre Shorts weiterhin aus. Neben dem Player vergleicht Shoo nach Namen, also bleibt auch ein gleichnamiger Kanal stehen."
+    "message": "Füg hier Kanäle hinzu, die du behalten willst, etwa welche, die du abonniert hast. Ihre Videos bleiben, auch wenn ein Wort von deiner Liste im Titel steht. ⊘ an einem ihrer Videos blendet den Kanal trotzdem aus. Im Shorts-Regal der Suche blenden Wörter ihre Shorts weiterhin aus. Neben dem Player vergleicht Shoo nach Namen, also bleibt auch ein gleichnamiger Kanal stehen."
   },
   "listAllowedAdd": {
     "message": "@Handle, Link oder Name"
@@ -376,6 +376,56 @@
   },
   "importConflicts": {
     "message": "Auf ihrer bisherigen Liste gelassen (ausgeblendete Kanäle oder \"Wörter blenden diese Kanäle nicht aus\"): $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "addedAsHandle": {
+    "message": "Per @Handle hinzugefügt"
+  },
+  "addedAsLink": {
+    "message": "Per Kanal-Link hinzugefügt. Bis du die Kanalseite einmal öffnest, erkennt Shoo ihn an den meisten Stellen nicht."
+  },
+  "addedAsName": {
+    "message": "Nur per Name hinzugefügt. Shoo vergleicht nach Namen und kann diesen Kanal daher nicht von einem gleichnamigen unterscheiden."
+  },
+  "addedAsNameShortsComments": {
+    "message": "Um die Shorts dieses Kanals zu überspringen und seine Kommentare auszublenden, braucht Shoo sein @Handle: Such die Kanalseite auf YouTube und klick auf \"Das ist der Kanal\"."
+  },
+  "addedAsNameShorts": {
+    "message": "Um die Shorts dieses Kanals zu überspringen, braucht Shoo sein @Handle: Such die Kanalseite auf YouTube und klick auf \"Das ist der Kanal\"."
+  },
+  "addedAsNameComments": {
+    "message": "Um die Kommentare dieses Kanals auszublenden, braucht Shoo sein @Handle: Such die Kanalseite auf YouTube und klick auf \"Das ist der Kanal\"."
+  },
+  "importNoLink": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Damit Shoo einen Kanal auch nach einer Umbenennung findet, such seine Seite auf YouTube und klick auf \"Das ist der Kanal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShortsComments": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Um ihre Shorts zu überspringen und ihre Kommentare auszublenden, braucht Shoo das @Handle: Such die Seite jedes Kanals auf YouTube und klick dort auf \"Das ist der Kanal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShorts": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Um ihre Shorts zu überspringen, braucht Shoo das @Handle: Such die Seite jedes Kanals auf YouTube und klick dort auf \"Das ist der Kanal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkComments": {
+    "message": "Nur per Name hinzugefügte Kanäle: $COUNT$. In der Suche und neben dem Player blendet Shoo sie schon nach Namen aus. Um ihre Kommentare auszublenden, braucht Shoo das @Handle: Such die Seite jedes Kanals auf YouTube und klick dort auf \"Das ist der Kanal\".",
     "placeholders": {
       "count": {
         "content": "$1"

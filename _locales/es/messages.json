@@ -227,7 +227,7 @@
     "message": "ocultar videos vistos"
   },
   "importIdOnly": {
-    "message": "Canales con ID pero sin nombre: $COUNT$. Shoo aún no los reconoce en la mayoría de los lugares. Si ves un video de uno de ellos, ocúltalo una vez y Shoo recordará el canal.",
+    "message": "Canales agregados solo por ID: $COUNT$. Shoo aún no los reconoce en la mayoría de los lugares. Abre cada uno una vez desde la página de la lista de Shoo: en la página del canal, Shoo obtiene su nombre y su @identificador.",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -323,7 +323,7 @@
     "message": "Las palabras no ocultan estos canales"
   },
   "listAllowedHint": {
-    "message": "Los videos de estos canales se quedan aunque una palabra coincida con el título. ⊘ en uno de sus videos sigue ocultando el canal. En el estante de Shorts de la búsqueda, las palabras siguen ocultando sus Shorts. Junto al reproductor Shoo compara por nombre, así que un canal con el mismo nombre también se queda."
+    "message": "Agrega aquí los canales que quieres conservar, por ejemplo los de tus suscripciones. Sus videos se quedan aunque el título tenga una palabra de tu lista. ⊘ en uno de sus videos sigue ocultando el canal. En el estante de Shorts de la búsqueda, las palabras siguen ocultando sus Shorts. Junto al reproductor Shoo compara por nombre, así que un canal con el mismo nombre también se queda."
   },
   "listAllowedAdd": {
     "message": "@identificador, enlace o nombre"
@@ -376,6 +376,56 @@
   },
   "importConflicts": {
     "message": "Se quedaron en la lista donde ya estaban (canales ocultos o \"Las palabras no ocultan estos canales\"): $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "addedAsHandle": {
+    "message": "Agregado por @identificador"
+  },
+  "addedAsLink": {
+    "message": "Agregado por enlace del canal. Hasta que abras una vez la página del canal, Shoo no lo reconoce en la mayoría de los lugares."
+  },
+  "addedAsName": {
+    "message": "Agregado solo por nombre. Shoo compara por nombre, así que no puede distinguir este canal de otro con el mismo nombre."
+  },
+  "addedAsNameShortsComments": {
+    "message": "Para saltar los Shorts de este canal y ocultar sus comentarios, Shoo necesita su @identificador: busca la página del canal en YouTube y haz clic en \"Es este canal\"."
+  },
+  "addedAsNameShorts": {
+    "message": "Para saltar los Shorts de este canal, Shoo necesita su @identificador: busca la página del canal en YouTube y haz clic en \"Es este canal\"."
+  },
+  "addedAsNameComments": {
+    "message": "Para ocultar los comentarios de este canal, Shoo necesita su @identificador: busca la página del canal en YouTube y haz clic en \"Es este canal\"."
+  },
+  "importNoLink": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para que Shoo siga encontrando un canal después de que cambie de nombre, busca su página en YouTube y haz clic en \"Es este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShortsComments": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para saltar sus Shorts y ocultar sus comentarios, Shoo necesita el @identificador: busca la página de cada canal en YouTube y haz clic ahí en \"Es este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkShorts": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para saltar sus Shorts, Shoo necesita el @identificador: busca la página de cada canal en YouTube y haz clic ahí en \"Es este canal\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNoLinkComments": {
+    "message": "Canales agregados solo por nombre: $COUNT$. En la búsqueda y junto al reproductor, Shoo ya los oculta por nombre. Para ocultar sus comentarios, Shoo necesita el @identificador: busca la página de cada canal en YouTube y haz clic ahí en \"Es este canal\".",
     "placeholders": {
       "count": {
         "content": "$1"

@@ -249,6 +249,8 @@ async function init() {
       if (!r?.key) return;
       allowInput.value = "";
       syncAllow();
+      const as = L.readAs(slot);
+      $("allowEcho").textContent = as === "handle" ? t("addedAsHandle") : as === "link" ? t("addedAsLink") : t("addedAsName");
     });
   } else $("allowSection").remove();
   const g0 = performance.now();
