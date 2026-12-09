@@ -52,7 +52,7 @@ test("Channel Blocker old numeric-key format", () => {
   assert.deepEqual(p.channels.map((c) => c.name), ["Slop Farm TV", "Old Name Only"]);
   assert.deepEqual(p.words, ["reaction", "Minecraft"]);
   assert.equal(p.skipped.patterns, 1);
-  assert.equal(p.skipped.other, 1);
+  assert.equal(p.skipped.other, L.FEATURES.allow ? 0 : 1, "key 4 (exceptions) goes to 'Words don't hide' with the allow flag on");
 });
 
 test("plain lines: @handle, UC id, channel URLs, names; # lines and blanks ignored", () => {

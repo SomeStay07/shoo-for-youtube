@@ -94,7 +94,9 @@ const fit = await page.evaluate(() => {
   const r = document.querySelector('[data-qa="a1aaaaaaaaa"] > .shoo-reason');
   const box = r.parentElement.getBoundingClientRect();
   return [...r.querySelectorAll("button")].map((b) => {
-    const x = b.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(b);
+    const x = range.getBoundingClientRect();
     return { w: Math.round(x.width), inside: x.left >= box.left - 1 && x.right <= box.right + 1, cut: b.scrollWidth > b.clientWidth + 1 };
   });
 });

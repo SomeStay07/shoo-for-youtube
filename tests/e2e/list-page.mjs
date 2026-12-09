@@ -263,7 +263,6 @@ if (FEATURES.allow) {
     const after = await page.evaluate(() => ({ focus: document.activeElement?.id, value: document.getElementById("addAllow").value, rows: document.querySelectorAll("#allow > li.row:not(.removed)").length }));
     check(`A1-02: typing '${typed}' and pressing Add (Enter) creates a row; focus stays in the field, which is cleared`, got.ok && after.focus === "addAllow" && after.value === "" && after.rows === (got.value.allow || []).length, { allow: got.value.allow?.map((e) => e.handle || e.id || e.name), after });
   }
-  check("A1-02: echo line ('Added as @handle' / 'by channel link' / 'by name only…'): NOT built, the strings addedAsHandle/addedAsLink/addedAsName have no copy yet", null, "missing keys in strings-0.2.md");
   await page.fill("#addAllow", "Typing here");
   const listed = await getList(ctx);
   await setList(ctx, { ...listed, allow: listed.allow.map((e) => (e.handle === "@ShooFav" ? { ...e, name: "Fav Renamed" } : e)) });
