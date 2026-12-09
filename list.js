@@ -34,9 +34,11 @@ const ROWS = {
 function channelRow(e, kind = ROWS.channels) {
   const key = L.entryKey(e);
   const main = el("div", { class: "main" });
-  main.append(e.name ? el("span", { class: "name" }, e.name) : el("span", { class: "name muted" }, t("listIdOnlyRow")));
+  const link = () => el("a", { href: channelUrl(e), target: "_blank", rel: "noopener" }, e.handle || e.id);
+  const bare = kind === ROWS.allow && !e.name && (e.handle || e.id);
+  main.append(e.name ? el("span", { class: "name" }, e.name) : bare ? el("span", { class: "name" }, link()) : el("span", { class: "name muted" }, t("listIdOnlyRow")));
   const meta = el("div", { class: "meta muted" });
-  if (e.handle || e.id) meta.append(el("a", { href: channelUrl(e), target: "_blank", rel: "noopener" }, e.handle || e.id));
+  if ((e.handle || e.id) && !bare) meta.append(link());
   if (e.added) meta.append(el("span", {}, dateFmt.format(new Date(e.added))));
   main.append(meta);
   const unhide = el("button", { type: "button", class: "secondary", onclick: async () => {

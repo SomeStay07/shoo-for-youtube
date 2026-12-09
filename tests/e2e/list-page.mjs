@@ -268,6 +268,8 @@ if (FEATURES.allow) {
   await setList(ctx, { ...listed, allow: listed.allow.map((e) => (e.handle === "@ShooFav" ? { ...e, name: "Fav Renamed" } : e)) });
   await until(() => page.evaluate(() => [...document.querySelectorAll("#allow .row .name")].map((n) => n.textContent)), (n) => n.includes("Fav Renamed"), 3000);
   const typedKept = await page.evaluate(() => ({ value: document.getElementById("addAllow").value, focus: document.activeElement?.id }));
+  const bareRows = await page.evaluate(() => [...document.querySelectorAll("#allow .row:not(.removed)")].map((r) => ({ name: r.querySelector(".name")?.textContent, link: r.querySelector(".name a")?.getAttribute("href") ?? null, metaLinks: r.querySelectorAll(".meta a").length })));
+  check("A1.5: a section row without a name shows its @handle or ID as a link, never the blocked list's 'No name yet… hide one of its videos' advice", bareRows.every((r) => r.name !== ctx.msg("listIdOnlyRow")) && bareRows.some((r) => r.name === "@shoolinked" && r.link === "https://www.youtube.com/@shoolinked" && r.metaLinks === 0) && bareRows.some((r) => r.name === "UCabcdefghijklmnopqrstuv"), bareRows);
   check("A1.5: typed input in the add field survives a storage change (a YouTube tab learning a name)", typedKept.value === "Typing here" && typedKept.focus === "addAllow", typedKept);
   await page.fill("#addAllow", "");
   const before = (await getList(ctx)).allow;
