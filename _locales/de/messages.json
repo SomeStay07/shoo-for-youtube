@@ -318,5 +318,68 @@
   },
   "rateShoo": {
     "message": "Shoo im Chrome Web Store bewerten"
+  },
+  "listAllowed": {
+    "message": "Wörter blenden diese Kanäle nicht aus"
+  },
+  "listAllowedHint": {
+    "message": "Videos dieser Kanäle bleiben, auch wenn ein Wort im Titel vorkommt. ⊘ an einem ihrer Videos blendet den Kanal trotzdem aus. Im Shorts-Regal der Suche blenden Wörter ihre Shorts weiterhin aus. Neben dem Player vergleicht Shoo nach Namen, also bleibt auch ein gleichnamiger Kanal stehen."
+  },
+  "listAllowedAdd": {
+    "message": "@Handle, Link oder Name"
+  },
+  "unallowChannel": {
+    "message": "Wieder per Wort ausblenden"
+  },
+  "allowByWords": {
+    "message": "$CHANNEL$ nicht per Wort ausblenden",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowDone": {
+    "message": "Shoo blendet $CHANNEL$ nicht mehr per Wort aus",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardHiddenWasAllowed": {
+    "message": "Shoo blendet Videos von $CHANNEL$ aus und streicht ihn aus \"Wörter blenden diese Kanäle nicht aus\"",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowRemovedNote": {
+    "message": "Shoo hat ihn aus \"Wörter blenden diese Kanäle nicht aus\" genommen."
+  },
+  "importAllowed": {
+    "message": "Zu \"Wörter blenden diese Kanäle nicht aus\" hinzugefügt: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowedChannelBlocker": {
+    "message": "Ausnahmen aus Channel Blocker, hinzugefügt zu \"Wörter blenden diese Kanäle nicht aus\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflicts": {
+    "message": "Auf ihrer bisherigen Liste gelassen (ausgeblendete Kanäle oder \"Wörter blenden diese Kanäle nicht aus\"): $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

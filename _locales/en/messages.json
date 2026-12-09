@@ -318,5 +318,68 @@
   },
   "rateShoo": {
     "message": "Rate Shoo in the Chrome Web Store"
+  },
+  "listAllowed": {
+    "message": "Words don't hide these channels"
+  },
+  "listAllowedHint": {
+    "message": "Videos from these channels stay even when a word matches the title. ⊘ on one of their videos still hides the channel. In the row of Shorts in search, words still hide their Shorts. Next to the player Shoo matches by name, so a channel with the same name stays too."
+  },
+  "listAllowedAdd": {
+    "message": "@handle, link or name"
+  },
+  "unallowChannel": {
+    "message": "Let words hide it again"
+  },
+  "allowByWords": {
+    "message": "Don't hide $CHANNEL$ by words",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowDone": {
+    "message": "Shoo no longer hides $CHANNEL$ by words",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardHiddenWasAllowed": {
+    "message": "Shoo hid videos from $CHANNEL$ and took it off \"Words don't hide these channels\"",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowRemovedNote": {
+    "message": "Shoo took it off \"Words don't hide these channels\"."
+  },
+  "importAllowed": {
+    "message": "Added to \"Words don't hide these channels\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowedChannelBlocker": {
+    "message": "Channel Blocker exceptions added to \"Words don't hide these channels\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflicts": {
+    "message": "Left on the list they were already on (hidden channels or \"Words don't hide these channels\"): $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

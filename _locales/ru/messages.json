@@ -318,5 +318,68 @@
   },
   "rateShoo": {
     "message": "Оценить Shoo в Интернет-магазине Chrome"
+  },
+  "listAllowed": {
+    "message": "Слова не скрывают эти каналы"
+  },
+  "listAllowedHint": {
+    "message": "Видео этих каналов остаются, даже если слово совпало с названием. ⊘ на их видео всё равно скрывает канал. На полке Shorts в поиске слова по-прежнему скрывают их Shorts. Рядом с плеером Shoo сверяет по имени, поэтому остаётся и канал с тем же именем."
+  },
+  "listAllowedAdd": {
+    "message": "@псевдоним, ссылка или имя"
+  },
+  "unallowChannel": {
+    "message": "Снова скрывать по словам"
+  },
+  "allowByWords": {
+    "message": "Не скрывать $CHANNEL$ из-за слов",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowDone": {
+    "message": "Shoo больше не скрывает $CHANNEL$ из-за слов",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardHiddenWasAllowed": {
+    "message": "Shoo скрыл видео $CHANNEL$ и убрал канал из \"Слова не скрывают эти каналы\"",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowRemovedNote": {
+    "message": "Shoo убрал канал из \"Слова не скрывают эти каналы\"."
+  },
+  "importAllowed": {
+    "message": "Добавлено в \"Слова не скрывают эти каналы\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowedChannelBlocker": {
+    "message": "Исключения из Channel Blocker добавлены в \"Слова не скрывают эти каналы\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflicts": {
+    "message": "Оставлены в том списке, где уже были (скрытые каналы или \"Слова не скрывают эти каналы\"): $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

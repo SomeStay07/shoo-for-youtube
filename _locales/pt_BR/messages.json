@@ -318,5 +318,68 @@
   },
   "rateShoo": {
     "message": "Avaliar o Shoo na Chrome Web Store"
+  },
+  "listAllowed": {
+    "message": "As palavras não ocultam estes canais"
+  },
+  "listAllowedHint": {
+    "message": "Os vídeos destes canais ficam mesmo quando uma palavra aparece no título. O ⊘ num vídeo deles ainda oculta o canal. Na prateleira de Shorts da pesquisa, as palavras continuam ocultando os Shorts deles. Ao lado do player o Shoo compara pelo nome, então um canal com o mesmo nome também fica."
+  },
+  "listAllowedAdd": {
+    "message": "@identificador, link ou nome"
+  },
+  "unallowChannel": {
+    "message": "Voltar a ocultar por palavras"
+  },
+  "allowByWords": {
+    "message": "Não ocultar $CHANNEL$ por palavras",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowDone": {
+    "message": "O Shoo não oculta mais $CHANNEL$ por palavras",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardHiddenWasAllowed": {
+    "message": "O Shoo ocultou os vídeos de $CHANNEL$ e tirou o canal de \"As palavras não ocultam estes canais\"",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowRemovedNote": {
+    "message": "O Shoo tirou o canal de \"As palavras não ocultam estes canais\"."
+  },
+  "importAllowed": {
+    "message": "Adicionados a \"As palavras não ocultam estes canais\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importAllowedChannelBlocker": {
+    "message": "Exceções do Channel Blocker adicionadas a \"As palavras não ocultam estes canais\": $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importConflicts": {
+    "message": "Ficaram na lista onde já estavam (canais ocultos ou \"As palavras não ocultam estes canais\"): $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

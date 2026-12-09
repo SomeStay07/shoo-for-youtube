@@ -9,6 +9,8 @@ const dateFmt = new Intl.DateTimeFormat(LANG, { dateStyle: "medium" });
 let list = L.emptyList();
 const removedChannels = new Map();
 const removedWords = new Map();
+const removedAllow = new Map();
+const ALLOW = L.FEATURES.allow;
 let focusAfter = null;
 let rendering = false;
 
@@ -24,7 +26,12 @@ function removedRow(name, onUndo, id) {
   return el("li", { class: "row removed", id }, el("span", { class: "muted" }, t("listRemoved", name)), el("button", { type: "button", class: "link", onclick: onUndo }, t("undo")));
 }
 
-function channelRow(e) {
+const ROWS = {
+  channels: { label: "unhideChannel", op: "unhide", removed: removedChannels, id: "removed-", restore: "restore" },
+  allow: { label: "unallowChannel", op: "unallow", removed: removedAllow, id: "removeda-", restore: "restoreAllow" },
+};
+
+function channelRow(e, kind = ROWS.channels) {
   const key = L.entryKey(e);
   const main = el("div", { class: "main" });
   main.append(e.name ? el("span", { class: "name" }, e.name) : el("span", { class: "name muted" }, t("listIdOnlyRow")));
@@ -33,13 +40,13 @@ function channelRow(e) {
   if (e.added) meta.append(el("span", {}, dateFmt.format(new Date(e.added))));
   main.append(meta);
   const unhide = el("button", { type: "button", class: "secondary", onclick: async () => {
-    const r = await send({ type: "unhide", key });
+    const r = await send({ type: kind.op, key });
     if (r?.removed) {
-      removedChannels.set(key, { entry: r.removed, index: r.index });
-      focusAfter = `removed-${key}`;
+      kind.removed.set(key, { entry: r.removed, index: r.index });
+      focusAfter = `${kind.id}${key}`;
       render();
     }
-  } }, t("unhideChannel"));
+  } }, kind === ROWS.allow ? t("unallowChannel") : t("unhideChannel"));
   return el("li", { class: "row", "data-key": key }, main, unhide);
 }
 
@@ -111,7 +118,7 @@ const FOCUSABLE = "a, button, input";
 const rowId = (row) => row.dataset.key ?? row.dataset.word ?? row.id;
 function focusState() {
   const a = document.activeElement;
-  const row = a instanceof HTMLElement ? a.closest("#channels > li, #words > li") : null;
+  const row = a instanceof HTMLElement ? a.closest("#channels > li, #words > li, #allow > li") : null;
   if (!row) return null;
   const typed = a.tagName === "INPUT";
   return { box: row.parentElement.id, id: rowId(row), at: [...row.parentElement.children].indexOf(row), item: [...row.querySelectorAll(FOCUSABLE)].indexOf(a), typed, value: a.value, start: typed ? a.selectionStart : 0, end: typed ? a.selectionEnd : 0, dir: typed ? a.selectionDirection : "none" };
@@ -145,10 +152,9 @@ function render() {
   } else if (kept) refocus(kept);
 }
 
-function draw() {
-  const q = L.norm($("filter").value);
-  const items = list.channels.map((e, i) => ({ e, i }));
-  for (const [key, r] of removedChannels) if (!list.channels.some((e) => L.entryKey(e) === key)) items.push({ e: r.entry, i: r.index, removed: key });
+function channelRows(entries, kind, q) {
+  const items = entries.map((e, i) => ({ e, i }));
+  for (const [key, r] of kind.removed) if (!entries.some((e) => L.entryKey(e) === key)) items.push({ e: r.entry, i: r.index, removed: key });
   items.sort((a, b) => (b.e.added || 0) - (a.e.added || 0) || b.i - a.i);
   const rows = [];
   for (const it of items) {
@@ -156,13 +162,19 @@ function draw() {
     if (it.removed) {
       const key = it.removed;
       rows.push(removedRow(labelOf(it.e), async () => {
-        const r = removedChannels.get(key);
-        removedChannels.delete(key);
-        await send({ type: "restore", entry: r.entry, index: r.index });
-      }, `removed-${key}`));
-    } else rows.push(channelRow(it.e));
+        const r = kind.removed.get(key);
+        kind.removed.delete(key);
+        await send({ type: kind.restore, entry: r.entry, index: r.index });
+      }, `${kind.id}${key}`));
+    } else rows.push(channelRow(it.e, kind));
   }
-  $("channels").replaceChildren(...rows);
+  return rows;
+}
+
+function draw() {
+  const q = L.norm($("filter").value);
+  $("channels").replaceChildren(...channelRows(list.channels, ROWS.channels, q));
+  if (ALLOW) $("allow").replaceChildren(...channelRows(list.allow || [], ROWS.allow, q));
 
   const words = list.words.map((w) => ({ w }));
   for (const [n, r] of [...removedWords].sort((a, b) => a[1].index - b[1].index)) {
@@ -182,7 +194,7 @@ function draw() {
           : wordRow(w),
       ),
   );
-  $("empty").hidden = Boolean(list.channels.length || list.words.length || removedChannels.size || removedWords.size);
+  $("empty").hidden = Boolean(list.channels.length || list.words.length || list.allow?.length || removedChannels.size || removedWords.size || removedAllow.size);
 }
 
 function exportFile() {
@@ -221,6 +233,22 @@ async function init() {
     wordInput.value = "";
     syncAdd();
   });
+  if (ALLOW) {
+    const allowInput = $("addAllow");
+    const syncAllow = () => ($("addAllowButton").disabled = !allowInput.value.trim());
+    allowInput.addEventListener("input", syncAllow);
+    syncAllow();
+    $("addAllowForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const slot = L.channelFromText(allowInput.value);
+      if (!slot || slot.skip) return;
+      allowInput.focus();
+      const r = await send({ type: "allow", slot, source: "list" });
+      if (!r?.key) return;
+      allowInput.value = "";
+      syncAllow();
+    });
+  } else $("allowSection").remove();
   const g0 = performance.now();
   const { list: stored } = await chrome.storage.local.get("list");
   const getMs = performance.now() - g0;

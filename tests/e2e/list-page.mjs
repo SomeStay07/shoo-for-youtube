@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
-import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish } from "./harness.mjs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, EXT } from "./harness.mjs";
 import { bestTiming } from "./measure.mjs";
 
 const TRIES = 3;
@@ -241,6 +243,49 @@ for (const [label, act] of broken) {
   check(`${label}: nothing added, 'nothing found' line`, shown === ctx.msg("importNothing") && JSON.stringify(await getList(ctx)) === before7, { shown, list: JSON.stringify(await getList(ctx)) === before7 ? "unchanged" : (await getList(ctx)).channels.slice(-3) });
   if (await page.$("#result .import-undo")) await page.click("#result .import-undo");
   await until(async () => JSON.stringify(await getList(ctx)), (j) => j === before7, 3000);
+}
+
+const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
+if (FEATURES.allow) {
+  await setList(ctx, { v: 1, channels: [], words: ["gta"] });
+  await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 0, 3000);
+  const sec = await page.evaluate(() => {
+    const s = document.getElementById("allowSection");
+    const f = document.getElementById("addAllow");
+    return s && { visible: s.checkVisibility(), head: s.querySelector("h2")?.textContent, hint: document.getElementById("allowHint")?.textContent, field: f?.checkVisibility(), placeholder: f?.placeholder, label: f?.getAttribute("aria-label"), describedby: f?.getAttribute("aria-describedby"), button: document.getElementById("addAllowButton")?.textContent, disabled: document.getElementById("addAllowButton")?.disabled, rows: document.querySelectorAll("#allow > li").length, text: s.innerText.length, order: [...s.children].map((c) => c.id || c.tagName) };
+  });
+  check("A1.5: 'Words don't hide these channels' is visible while empty: heading, hint, then the add field and Add; no 'empty' sentence", sec?.visible && sec.head === ctx.msg("listAllowed") && sec.hint === ctx.msg("listAllowedHint") && sec.field && sec.placeholder === ctx.msg("listAllowedAdd") && sec.label === ctx.msg("listAllowedAdd") && sec.describedby === "allowHint" && sec.button === ctx.msg("importAdd") && sec.disabled && sec.rows === 0 && JSON.stringify(sec.order) === '["allowHead","allowHint","addAllowForm","allow"]', sec);
+  const adds = [["@ShooFav", (e) => e.handle === "@ShooFav" && !e.name], ["https://www.youtube.com/@shoolinked/videos", (e) => e.handle === "@shoolinked"], ["https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", (e) => e.id === "UCabcdefghijklmnopqrstuv"], ["Some Name Only", (e) => e.name === "Some Name Only" && !e.handle && !e.id]];
+  for (const [typed, ok] of adds) {
+    await page.fill("#addAllow", typed);
+    await page.press("#addAllow", "Enter");
+    const got = await until(() => getList(ctx), (l) => (l.allow || []).some(ok), 3000);
+    const after = await page.evaluate(() => ({ focus: document.activeElement?.id, value: document.getElementById("addAllow").value, rows: document.querySelectorAll("#allow > li.row:not(.removed)").length }));
+    check(`A1-02: typing '${typed}' and pressing Add (Enter) creates a row; focus stays in the field, which is cleared`, got.ok && after.focus === "addAllow" && after.value === "" && after.rows === (got.value.allow || []).length, { allow: got.value.allow?.map((e) => e.handle || e.id || e.name), after });
+  }
+  check("A1-02: echo line ('Added as @handle' / 'by channel link' / 'by name only…'): NOT built, the strings addedAsHandle/addedAsLink/addedAsName have no copy yet", null, "missing keys in strings-0.2.md");
+  await page.fill("#addAllow", "Typing here");
+  const listed = await getList(ctx);
+  await setList(ctx, { ...listed, allow: listed.allow.map((e) => (e.handle === "@ShooFav" ? { ...e, name: "Fav Renamed" } : e)) });
+  await until(() => page.evaluate(() => [...document.querySelectorAll("#allow .row .name")].map((n) => n.textContent)), (n) => n.includes("Fav Renamed"), 3000);
+  const typedKept = await page.evaluate(() => ({ value: document.getElementById("addAllow").value, focus: document.activeElement?.id }));
+  check("A1.5: typed input in the add field survives a storage change (a YouTube tab learning a name)", typedKept.value === "Typing here" && typedKept.focus === "addAllow", typedKept);
+  await page.fill("#addAllow", "");
+  const before = (await getList(ctx)).allow;
+  await page.click('#allow .row[data-key="n:some name only"] button');
+  const gone = await until(() => page.evaluate(() => document.querySelector("#allow .removed")?.textContent || null), Boolean, 3000);
+  const l1 = await getList(ctx);
+  const rowBtn = await page.evaluate(() => document.querySelector("#allow .row:not(.removed) button")?.textContent);
+  check("A1-12: 'Let words hide it again' turns the row into 'Removed from the list: X · Undo', focus on Undo", rowBtn === ctx.msg("unallowChannel") && gone.value === ctx.msg("listRemoved", "Some Name Only") + ctx.msg("undo") && l1.allow.length === before.length - 1 && (await page.evaluate(() => document.activeElement?.closest("#allow .removed") !== null)), { gone: gone.value, rowBtn, left: l1.allow.length });
+  await page.click("#allow .removed button");
+  const l2 = await until(() => getList(ctx), (l) => JSON.stringify(l.allow) === JSON.stringify(before), 3000);
+  check("A1-12: Undo restores the row in its place", l2.ok, l2.value.allow?.map((e) => e.handle || e.id || e.name));
+  await page.fill("#filter", "shoolinked");
+  const filteredAllow = await page.evaluate(() => document.querySelectorAll("#allow .row").length);
+  await page.fill("#filter", "");
+  check("the filter also narrows the section's rows", filteredAllow === 1, { filteredAllow });
+} else {
+  check("A1-20 [F]: flag off: no 'Words don't hide these channels' section on the list page", !(await page.$("#allowSection, #addAllow")));
 }
 
 await setList(ctx, null);

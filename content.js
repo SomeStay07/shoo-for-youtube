@@ -33,6 +33,7 @@
   const HIDE = "data-shoo-hide";
   const SLOT = "data-shoo-slot";
   const SHELF_GONE = "data-shoo-shelf";
+  const DONE = "data-shoo-done";
   const SEP = L.COLLAB_PART;
 
   let list = L.emptyList();
@@ -752,7 +753,7 @@
     const sentAt = Date.now();
     const local = L.addChannel(list, slot, source, sentAt);
     if (!local.key) return;
-    const state = { key: local.key, prev: local.prev, index: local.index, name: labelOf(slot), focus: true };
+    const state = { key: local.key, prev: local.prev, index: local.index, allowPrev: local.allowPrev ?? null, allowIndex: local.allowIndex ?? -1, name: labelOf(slot), focus: true };
     slots.set(box, state);
     localChange(local.list);
     write({ type: "block", slot, source }, box).then((res) => {
@@ -764,9 +765,8 @@
   function undoBlock(state, box) {
     if (!alive()) return showReload(box);
     clearFailed(box);
-    const removed = L.removeChannel(list, state.key).list;
-    localChange(state.prev ? L.restoreChannel(removed, state.prev, state.index) : removed);
-    write({ type: "undoBlock", key: state.key, prev: state.prev, index: state.index }, box);
+    localChange(L.undoBlock(list, state));
+    write({ type: "undoBlock", key: state.key, prev: state.prev, index: state.index, allowPrev: state.allowPrev ?? null, allowIndex: state.allowIndex ?? -1 }, box);
   }
 
   const SLOT_LINE = ":scope > .shoo-line:not(.shoo-removed, .shoo-failed)";
@@ -792,7 +792,7 @@
       undoBlock(state, box);
       focusButton(box);
     });
-    box.append(stopAll(el("div", { class: "shoo-line", role: "status" }, el("span", { class: "shoo-text" }, t("cardHidden", state.name)), undo)));
+    box.append(stopAll(el("div", { class: "shoo-line", role: "status" }, el("span", { class: "shoo-text" }, state.allowPrev ? t("cardHiddenWasAllowed", state.name) : t("cardHidden", state.name)), undo)));
     if (state.focus) {
       state.focus = false;
       undo.focus({ preventScroll: true });
@@ -828,6 +828,15 @@
         const word = list.words[index];
         return { name: word, next: L.removeWord(list, word), message: { type: "removeWord", word }, undo: { next: () => L.restoreWord(list, word, index), message: { type: "restoreWord", word, index } } };
       },
+      spare: L.FEATURES.allow && {
+        label: (v) => (v.channel ? t("allowByWords", labelOf(v.channel)) : ""),
+        run(v) {
+          const r = L.allowChannel(list, v.channel, "reveal", Date.now());
+          if (!r.key) return null;
+          const back = { key: r.key, prev: r.prev, index: r.index, blockPrev: r.blockPrev, blockIndex: r.blockIndex };
+          return { text: t("allowDone", labelOf(v.channel)), next: r.list, message: { type: "allow", slot: v.channel, source: "reveal" }, undo: { next: () => L.unallow(list, back).list, message: { type: "unallow", ...back } } };
+        },
+      },
     },
   };
 
@@ -846,13 +855,29 @@
     write(done.message, box);
   }
 
+  function spareEntry(box, v) {
+    if (!alive()) return showReload(box);
+    clearFailed(box);
+    const done = REVEAL[v.kind].spare.run(v);
+    if (!done) return;
+    const prior = removed.get(box);
+    removed.set(box, { name: done.text, text: done.text, done: true, focus: true, undo: () => {
+      if (prior) removed.set(box, prior);
+      localChange(done.undo.next());
+      write(done.undo.message, box);
+    } });
+    localChange(done.next);
+    write(done.message, box);
+  }
+
   function removedLine(box, state, extraClass = "") {
     const undo = button(t("undo"), () => {
       if (!alive()) return showReload(box);
       removed.delete(box);
       state.undo();
     });
-    const line = stopAll(el("div", { class: `shoo-line shoo-removed ${extraClass}`.trim(), role: "status" }, el("span", { class: "shoo-text" }, t("listRemoved", state.name)), undo));
+    const words = el("span", { class: "shoo-text" }, state.text ?? t("listRemoved", state.name));
+    const line = stopAll(state.done ? el("div", { class: "shoo-reason shoo-done", role: "status" }, el("div", { class: "shoo-row" }, words, undo)) : el("div", { class: `shoo-line shoo-removed ${extraClass}`.trim(), role: "status" }, words, undo));
     line.dataset.name = state.name;
     if (state.focus) {
       state.focus = false;
@@ -863,13 +888,15 @@
 
   function syncRemoved(box) {
     const state = revealed ? removed.get(box) : null;
-    const line = box.querySelector(":scope > .shoo-removed");
+    const line = box.querySelector(":scope > :is(.shoo-removed, .shoo-done)");
     if (!state || box.hasAttribute(HIDE)) {
       line?.remove();
+      if (box.hasAttribute(DONE)) box.removeAttribute(DONE);
       return;
     }
     if (line?.dataset.name === state.name) return;
     line?.remove();
+    box.toggleAttribute(DONE, Boolean(state.done));
     box.append(removedLine(box, state));
   }
 
@@ -878,11 +905,14 @@
     if (!kind) return;
     const current = box.querySelector(":scope > .shoo-reason");
     const state = removed.get(box);
-    const label = `${kind.text(v)}|${kind.id(v)}|${state?.name ?? ""}`;
+    const spare = kind.spare?.label(v) || "";
+    const label = `${kind.text(v)}|${kind.id(v)}|${spare}|${state?.name ?? ""}`;
     if (current?.dataset.label === label) return;
     current?.remove();
     const action = button(t(kind.action), () => unhideEntry(box, v));
-    const line = stopAll(el("div", { class: "shoo-reason" }, el("div", { class: "shoo-row" }, el("span", {}, kind.text(v)), action)));
+    const acts = spare ? el("div", { class: "shoo-acts" }, action, button(spare, () => spareEntry(box, v), { class: "shoo-allow" })) : null;
+    const line = stopAll(el("div", { class: "shoo-reason" }, el("div", { class: "shoo-row" }, el("span", {}, kind.text(v)), ...(acts ? [] : [action]))));
+    if (acts) line.append(acts);
     if (state) line.append(removedLine(box, state));
     line.dataset.label = label;
     box.append(line);
@@ -902,6 +932,7 @@
       root.removeAttribute("data-shoo-reveal");
       removed.clear();
       for (const node of document.querySelectorAll(".shoo-reason, .shoo-removed")) node.remove();
+      for (const box of document.querySelectorAll(`[${DONE}]`)) box.removeAttribute(DONE);
     }
     syncAllHidden(true);
   }
@@ -1003,7 +1034,7 @@
     if (!box) box = stopAll(el("div", { id: "shoo-page", class: "shoo-page", role: "status" }));
     const just = pageState && pageState.href === location.href ? pageState : null;
     const listed = just ? null : L.matchSlot(matcher, info.slot);
-    const sig = just ? `just:${just.key}:${cameFromResults}` : listed ? `listed:${L.entryKey(listed.entry)}` : `button:${JSON.stringify(info.slot)}`;
+    const sig = just ? `just:${just.key}:${cameFromResults}:${Boolean(just.allowPrev)}` : listed ? `listed:${L.entryKey(listed.entry)}` : `button:${JSON.stringify(info.slot)}`;
     placePage(box, info, Boolean(just || listed));
     box.dataset.head = info.head || "";
     if (listed && info.source === "channel" && info.verified) {
@@ -1013,7 +1044,7 @@
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
     if (just) {
-      const kids = [el("span", { class: "shoo-text" }, t("cardHidden", just.name))];
+      const kids = [el("span", { class: "shoo-text" }, just.allowPrev ? `${t("cardHidden", just.name)} ${t("allowRemovedNote")}` : t("cardHidden", just.name))];
       if (cameFromResults) kids.push(button(t("pageBack"), () => history.back()));
       kids.push(button(t("undo"), () => {
         if (!alive()) return showReload(box);
@@ -1047,7 +1078,7 @@
       const sentAt = Date.now();
       const local = L.addChannel(list, slot, now.source, sentAt);
       if (!local.key) return;
-      pageState = { href: location.href, key: local.key, prev: local.prev, index: local.index, name: labelOf(slot) };
+      pageState = { href: location.href, key: local.key, prev: local.prev, index: local.index, allowPrev: local.allowPrev ?? null, allowIndex: local.allowIndex ?? -1, name: labelOf(slot) };
       const state = pageState;
       localChange(local.list);
       document.querySelector("#shoo-page button")?.focus();

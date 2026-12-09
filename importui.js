@@ -62,12 +62,15 @@
         return;
       }
       const lines = [el("p", {}, res.found ? t("importResult", n(res.added.channels), n(res.added.words)) : t("importNothingToAdd"))];
+      const allowed = res.added?.allow || 0;
+      if (allowed) lines.push(el("p", {}, String(res.format).startsWith("channelblocker") ? t("importAllowedChannelBlocker", n(allowed)) : t("importAllowed", n(allowed))));
+      if (res.conflicts) lines.push(el("p", { class: "muted" }, t("importConflicts", n(res.conflicts))));
       const settings = (res.skipped.settings || []).map((s) => SETTINGS[s]?.()).filter(Boolean);
       if (settings.length) lines.push(el("p", { class: "muted" }, t("importSkippedSettings", settings.join(", "))));
       if (res.skipped.patterns) lines.push(el("p", { class: "muted" }, t("importSkippedPatterns", n(res.skipped.patterns))));
       if (res.skipped.other) lines.push(el("p", { class: "muted" }, t("importSkippedOther", n(res.skipped.other))));
       if (res.idOnly) lines.push(el("p", { class: "muted" }, t("importIdOnly", n(res.idOnly))));
-      if (res.added.channels || res.added.words) {
+      if (res.added.channels || res.added.words || allowed) {
         lines.push(
           el("button", { type: "button", class: "link import-undo", onclick: async () => {
             await chrome.runtime.sendMessage({ type: "undoImport", undo: res.undo, hadList: res.hadList }).catch(() => null);
