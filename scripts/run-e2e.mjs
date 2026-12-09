@@ -3,9 +3,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { distStale } from "../tests/e2e/harness.mjs";
+import { acquireGateLock, GATE_LOCK } from "../tests/e2e/gate-lock.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LOGS = join(ROOT, ".e2e-out/gate");
+const LOCK = process.env.E2E_GATE_LOCK || GATE_LOCK;
 const SUITES = {
   fast: [
     ["block-search", "2"],
@@ -53,6 +55,13 @@ if (stale.length) {
   console.log(`FAIL dist/chrome is older than the sources (${stale.join(", ")}): run npm run build`);
   process.exit(1);
 }
+try {
+  await acquireGateLock({ path: LOCK });
+} catch (e) {
+  console.log(`FAIL ${e.message}`);
+  process.exit(1);
+}
+console.log(`e2e gate: holding ${LOCK} (pid ${process.pid})`);
 mkdirSync(LOGS, { recursive: true });
 
 function run(name, env, timeoutMs = 20 * 60 * 1000) {
