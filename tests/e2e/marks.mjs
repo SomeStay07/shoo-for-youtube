@@ -98,9 +98,13 @@ if (!LIB.FEATURES.marks) {
   check("UX r1 #2: warnings carry the '!' disc and full text colour; reading lines stay muted without it", warnings.length === 4 && readings.length >= 3 && warnings.every((s) => s.disc === '"!"') && readings.every((s) => s.disc === "none" && s.color !== warnings[0].color), { warnings, readings: readings.slice(0, 2) });
 
   await page.fill("#checkTitle", "Football tonight");
+  const jumpButton = await page.evaluate(() => {
+    const b = document.querySelector("#checkAnswer button");
+    return { title: b?.title, description: b?.getAttribute("aria-description"), text: b?.textContent };
+  });
   await page.click("#checkAnswer button");
   const jumped = await page.evaluate(() => ({ filter: document.getElementById("filter").value, rows: [...document.querySelectorAll("#words .row")].map((r) => r.dataset.word), focused: document.activeElement?.closest("#words .row")?.dataset.word ?? null }));
-  check("UX r1 #4: the line in 'Hidden by:' is a button that filters the list to that row and focuses it", jumped.filter === "*ball" && jumped.rows.includes("*ball") && jumped.focused === "*ball", jumped);
+  check("UX r1 #4: the line in 'Hidden by:' is a button that filters the list to that row and focuses it", jumped.filter === "*ball" && jumped.rows.includes("*ball") && jumped.focused === "*ball" && jumpButton.text === "*ball" && jumpButton.title === ctx.msg("checkHiddenJump") && jumpButton.description === ctx.msg("checkHiddenJump"), { jumped, jumpButton });
   await page.fill("#filter", "");
   await page.dispatchEvent("#filter", "input");
 

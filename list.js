@@ -355,7 +355,7 @@ function fineTune() {
       return;
     }
     const [before, after = ""] = t("checkHidden", "\u0001").split("\u0001");
-    answer.replaceChildren(before, el("button", { type: "button", class: "link mark", onclick: () => showWord(hit) }, hit), after);
+    answer.replaceChildren(before, el("button", { type: "button", class: "link mark", title: t("checkHiddenJump"), "aria-description": t("checkHiddenJump"), onclick: () => showWord(hit) }, hit), after);
   };
   field.addEventListener("input", update);
   chrome.storage.onChanged.addListener((changes, area) => {
