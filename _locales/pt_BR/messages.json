@@ -441,7 +441,7 @@
     }
   },
   "importConflictsAllowed": {
-    "message": "Continuam em \"As palavras não ocultam estes canais\", não foram ocultados: $LIST$",
+    "message": "Não foram ocultados porque estão em \"As palavras não ocultam estes canais\": $LIST$",
     "placeholders": {
       "list": {
         "content": "$1"
@@ -456,6 +456,14 @@
       },
       "count": {
         "content": "$2"
+      }
+    }
+  },
+  "allowStillHidden": {
+    "message": "$NAME$ continua oculto pela sua lista \"Canais\". Para ver os vídeos dele, remova-o de lá.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
       }
     }
   }

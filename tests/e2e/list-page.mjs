@@ -305,6 +305,15 @@ if (FEATURES.allow) {
   await page.click("#allow .removed button");
   const l2 = await until(() => getList(ctx), (l) => JSON.stringify(l.allow) === JSON.stringify(before), 3000);
   check("A1-12: Undo restores the row in its place", l2.ok, l2.value.allow?.map((e) => e.handle || e.id || e.name));
+  const pre4 = await getList(ctx);
+  await page.click('#allow .row[data-key="h:shoolinked"] button');
+  await until(() => page.evaluate(() => document.querySelector("#allow .removed")?.textContent || null), Boolean, 3000);
+  const gone4 = await getList(ctx);
+  await setList(ctx, { ...gone4, channels: [...gone4.channels, { handle: "@shoolinked", added: Date.now(), source: "card" }] });
+  const dropped = await until(() => page.evaluate(() => document.querySelectorAll("#allow .removed").length), (n) => n === 0, 3000);
+  check("code r2 #4: a section row removed with 'Let words hide it again', then hidden from another tab: the 'Removed · Undo' row goes (no dead Undo)", dropped.ok, dropped.value);
+  await setList(ctx, pre4);
+  await until(() => page.evaluate(() => document.querySelectorAll('#allow .row[data-key="h:shoolinked"]').length), (n) => n === 1, 3000);
   await page.fill("#filter", "shoolinked");
   const filteredAllow = await page.evaluate(() => document.querySelectorAll("#allow .row").length);
   await page.fill("#filter", "");

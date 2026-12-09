@@ -441,7 +441,7 @@
     }
   },
   "importConflictsAllowed": {
-    "message": "Kept in \"Words don't hide these channels\", not hidden: $LIST$",
+    "message": "Not hidden, because they're in \"Words don't hide these channels\": $LIST$",
     "placeholders": {
       "list": {
         "content": "$1"
@@ -456,6 +456,14 @@
       },
       "count": {
         "content": "$2"
+      }
+    }
+  },
+  "allowStillHidden": {
+    "message": "$NAME$ is still hidden by your \"Channels\" list. To show its videos, remove it there.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
       }
     }
   }

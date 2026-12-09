@@ -296,9 +296,11 @@ test("code r1 #3: a block wins on every Undo path; the both-lists state is never
   assert.equal(onBoth(L.unallow(L.restoreChannel(allowedMeanwhile, e({ handle: "@z" }), 0), { key: "h:z", blockTaken: [{ entry: e({ handle: "@z" }), index: 0 }] }).list), false, "unallow with a block to put back");
   assert.equal(onBoth(L.undoBlock({ v: 1, channels: [e({ handle: "@z" }), e({ handle: "@k" })], words: [] }, { key: "h:k", allowTaken: [{ entry: e({ handle: "@z" }), index: 0 }] })), false, "undoBlock never restores a section entry whose channel is blocked meanwhile");
   const tampered = { v: 1, channels: [e({ handle: "@x", name: "X" })], words: [], allow: [e({ handle: "@x", name: "X" })] };
-  assert.equal(L.shrinks("block", tampered, L.addChannel(tampered, { handle: "@x", name: "X" }, "card", 4, ON).list), false, "a block of a channel stored on both lists is not refused");
-  assert.equal(L.shrinks("allow", tampered, L.allowChannel(tampered, { handle: "@x", name: "X" }, "list", 4).list), false, "nor an allow");
-  assert.equal(L.listSize(tampered), 1, "a channel on both lists counts once");
+  const tb = L.addChannel(tampered, { handle: "@x", name: "X" }, "card", 4, ON);
+  assert.equal(L.shrinks("block", tampered, tb.list, tb.allowTaken.length), false, "a block of a channel stored on both lists is not refused (it declares the entry it moved)");
+  const ta = L.allowChannel(tampered, { handle: "@x", name: "X" }, "list", 4);
+  assert.equal(L.shrinks("allow", tampered, ta.list, ta.blockTaken.length), false, "nor an allow");
+  assert.equal(L.shrinks("allow", tampered, ta.list, 0), true, "undeclared, the same shrink is refused");
   const bg = loadBackground({ lib: LIB_ON, list: tampered });
   assert.notEqual(await bg.send({ type: "block", slot: { handle: "@x", name: "X" }, source: "card" }, { id: "shoo-test", tab: { id: 1 } }), null);
   assert.deepEqual([bg.store.list.channels.length, bg.store.list.allow?.length ?? 0], [1, 0]);
@@ -348,4 +350,57 @@ test("UX r2 S2: allowing a channel that was blocked by exactly one entry keeps t
   assert.deepEqual([r.list.allow[0].handle, r.list.allow[0].name, r.list.allow[0].source], ["@dustclips", "Dust", "list"]);
   const two = L.allowChannel({ v: 1, channels: [e({ handle: "@a1", name: "Same" }), e({ id: "UCabcdefghijklmnopqrstuv", name: "Same" })], words: [] }, { name: "Same" }, "list", 5);
   assert.equal(two.list.allow[0].handle, undefined, "two taken entries: nothing guessed");
+});
+
+const UCA = "UCabcdefghijklmnopqrstuv";
+const UCB = "UC0123456789abcdefghijkl";
+const tab = { id: "shoo-test", tab: { id: 1 } };
+
+test("code r2 #1 (background harness): a move that takes 2+ entries off the other list is not refused by the shrink guard", async () => {
+  const a = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [e({ handle: "@dust1", name: "Dust" }), e({ id: UCA, name: "Dust" })], words: [] } });
+  const ra = await a.send({ type: "allow", slot: { name: "Dust" }, source: "list" });
+  assert.notEqual(ra, null, "allow 'Dust' with two blocked Dusts");
+  assert.deepEqual([a.store.list.channels.length, a.store.list.allow.length, ra.blockTaken.length], [0, 1, 2]);
+  assert.notEqual(await a.send({ type: "unallow", key: ra.key, prev: ra.prev, index: ra.index, blockTaken: ra.blockTaken }), null);
+  assert.deepEqual(a.store.list.channels.map((c) => c.handle || c.id), ["@dust1", UCA], "Undo puts both back");
+
+  const b = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [], words: [], allow: [e({ handle: "@same1", name: "Same" }), e({ id: UCB, name: "Same" })] } });
+  const rb = await b.send({ type: "block", slot: { name: "Same" }, source: "sidebar" }, tab);
+  assert.notEqual(rb, null, "⊘ name-only against two section entries");
+  assert.deepEqual([b.store.list.channels.length, b.store.list.allow?.length ?? 0, rb.allowTaken.length], [1, 0, 2]);
+
+  const c = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [], words: [], allow: [e({ handle: "@x1", name: "X" }), e({ id: UCA, name: "X" })] } });
+  assert.notEqual(await c.send({ type: "restore", entry: e({ name: "X" }), index: 0 }), null, "restore of a hidden entry that takes 2 section entries");
+  assert.deepEqual([c.store.list.channels.length, c.store.list.allow?.length ?? 0], [1, 0]);
+
+  const bad = loadBackground({ lib: { ...LIB_ON, allowChannel: (l, s, src, now) => ({ ...L.allowChannel(l, s, src, now), list: { ...L.readList(l), channels: [] } }) }, list: { v: 1, channels: [e({ handle: "@k1" }), e({ handle: "@k2" })], words: [] } });
+  assert.equal(await bad.send({ type: "allow", slot: { handle: "@nomatch" }, source: "list" }), null, "red example: an allow that drops entries it never declared is still refused");
+  assert.equal(bad.store.list.channels.length, 2);
+});
+
+test("code r2 #2 (background harness): learnMany and import are not refused when they make or meet a both-lists state", async () => {
+  const bg = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [e({ handle: "@b", name: "B" })], words: [], allow: [e({ id: UCA, name: "Kept" })] } });
+  assert.equal(await bg.send({ type: "learnMany", patches: [{ key: `i:${UCA}`, list: "allow", patch: { handle: "@b" } }] }, tab), true, "a learned @handle that now equals a hidden entry's");
+  assert.equal(bg.store.list.allow[0].handle, "@b");
+  assert.notEqual(await bg.send({ type: "import", text: "@zz\nSome Name" }), null);
+  assert.equal(bg.store.list.channels.length, 3);
+});
+
+test("code r2 #3: an allow that leaves the channel hidden by another Channels entry says so (stillHidden); a bare @handle vs an {ID, name} entry can't be tied without a lookup", async () => {
+  const bg = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [e({ handle: "@hiddenfoo", name: "Foo" })], words: [] } });
+  const r = await bg.send({ type: "allow", slot: { id: UCB, name: "Foo" }, source: "reveal" });
+  assert.deepEqual([r.blockTaken.length, r.stillHidden], [0, "Foo"], "{ID, name} vs {@handle, same name}: nothing taken, the name still hides it");
+  const bg2 = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [e({ id: UCA, name: "Kept Name" })], words: [] } });
+  const r2 = await bg2.send({ type: "allow", slot: { handle: "@keptname" }, source: "list" });
+  assert.deepEqual([r2.blockTaken.length, r2.stillHidden], [0, null], "known limit (UX r2 S1): no name typed, nothing ties them");
+  const bg3 = loadBackground({ lib: LIB_ON, list: { v: 1, channels: [e({ handle: "@dust", name: "Dust" })], words: [] } });
+  const r3 = await bg3.send({ type: "allow", slot: { name: "Dust" }, source: "list" });
+  assert.deepEqual([r3.blockTaken.length, r3.stillHidden], [1, null], "a real move is not 'still hidden'");
+});
+
+test("strings that name the Channels list quote each locale's listChannels heading exactly", () => {
+  for (const loc of fs.readdirSync(path.join(root, "_locales"))) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, "_locales", loc, "messages.json"), "utf8"));
+    assert.ok(m.allowStillHidden?.message.includes(`"${m.listChannels.message}"`), `${loc}.allowStillHidden`);
+  }
 });

@@ -441,7 +441,7 @@
     }
   },
   "importConflictsAllowed": {
-    "message": "Bleiben in \"Wörter blenden diese Kanäle nicht aus\", nicht ausgeblendet: $LIST$",
+    "message": "Nicht ausgeblendet, weil sie in \"Wörter blenden diese Kanäle nicht aus\" stehen: $LIST$",
     "placeholders": {
       "list": {
         "content": "$1"
@@ -456,6 +456,14 @@
       },
       "count": {
         "content": "$2"
+      }
+    }
+  },
+  "allowStillHidden": {
+    "message": "$NAME$ bleibt über deine Liste \"Kanäle\" ausgeblendet. Damit seine Videos erscheinen, entferne ihn dort.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
       }
     }
   }

@@ -15,19 +15,35 @@ async function mutate(m, fn) {
   const before = L.readList(raw);
   const result = fn(before) || {};
   const next = result.list;
-  if (next && L.shrinks(m.type, before, next)) throw new Error(`${m.type} would shrink the list: refused`);
+  if (next && L.shrinks(m.type, before, next, result.moved)) throw new Error(`${m.type} would shrink the list: refused`);
   if (next && JSON.stringify(next) !== JSON.stringify(raw)) await chrome.storage.local.set({ list: next });
   return { ...result, raw };
 }
 
 const OPS = {
-  block: (m) => mutate(m, (l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now(), L.FEATURES)).then((r) => ({ key: r.key, prev: r.prev, index: r.index, allowTaken: r.allowTaken ?? [] })),
+  block: (m) =>
+    mutate(m, (l) => {
+      const r = L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now(), L.FEATURES);
+      return { ...r, moved: r.allowTaken?.length || 0 };
+    }).then((r) => ({ key: r.key, prev: r.prev, index: r.index, allowTaken: r.allowTaken ?? [] })),
   undoBlock: (m) => mutate(m, (l) => ({ list: L.undoBlock(l, m) })).then(() => true),
-  allow: (m) => mutate(m, (l) => L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken ?? [], as: r.key ? L.readAs(r.list.allow?.[r.index]) : null })),
+  allow: (m) =>
+    mutate(m, (l) => {
+      const r = L.allowChannel(l, m.slot || {}, String(m.source || "list"), Date.now());
+      return { ...r, moved: r.blockTaken?.length || 0 };
+    }).then((r) => {
+      const entry = r.key ? r.list.allow?.[r.index] : null;
+      const still = entry ? L.matchSlot(L.compile(r.list), entry) : null;
+      return { key: r.key, prev: r.prev, index: r.index, blockTaken: r.blockTaken ?? [], as: entry ? L.readAs(entry) : null, stillHidden: still ? L.labelOf(entry) : null };
+    }),
   unallow: (m) => mutate(m, (l) => L.unallow(l, m)).then((r) => ({ removed: r.removed, index: r.index })),
   restoreAllow: (m) => mutate(m, (l) => ({ list: L.restoreAllow(l, m.entry, m.index) })).then(() => true),
   unhide: (m) => mutate(m, (l) => L.removeChannel(l, m.key)).then((r) => ({ removed: r.removed, index: r.index })),
-  restore: (m) => mutate(m, (l) => ({ list: L.restoreChannel(l, m.entry, m.index) })).then(() => true),
+  restore: (m) =>
+    mutate(m, (l) => {
+      const r = L.restoreChannelTaken(l, m.entry, m.index);
+      return { list: r.list, moved: r.taken.length };
+    }).then(() => true),
   learnMany: (m) =>
     mutate(m, (l) => {
       let list = l;

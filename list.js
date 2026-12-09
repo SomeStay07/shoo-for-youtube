@@ -154,6 +154,7 @@ function render() {
   } else if (kept) refocus(kept);
 }
 
+let hidden = L.compile(L.emptyList());
 function channelRows(entries, kind, q) {
   const items = entries.map((e, i) => ({ e, i }));
   for (const [key, r] of kind.removed) if (!entries.some((e) => L.entryKey(e) === key)) items.push({ e: r.entry, i: r.index, removed: key });
@@ -163,10 +164,16 @@ function channelRows(entries, kind, q) {
     if (!matches(q, it.e.name, it.e.handle, it.e.id)) continue;
     if (it.removed) {
       const key = it.removed;
+      if (kind === ROWS.allow && L.matchSlot(hidden, it.e)) {
+        kind.removed.delete(key);
+        continue;
+      }
       rows.push(removedRow(labelOf(it.e), async () => {
         const r = kind.removed.get(key);
+        if (!r) return;
         kind.removed.delete(key);
         await send({ type: kind.restore, entry: r.entry, index: r.index });
+        render();
       }, `${kind.id}${key}`));
     } else rows.push(channelRow(it.e, kind));
   }
@@ -175,6 +182,7 @@ function channelRows(entries, kind, q) {
 
 function draw() {
   const q = L.norm($("filter").value);
+  hidden = L.compile({ ...list, allow: [] });
   $("channels").replaceChildren(...channelRows(list.channels, ROWS.channels, q));
   if (ALLOW) $("allow").replaceChildren(...channelRows(list.allow || [], ROWS.allow, q));
 
@@ -248,11 +256,13 @@ async function init() {
       if (slot.skip) return echo(el("p", { class: "muted echo" }, t("allowVideoLink")));
       allowInput.focus();
       const r = await send({ type: "allow", slot, source: "list" });
-      if (!r?.key) return;
+      if (!r) return echo(el("p", { class: "muted echo" }, t("cardNotSaved")));
+      if (!r.key) return;
       allowInput.value = "";
       syncAllow();
       const as = r.as || L.readAs(slot);
       const said = el("p", { class: "muted echo" }, as === "handle" ? t("addedAsHandle") : as === "link" ? t("addedAsLink") : t("addedAsName"));
+      if (r.stillHidden) return echo(said, el("p", { class: "moved" }, t("allowStillHidden", r.stillHidden)));
       if (!r.blockTaken?.length) return echo(said);
       const name = labelOf(r.blockTaken[0].entry);
       const undo = el("button", { type: "button", class: "link", onclick: async () => {

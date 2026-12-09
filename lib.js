@@ -441,13 +441,16 @@
     return { list: { ...list, channels }, removed, index };
   }
 
-  function restoreChannel(stored, entry, index) {
+  function restoreChannelTaken(stored, entry, index) {
     const list = readList(stored);
     const clean = cleanEntry(entry);
-    if (!clean) return list;
+    if (!clean) return { list, taken: [] };
     const out = { ...list, channels: putBack(list.channels, clean, index) };
-    return out.allow ? shaped(out, takeOut(out.allow, clean).entries) : out;
+    if (!out.allow) return { list: out, taken: [] };
+    const t = takeOut(out.allow, clean);
+    return { list: shaped(out, t.entries), taken: t.taken };
   }
+  const restoreChannel = (stored, entry, index) => restoreChannelTaken(stored, entry, index).list;
 
   function patchChannel(stored, key, patch, field = "channels") {
     const list = readList(stored);
@@ -730,14 +733,8 @@
 
   const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"];
   const count = (v) => (Array.isArray(v) ? v.length : 0);
-  function listSize(list) {
-    const allow = Array.isArray(list?.allow) ? list.allow : [];
-    if (!allow.length) return count(list?.channels) + count(list?.words);
-    const channels = Array.isArray(list?.channels) ? list.channels : [];
-    const blocked = entryIndex(channels.filter((e) => e && typeof e === "object"));
-    return channels.length + count(list?.words) + allow.filter((e) => !(e && typeof e === "object" && blocked.find(e) >= 0)).length;
-  }
-  const shrinks = (op, before, next) => !SHRINK_OPS.includes(op) && listSize(next) < listSize(before);
+  const listSize = (list) => count(list?.channels) + count(list?.words) + count(list?.allow);
+  const shrinks = (op, before, next, moved = 0) => !SHRINK_OPS.includes(op) && listSize(next) < listSize(before) - (Number.isInteger(moved) && moved > 0 ? moved : 0);
 
   function exportList(stored) {
     const list = readList(stored);
@@ -949,6 +946,7 @@
     undoBlock,
     removeChannel,
     restoreChannel,
+    restoreChannelTaken,
     settleBlock,
     patchChannel,
     addWord,
