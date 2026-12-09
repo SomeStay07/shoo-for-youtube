@@ -1,0 +1,39 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const checks = () => import(path.join(root, "scripts/release-checks.mjs"));
+const PAGE = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
+
+test("bye page: links to the feedback form and the store are fine, same-site files are fine", async () => {
+  const { thirdParty } = await checks();
+  const html = `<!doctype html><link rel="stylesheet" href="../../style.css"><link rel="icon" href="/errand-for-youtube/favicon.ico">
+<a href="https://docs.google.com/forms/d/e/1FAIpQLScyBVju13aygKeL1ZQQ8LSB8UHkBHkBR1n0mu_yN1a-jZzmig/viewform?usp=pp_url&entry.820481797=uninstall">Tell us</a>
+<a href="https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl">Reinstall</a><img src="shoo.png"><style>.x{background:url(./bg.png)}</style>`;
+  assert.deepEqual(thirdParty(html, PAGE), []);
+});
+
+test("bye page red examples: third-party scripts, fonts, images, @import, protocol-relative, a form or store host used for anything but a link", async () => {
+  const { thirdParty } = await checks();
+  const red = [
+    '<script src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>',
+    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto">',
+    '<img src="//cdn.example.com/pixel.gif">',
+    '<style>@import url("https://fonts.googleapis.com/css2?family=Inter");</style>',
+    "<style>@import 'https://cdn.example.com/x.css';</style>",
+    '<div style="background:url(https://cdn.example.com/bg.png)"></div>',
+    '<a href="https://example.com/track">x</a>',
+    '<iframe src="https://docs.google.com/forms/d/e/x/viewform?embedded=true"></iframe>',
+    '<img srcset="https://cdn.example.com/a.png 2x">',
+  ];
+  for (const html of red) assert.notDeepEqual(thirdParty(html, PAGE), [], html);
+});
+
+test("check:release is an npm script and stays out of npm test", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  assert.equal(pkg.scripts["check:release"], "node scripts/check-release.mjs");
+  assert.doesNotMatch(pkg.scripts.test, /check-release/);
+  assert.match(fs.readFileSync(path.join(root, "scripts/check-release.mjs"), "utf8"), /L\.BYE_URL|BYE_URL/);
+});
