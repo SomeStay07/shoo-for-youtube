@@ -15,7 +15,13 @@ const FAST = Number(process.env.FAST || 12);
 const SKIPS = Number(process.env.SKIPS || 14);
 const NEXT = "ytd-shorts #navigation-button-down button";
 const GUIDE = "ytd-mini-guide-entry-renderer a[href^='/shorts'], ytd-guide-entry-renderer a[href^='/shorts']";
-const norm = (h) => String(h || "").replace(/^@/, "").toLowerCase();
+const norm = (h) => {
+  let s = String(h || "").replace(/^@/, "");
+  try {
+    s = decodeURIComponent(s);
+  } catch {}
+  return s.toLowerCase();
+};
 mkdirSync(join(OUT, "v0.2.0"), { recursive: true });
 const ctx = await launch({ name: "shorts-live", ext: build.ext, width: 1280, height: 900 });
 await closeWelcome(ctx);
@@ -44,10 +50,15 @@ const done = async () => {
 
 async function enter(label) {
   await page.goto("https://www.youtube.com/", { waitUntil: "domcontentloaded" });
-  await consent(page);
-  await sleep(2500);
-  const b = await botOrConsent(page);
+  let b = null;
+  for (let i = 0; i < 3; i++) {
+    await consent(page);
+    await sleep(2500);
+    b = await botOrConsent(page);
+    if (b.bot || !b.consent) break;
+  }
   if (b.bot || b.consent) {
+    await page.screenshot({ path: join(OUT, `shorts-live-${label.replace(/\W+/g, "-")}-blocked.png`) }).catch(() => {});
     check(`${label}: reach the Shorts feed signed out`, null, `NOT TESTABLE live: ${b.bot ? "bot page" : "cookie dialog stayed"} at ${b.url}`);
     return false;
   }
@@ -99,11 +110,11 @@ for (const kind of ["first", "short", "stopped"]) {
 }
 check("S1-30 live: on real /shorts/ at 1280 px each notice sits beside the reel, clear of the reel, its actions, Up/Down and the guide (screenshots in .e2e-out/v0.2.0/s1-live-*)", geo.every((x) => x.ok), geo);
 const truth = new Map((await oracle()).filter((o) => o.id).map((o) => [o.id, o.handle]));
-const judged = decisions.filter((d) => d.ch);
-const wrong = judged.filter((d) => truth.has(d.id) && truth.get(d.id) && norm(truth.get(d.id)) !== norm(d.ch));
+const judged = decisions.filter((d) => d.ch && truth.has(d.id));
+const wrong = judged.filter((d) => truth.get(d.id) && norm(truth.get(d.id)) !== norm(d.ch));
 const onAds = judged.filter((d) => truth.has(d.id) && !truth.get(d.id));
-out.phases.compare = { decisions, truth: [...truth] };
-check(`S1-31 oracle: rule P names the channel YouTube's own event data gives, on every reel it decided (slow ${SLOW} + fast ${FAST} Next presses by the harness; the event data is read by the test only)`, judged.length >= 6 && wrong.length === 0, { decided: judged.length, wrong, none: decisions.filter((d) => !d.ch).length, byVia: Object.fromEntries(["panel", "bar", "none", "ad"].map((v) => [v, decisions.filter((d) => d.via === v).length])) });
+out.phases.compare = { decisions: [...decisions], truth: [...truth] };
+check(`S1-31 oracle: rule P names the channel YouTube's own event data gives, on every reel it decided (slow ${SLOW} + fast ${FAST} Next presses by the harness; the event data is read by the test only)`, judged.length >= 6 && wrong.length === 0, { decidedWithOracle: judged.length, oracle: truth.size, wrong, none: decisions.filter((d) => !d.ch).length, byVia: Object.fromEntries(["panel", "bar", "none", "ad"].map((v) => [v, decisions.filter((d) => d.via === v).length])) });
 check("ads: Shoo never named a channel on a reel YouTube's data gives no channel for", onAds.length === 0, onAds);
 const fastMs = judged.filter((d) => d.via === "panel").map((d) => d.ms).sort((a, b) => a - b);
 check("(note) live decision delay after the URL change, panel path (ms, median / max)", true, fastMs.length ? { n: fastMs.length, median: fastMs[Math.floor(fastMs.length / 2)], max: fastMs.at(-1) } : "none");
@@ -152,7 +163,10 @@ const media = await page.evaluate(() => window.__media).catch(() => null);
 await barCheck(truth2);
 out.phases.bars = barStats;
 check("late-bar risk: no new channel-bar link carried the previous reel's channel after the URL moved on (rule P would trust such a node), over harness slow/fast cadence and Shoo's own skips", barStats.late.length === 0 && barStats.newBarNodes > 0, barStats);
-out.phases.skip = { decisions, clicked, truth: [...truth2], media };
+out.phases.skip = { decisions: [...decisions], clicked, truth: [...truth2], media };
+const judged2 = decisions.filter((d) => d.ch && truth2.get(d.id));
+const wrong2 = judged2.filter((d) => norm(truth2.get(d.id)) !== norm(d.ch));
+check("S1-31 oracle, Shoo's own skips: every channel Shoo named in phase 2 matches YouTube's event data", judged2.length >= 4 && wrong2.length === 0, { decidedWithOracle: judged2.length, wrong: wrong2 });
 check("S1-31: Shoo never pressed Next on a reel whose channel isn't on the list (oracle)", badClicks.length === 0, { clicked, badClicks });
 const listedSeen = decisions.filter((d) => listed(d.id));
 if (!listedSeen.some((d) => d.why === "listed")) check(`S1-31: a listed channel's reel is skipped live`, null, `NOT TESTABLE live: none of ${decisions.length} reels in phase 2 came from the ${seenChannels.length} listed channels unpicked (${listedSeen.map((d) => d.why).join(",") || "0 listed"})`);

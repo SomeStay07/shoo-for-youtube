@@ -104,6 +104,7 @@ async function arm(name) {
     await metrics();
   }
   await beforeFull();
+  const shortsScript = acc.script;
   let off = null;
   if (ext && !blocked) {
     const s0 = shorts.own.ms;
@@ -112,7 +113,7 @@ async function arm(name) {
     off = +(shorts.own.ms - s0).toFixed(2);
   }
   await ctx.context.close();
-  return { name, reels, entries, blocked, scriptS: +acc.script.toFixed(2), content: { ...content.own, ms: +content.own.ms.toFixed(1) }, shorts: { ...shorts.own, ms: +shorts.own.ms.toFixed(1) }, offShortsMs: off };
+  return { name, reels, entries, blocked, scriptS: +shortsScript.toFixed(2), content: { ...content.own, ms: +content.own.ms.toFixed(1) }, shorts: { ...shorts.own, ms: +shorts.own.ms.toFixed(1) }, offShortsMs: off };
 }
 
 const [none, ext] = await Promise.all([arm("none"), arm("ext")]);

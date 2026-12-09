@@ -27,7 +27,7 @@ export const ORACLE = () => {
       seenBars.add(a);
       window.__bars.push({ at: performance.now(), href: a.getAttribute("href"), path: location.pathname });
     }
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
   document.addEventListener("yt-navigate-finish", (e) => {
     const d = e.detail;
     const entry = { at: performance.now(), vid: d?.endpoint?.reelWatchEndpoint?.videoId || null, handle: null, url: null };
@@ -54,7 +54,8 @@ export async function botOrConsent(page) {
   return page.evaluate(() => {
     const txt = document.body?.innerText || "";
     const bot = /\/sorry\//.test(location.href) || /unusual traffic|not a robot|confirm you.re not a bot/i.test(txt);
-    const consent = /consent\.youtube\.com/.test(location.href) || [...document.querySelectorAll("ytd-consent-bump-v2-lightbox")].some((n) => n.getClientRects().length > 0);
+    const vis = (n) => n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0 && getComputedStyle(n).visibility !== "hidden";
+    const consent = /consent\.youtube\.com/.test(location.href) || [...document.querySelectorAll("ytd-consent-bump-v2-lightbox, ytd-consent-bump-v2-lightbox tp-yt-paper-dialog")].some(vis);
     return { bot, consent, url: location.href };
   });
 }

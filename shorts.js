@@ -28,7 +28,8 @@
   const NAV = "ytd-shorts #navigation-button-up, ytd-shorts #navigation-button-down";
   const GUIDE = "ytd-mini-guide-renderer, tp-yt-app-drawer #guide-content";
   const HOLD_MS = { first: 6000, short: 4000, stopped: 8000 };
-  const MARK = "";
+  const MARK = "\uE000";
+  const SETTLE_MS = [30, 100, 300];
 
   const stats = { calls: 0, ms: 0, maxMs: 0 };
   let depth = 0;
@@ -329,15 +330,19 @@
     epoch++;
     navAt = performance.now();
     if (cur && !cur.decided) cur.left = true;
-    startWatch();
+    if (onShorts()) startWatch();
   }));
+  const settle = () => {
+    if (onShorts()) return startWatch();
+    for (const ms of SETTLE_MS) setTimeout(tick, ms);
+  };
   document.addEventListener("yt-navigate-finish", timed(() => {
     attach();
-    startWatch();
+    settle();
   }));
   window.addEventListener("popstate", timed(() => {
     sweep();
-    startWatch();
+    settle();
   }));
   document.addEventListener("click", timed((e) => {
     if (!e.isTrusted) return;
