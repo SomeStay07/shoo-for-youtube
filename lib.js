@@ -605,6 +605,11 @@
     return { ...list, channels, words: list.words.filter((w) => !dropWords.has(norm(w))) };
   }
 
+  const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"];
+  const count = (v) => (Array.isArray(v) ? v.length : 0);
+  const listSize = (list) => count(list?.channels) + count(list?.words) + count(list?.allow);
+  const shrinks = (op, before, next) => !SHRINK_OPS.includes(op) && listSize(next) < listSize(before);
+
   function exportList(stored) {
     const list = readList(stored);
     return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words };
@@ -816,6 +821,8 @@
     mergeImport,
     undoImport,
     exportList,
+    listSize,
+    shrinks,
     confirmHealth,
     healthStep,
     identityMissing,

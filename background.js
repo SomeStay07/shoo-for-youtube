@@ -10,45 +10,46 @@ function enqueue(job) {
   return run;
 }
 
-async function mutate(fn) {
+async function mutate(m, fn) {
   const { list: raw } = await chrome.storage.local.get("list");
   const before = L.readList(raw);
   const result = fn(before) || {};
   const next = result.list;
+  if (next && L.shrinks(m.type, before, next)) throw new Error(`${m.type} would shrink the list: refused`);
   if (next && JSON.stringify(next) !== JSON.stringify(raw)) await chrome.storage.local.set({ list: next });
   return { ...result, raw };
 }
 
 const OPS = {
-  block: (m) => mutate((l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index })),
+  block: (m) => mutate(m, (l) => L.addChannel(l, m.slot || {}, String(m.source || "card"), Date.now())).then((r) => ({ key: r.key, prev: r.prev, index: r.index })),
   undoBlock: (m) =>
-    mutate((l) => {
+    mutate(m, (l) => {
       const { list } = L.removeChannel(l, m.key);
       return { list: m.prev ? L.restoreChannel(list, m.prev, m.index) : list };
     }).then(() => true),
-  unhide: (m) => mutate((l) => L.removeChannel(l, m.key)).then((r) => ({ removed: r.removed, index: r.index })),
-  restore: (m) => mutate((l) => ({ list: L.restoreChannel(l, m.entry, m.index) })).then(() => true),
+  unhide: (m) => mutate(m, (l) => L.removeChannel(l, m.key)).then((r) => ({ removed: r.removed, index: r.index })),
+  restore: (m) => mutate(m, (l) => ({ list: L.restoreChannel(l, m.entry, m.index) })).then(() => true),
   learnMany: (m) =>
-    mutate((l) => {
+    mutate(m, (l) => {
       let list = l;
       for (const p of Array.isArray(m.patches) ? m.patches.slice(0, 500) : []) if (p && typeof p.key === "string") list = L.patchChannel(list, p.key, p.patch);
       return { list };
     }).then(() => true),
-  addWord: (m) => mutate((l) => ({ list: L.addWord(l, m.word) })).then(() => true),
-  removeWord: (m) => mutate((l) => ({ list: L.removeWord(l, m.word) })).then(() => true),
-  restoreWord: (m) => mutate((l) => ({ list: L.restoreWord(l, m.word, m.index) })).then(() => true),
+  addWord: (m) => mutate(m, (l) => ({ list: L.addWord(l, m.word) })).then(() => true),
+  removeWord: (m) => mutate(m, (l) => ({ list: L.removeWord(l, m.word) })).then(() => true),
+  restoreWord: (m) => mutate(m, (l) => ({ list: L.restoreWord(l, m.word, m.index) })).then(() => true),
 };
 
 const PAGE_OPS = {
-  editWord: (m) => mutate((l) => ({ list: L.editWord(l, m.from, m.to) })).then((r) => ({ changed: JSON.stringify(r.list) !== JSON.stringify(L.readList(r.raw)) })),
+  editWord: (m) => mutate(m, (l) => ({ list: L.editWord(l, m.from, m.to) })).then((r) => ({ changed: JSON.stringify(r.list) !== JSON.stringify(L.readList(r.raw)) })),
   import: (m) =>
-    mutate((l) => {
+    mutate(m, (l) => {
       const parsed = L.parseImport(String(m.text ?? ""));
       const merged = L.mergeImport(l, parsed, Date.now());
       return { list: merged.list, report: { format: parsed.format, found: parsed.channels.length + parsed.words.length, added: merged.added, idOnly: merged.idOnly, skipped: parsed.skipped, undo: merged.undo } };
     }).then((r) => ({ ...r.report, hadList: r.raw !== undefined })),
   undoImport: async (m) => {
-    const r = await mutate((l) => ({ list: L.undoImport(l, m.undo) }));
+    const r = await mutate(m, (l) => ({ list: L.undoImport(l, m.undo) }));
     const left = r.list;
     if (m.hadList === false && !left.channels.length && !left.words.length) await chrome.storage.local.remove("list");
     return true;
