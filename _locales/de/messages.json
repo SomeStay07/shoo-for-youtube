@@ -65,7 +65,7 @@
     }
   },
   "reasonWord": {
-    "message": "Ausgeblendet: Wort \"$WORD$\"",
+    "message": "Ausgeblendet: Wort $WORD$",
     "placeholders": {
       "word": {
         "content": "$1"
@@ -185,7 +185,7 @@
     }
   },
   "importSkippedPatterns": {
-    "message": "Reguläre Ausdrücke übersprungen: $COUNT$ (Shoo nimmt nur einfache Wörter)",
+    "message": "Reguläre Ausdrücke übersprungen: $COUNT$ (Shoo kann sie nicht in Wörter umwandeln)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Wort"
   },
   "listWordHint": {
-    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: \"Krypto\" trifft auch \"Kryptowährung\". Wörter mit bis zu 3 Buchstaben zählen nur ganz: \"Rad\" trifft nicht \"Radio\". Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
+    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: das Wort Krypto trifft auch Kryptowährung. Wörter mit bis zu 3 Buchstaben zählen nur ganz: das Wort Rad trifft nicht Radio. Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
   },
   "listAddMany": {
     "message": "Liste einfügen"
@@ -466,5 +466,76 @@
         "content": "$1"
       }
     }
+  },
+  "importConvertedPatterns": {
+    "message": "Reguläre Ausdrücke in Wörter umgewandelt: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordsFineTune": {
+    "message": "Ganze Wörter, * und Titeltest"
+  },
+  "wordsExampleWhole": {
+    "message": "\"Spiel\": nur das ganze Wort, Spielzeug bleibt"
+  },
+  "wordsExampleInside": {
+    "message": "*ball: auch als Teil eines Wortes, etwa Fußball"
+  },
+  "wordsExampleLonger": {
+    "message": "gta*: auch längere Wörter, etwa GTA6"
+  },
+  "wordsExampleApostrophe": {
+    "message": "here's: findet auch Titel mit typografischem Apostroph"
+  },
+  "checkTitle": {
+    "message": "Titel prüfen"
+  },
+  "checkTitlePlaceholder": {
+    "message": "Videotitel einfügen"
+  },
+  "checkHidden": {
+    "message": "Treffer: $LINE$",
+    "placeholders": {
+      "line": {
+        "content": "$1"
+      }
+    }
+  },
+  "checkNotHidden": {
+    "message": "Kein Wort deiner Liste trifft diesen Titel"
+  },
+  "wordReads": {
+    "message": "Gelesen als: $READING$",
+    "placeholders": {
+      "reading": {
+        "content": "$1"
+      }
+    }
+  },
+  "readWhole": {
+    "message": "nur \"$W$\" als ganzes Wort oder ganze Phrase",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readInside": {
+    "message": "auch als Teil anderer Wörter"
+  },
+  "readLonger": {
+    "message": "und Wörter, die so anfangen"
+  },
+  "warnUnclosed": {
+    "message": "Kein schließendes Anführungszeichen: Shoo sucht das Zeichen selbst"
+  },
+  "warnMiddleStar": {
+    "message": "* wirkt nur am Anfang oder Ende, hier sucht Shoo also nach dem * selbst"
+  },
+  "warnTooLong": {
+    "message": "Länger als 200 Zeichen, daher zählen Anführungszeichen und * als normale Zeichen"
   }
 }

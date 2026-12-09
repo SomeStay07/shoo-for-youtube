@@ -78,6 +78,7 @@
       const settings = (res.skipped.settings || []).map((s) => SETTINGS[s]?.()).filter(Boolean);
       if (settings.length) lines.push(el("p", { class: "muted" }, t("importSkippedSettings", settings.join(", "))));
       if (res.skipped.patterns) lines.push(el("p", { class: "muted" }, t("importSkippedPatterns", n(res.skipped.patterns))));
+      if (res.converted) lines.push(el("p", { class: "muted" }, t("importConvertedPatterns", n(res.converted))));
       if (res.skipped.other) lines.push(el("p", { class: "muted" }, t("importSkippedOther", n(res.skipped.other))));
       const F = globalThis.ShooLib.FEATURES;
       if (res.one === "handle") lines.push(el("p", { class: "muted" }, t("addedAsHandle")));

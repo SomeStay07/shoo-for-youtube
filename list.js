@@ -113,7 +113,7 @@ function wordRow(word) {
     document.addEventListener("pointerup", up, true);
     document.addEventListener("pointercancel", up, true);
   });
-  return el("li", { class: "row word", "data-word": word }, input, remove);
+  return el("li", { class: "row word", "data-word": word }, input, remove, ...wordReading(word, input));
 }
 
 const FOCUSABLE = "a, button, input";
@@ -277,6 +277,7 @@ async function init() {
       echo(said, el("p", { class: "moved" }, el("span", {}, t("allowMovedFromHidden", name)), " ", undo));
     });
   } else $("allowSection").remove();
+  fineTune();
   const g0 = performance.now();
   const { list: stored } = await chrome.storage.local.get("list");
   const getMs = performance.now() - g0;
@@ -289,6 +290,49 @@ async function init() {
     $("allowHead").focus({ preventScroll: true });
   }
   document.body.dataset.ready = "1";
+}
+
+const READ_WARN = { unclosed: () => t("warnUnclosed"), middleStar: () => t("warnMiddleStar"), tooLong: () => t("warnTooLong") };
+let readingIds = 0;
+function wordReading(word, input) {
+  if (!L.FEATURES.marks) return [];
+  const r = L.readWord(word);
+  if (!r) return [];
+  const lines = [];
+  if (r.whole !== undefined) lines.push(t("wordReads", t("readWhole", r.whole)));
+  else if (r.term !== undefined) lines.push(t("wordReads", `${r.term} (${[r.inside && t("readInside"), r.longer && t("readLonger")].filter(Boolean).join(", ")})`));
+  if (READ_WARN[r.warn]) lines.push(READ_WARN[r.warn]());
+  if (!lines.length) return [];
+  const id = `reads-${++readingIds}`;
+  input.setAttribute("aria-describedby", id);
+  return [el("div", { class: "reads muted", id }, ...lines.map((line) => el("p", {}, line)))];
+}
+
+function fineTune() {
+  if (!L.FEATURES.marks) return;
+  const field = el("input", { type: "text", id: "checkTitle", placeholder: t("checkTitlePlaceholder"), autocomplete: "off", spellcheck: "false" });
+  const answer = el("p", { id: "checkAnswer", role: "status", "aria-live": "polite" });
+  let words = null;
+  let match = null;
+  const update = () => {
+    if (!L.norm(field.value)) {
+      answer.textContent = "";
+      return;
+    }
+    if (words !== list.words) {
+      words = list.words;
+      match = L.compileWords(words);
+    }
+    const hit = match(field.value);
+    answer.textContent = hit === null ? t("checkNotHidden") : t("checkHidden", hit);
+  };
+  field.addEventListener("input", update);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.list) queueMicrotask(update);
+  });
+  const examples = el("ul", { class: "examples" }, ...[t("wordsExampleWhole"), t("wordsExampleInside"), t("wordsExampleLonger"), t("wordsExampleApostrophe")].map((line) => el("li", {}, line)));
+  const check = el("div", { class: "check" }, el("label", { for: "checkTitle" }, t("checkTitle")), field, answer);
+  $("wordHint").after(el("details", { id: "fineTune" }, el("summary", {}, t("wordsFineTune")), examples, check));
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {

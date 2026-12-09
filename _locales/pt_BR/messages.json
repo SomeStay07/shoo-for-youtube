@@ -65,7 +65,7 @@
     }
   },
   "reasonWord": {
-    "message": "Oculto: palavra \"$WORD$\"",
+    "message": "Oculto: palavra $WORD$",
     "placeholders": {
       "word": {
         "content": "$1"
@@ -185,7 +185,7 @@
     }
   },
   "importSkippedPatterns": {
-    "message": "Expressões regulares ignoradas: $COUNT$ (o Shoo só usa palavras simples)",
+    "message": "Expressões regulares ignoradas: $COUNT$ (o Shoo não consegue convertê-las em palavras)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Palavra"
   },
   "listWordHint": {
-    "message": "Só olha os títulos dos vídeos. Uma palavra oculta também as que começam com ela: \"alfa\" oculta \"alfas\". Palavras de até 3 letras contam só inteiras: \"sol\" não oculta \"soldado\". Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
+    "message": "Só olha os títulos dos vídeos. Uma palavra oculta também as que começam com ela: a palavra alfa oculta também alfas. Palavras de até 3 letras contam só inteiras: a palavra sol não oculta soldado. Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
   },
   "listAddMany": {
     "message": "Colar uma lista"
@@ -466,5 +466,76 @@
         "content": "$1"
       }
     }
+  },
+  "importConvertedPatterns": {
+    "message": "Expressões regulares convertidas em palavras: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordsFineTune": {
+    "message": "Palavras inteiras, * e teste de título"
+  },
+  "wordsExampleWhole": {
+    "message": "\"jogo\": só a palavra inteira, jogos continua"
+  },
+  "wordsExampleInside": {
+    "message": "*game: também dentro de palavras, como videogame"
+  },
+  "wordsExampleLonger": {
+    "message": "gta*: também palavras mais longas, como GTA6"
+  },
+  "wordsExampleApostrophe": {
+    "message": "here's: também acha títulos com apóstrofo curvo"
+  },
+  "checkTitle": {
+    "message": "Testar um título"
+  },
+  "checkTitlePlaceholder": {
+    "message": "Cole o título de um vídeo"
+  },
+  "checkHidden": {
+    "message": "Oculto por: $LINE$",
+    "placeholders": {
+      "line": {
+        "content": "$1"
+      }
+    }
+  },
+  "checkNotHidden": {
+    "message": "Nenhuma palavra da sua lista oculta este título"
+  },
+  "wordReads": {
+    "message": "Lido como: $READING$",
+    "placeholders": {
+      "reading": {
+        "content": "$1"
+      }
+    }
+  },
+  "readWhole": {
+    "message": "só \"$W$\" como palavra ou frase inteira",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readInside": {
+    "message": "também dentro de outras palavras"
+  },
+  "readLonger": {
+    "message": "e palavras que começam assim"
+  },
+  "warnUnclosed": {
+    "message": "Falta a aspa de fechamento, então o Shoo procura a própria aspa"
+  },
+  "warnMiddleStar": {
+    "message": "O * só funciona no começo ou no fim, então aqui o Shoo procura o próprio *"
+  },
+  "warnTooLong": {
+    "message": "Mais de 200 caracteres, então aspas e * contam como caracteres comuns"
   }
 }

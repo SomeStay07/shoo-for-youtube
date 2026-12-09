@@ -386,3 +386,33 @@ button.secondary:focus-visible {
     border: 1px solid ButtonText;
   }
 }
+
+.row.word {
+  flex-wrap: wrap;
+}
+
+.row.word .reads {
+  flex-basis: 100%;
+  margin-top: -4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#fineTune .examples {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+#fineTune .check {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#fineTune label {
+  font-weight: 500;
+}
+
+#checkAnswer:empty {
+  display: none;
+}

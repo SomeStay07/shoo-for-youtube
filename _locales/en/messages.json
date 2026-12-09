@@ -65,7 +65,7 @@
     }
   },
   "reasonWord": {
-    "message": "Hidden: word \"$WORD$\"",
+    "message": "Hidden: word $WORD$",
     "placeholders": {
       "word": {
         "content": "$1"
@@ -185,7 +185,7 @@
     }
   },
   "importSkippedPatterns": {
-    "message": "Regex patterns skipped: $COUNT$ (Shoo takes plain words only)",
+    "message": "Regex patterns skipped: $COUNT$ (Shoo can't turn these into words)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Word"
   },
   "listWordHint": {
-    "message": "Checks video titles only. A word also hides longer words that start with it: \"alpha\" hides \"alphas\" too. Words of 3 letters or fewer match whole words only: \"AI\" hides \"AI tools\", not \"air\". To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
+    "message": "Checks video titles only. A word also hides longer words that start with it: the word alpha hides alphas too. Words of 3 letters or fewer match whole words only: the word AI hides AI tools, but not air. To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
   },
   "listAddMany": {
     "message": "Paste a list"
@@ -466,5 +466,76 @@
         "content": "$1"
       }
     }
+  },
+  "importConvertedPatterns": {
+    "message": "Regex patterns turned into words: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordsFineTune": {
+    "message": "Whole words, * and a title check"
+  },
+  "wordsExampleWhole": {
+    "message": "\"news\": the whole word only, so newsletter stays"
+  },
+  "wordsExampleInside": {
+    "message": "*ball: also inside words, such as football"
+  },
+  "wordsExampleLonger": {
+    "message": "gta*: also longer words, such as GTA6"
+  },
+  "wordsExampleApostrophe": {
+    "message": "here's: also finds titles with a curly apostrophe"
+  },
+  "checkTitle": {
+    "message": "Check a title"
+  },
+  "checkTitlePlaceholder": {
+    "message": "Paste a video title"
+  },
+  "checkHidden": {
+    "message": "Hidden by: $LINE$",
+    "placeholders": {
+      "line": {
+        "content": "$1"
+      }
+    }
+  },
+  "checkNotHidden": {
+    "message": "No word on your list hides this title"
+  },
+  "wordReads": {
+    "message": "Reads as: $READING$",
+    "placeholders": {
+      "reading": {
+        "content": "$1"
+      }
+    }
+  },
+  "readWhole": {
+    "message": "only \"$W$\" as a whole word or phrase",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readInside": {
+    "message": "also inside other words"
+  },
+  "readLonger": {
+    "message": "and words that start with it"
+  },
+  "warnUnclosed": {
+    "message": "No closing quote, so Shoo looks for the quote mark itself"
+  },
+  "warnMiddleStar": {
+    "message": "* works only at the start or end, so here Shoo looks for the * itself"
+  },
+  "warnTooLong": {
+    "message": "Over 200 characters, so quotes and * count as plain characters"
   }
 }

@@ -65,7 +65,7 @@
     }
   },
   "reasonWord": {
-    "message": "Oculto: palabra \"$WORD$\"",
+    "message": "Oculto: palabra $WORD$",
     "placeholders": {
       "word": {
         "content": "$1"
@@ -185,7 +185,7 @@
     }
   },
   "importSkippedPatterns": {
-    "message": "Expresiones regulares omitidas: $COUNT$ (Shoo solo usa palabras simples)",
+    "message": "Expresiones regulares omitidas: $COUNT$ (Shoo no puede convertirlas en palabras)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -285,7 +285,7 @@
     "message": "Palabra"
   },
   "listWordHint": {
-    "message": "Solo revisa los títulos de los videos. Una palabra oculta también las que empiezan con ella: \"alfa\" oculta \"alfas\". Las de 3 letras o menos cuentan solo completas: \"sol\" no oculta \"soldado\". Para conservar los videos de un canal, agrégalo en \"Las palabras no ocultan estos canales\"."
+    "message": "Solo revisa los títulos de los videos. Una palabra oculta también las que empiezan con ella: la palabra alfa oculta también alfas. Las de 3 letras o menos cuentan solo completas: la palabra sol no oculta soldado. Para conservar los videos de un canal, agrégalo en \"Las palabras no ocultan estos canales\"."
   },
   "listAddMany": {
     "message": "Pegar una lista"
@@ -466,5 +466,76 @@
         "content": "$1"
       }
     }
+  },
+  "importConvertedPatterns": {
+    "message": "Expresiones regulares convertidas en palabras: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordsFineTune": {
+    "message": "Palabras completas, * y prueba de título"
+  },
+  "wordsExampleWhole": {
+    "message": "\"gato\": solo la palabra completa, gatos se queda"
+  },
+  "wordsExampleInside": {
+    "message": "*juego: también dentro de palabras, como videojuego"
+  },
+  "wordsExampleLonger": {
+    "message": "gta*: también palabras más largas, como GTA6"
+  },
+  "wordsExampleApostrophe": {
+    "message": "here's: también encuentra títulos con apóstrofo curvo"
+  },
+  "checkTitle": {
+    "message": "Probar un título"
+  },
+  "checkTitlePlaceholder": {
+    "message": "Pega un título de video"
+  },
+  "checkHidden": {
+    "message": "Oculto por: $LINE$",
+    "placeholders": {
+      "line": {
+        "content": "$1"
+      }
+    }
+  },
+  "checkNotHidden": {
+    "message": "Ninguna palabra de tu lista oculta este título"
+  },
+  "wordReads": {
+    "message": "Se lee así: $READING$",
+    "placeholders": {
+      "reading": {
+        "content": "$1"
+      }
+    }
+  },
+  "readWhole": {
+    "message": "solo \"$W$\" como palabra o frase completa",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readInside": {
+    "message": "también dentro de otras palabras"
+  },
+  "readLonger": {
+    "message": "y palabras que empiezan así"
+  },
+  "warnUnclosed": {
+    "message": "Falta la comilla de cierre, así que Shoo busca la comilla tal cual"
+  },
+  "warnMiddleStar": {
+    "message": "* solo funciona al principio o al final, así que aquí Shoo busca el * tal cual"
+  },
+  "warnTooLong": {
+    "message": "Más de 200 caracteres: las comillas y el * cuentan como caracteres normales"
   }
 }

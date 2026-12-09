@@ -39,6 +39,7 @@ const SUITES = {
     ["flags-off", "T7"],
     ["allow", "A1"],
     ["allow-looks", "A1 W4"],
+    ["marks", "N1", { nt: /NOT TESTABLE live: / }],
   ],
   long: [
     ["stick", "3", { env: { CYCLES: "6" }, timeoutMs: 60 * 60 * 1000 }],
