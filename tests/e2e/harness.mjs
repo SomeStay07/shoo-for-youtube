@@ -116,7 +116,7 @@ export async function launch({ name, extension = true, width = 1280, height = 90
     } catch {}
     if (origin.startsWith("chrome-extension://")) extRequests.push({ from: origin.slice(0, 80), url: url.slice(0, 120) });
   });
-  const ctx = { context, errors, extRequests, port, name, probes };
+  const ctx = { context, errors, extRequests, port, name, probes, profile, keep };
   if (!extension) return ctx;
   let [worker] = context.serviceWorkers();
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
@@ -206,6 +206,7 @@ export async function finish(ctx, check) {
   check("no extension errors", ctx.errors.length === 0, ctx.errors.slice(0, 5));
   check("no network requests from the extension", ctx.extRequests.length === 0, ctx.extRequests.slice(0, 5));
   await ctx.context.close().catch(() => {});
+  if (ctx.profile && !ctx.keep && !process.env.KEEP_PROFILES) rmSync(ctx.profile, { recursive: true, force: true });
 }
 
 class RawPage {
