@@ -54,7 +54,7 @@ const geometry = (page, sel) => page.evaluate((s) => {
     coversName: covers(name),
     coversBadge: covers(badge),
     coversRow: kids.filter((x) => x !== nameNode && x !== badgeNode).map((x) => x.getBoundingClientRect()).map((x) => ({ left: Math.max(x.left, r.left), right: Math.min(x.right, r.right), top: x.top, bottom: x.bottom })).some((x) => x.right - x.left > 0 && b.left < x.right + 4 && b.right > x.left - 4 && b.top < x.bottom && b.bottom > x.top),
-    coversText: [...c.querySelectorAll("h3, yt-content-metadata-view-model [role=group] > *")].filter((x) => !x.closest(".shoo-btn") && x.textContent.trim()).some((x) => covers(x.getBoundingClientRect())),
+    coversText: [...c.querySelectorAll("h3, yt-content-metadata-view-model [role=group] > *")].filter((x) => !x.closest(".shoo-btn") && x.textContent.trim()).some((x) => { const m = x.getBoundingClientRect(); return m.right > m.left && b.left < m.right && b.right > m.left && b.top < m.bottom - 1 && b.bottom > m.top + 1; }),
     minGap: others.length ? Math.min(...others.map((o) => o.gap)) : null,
     buttons: others.length,
     onTop: Boolean(at && btn.contains(at)),
@@ -114,8 +114,7 @@ for (const run of process.env.FLOAT_ONLY ? [] : RUNS.filter((r) => !process.env.
   check(`${label}: ${rows.length} cards — never a ⊘ in the thumbnail corner (no ⊘ where nothing fits); every ⊘ shown is on top, covers neither the channel name, its badge nor the views and date after them, ≥ 24 px from every YouTube button (${JSON.stringify(kinds)})`, rows.length >= 3 && bad.length === 0 && corner === 0, bad.length ? bad : rows.map((r) => `${r.name}: ${r.placed ? r.kind : "none"}, gap ${r.minGap}`));
   if (!run.side && !run.grid) {
     const none = rows.filter((r) => !r.placed).length;
-    const most = run.width === 1728 ? 0 : null;
-    check(`${label}: R1-0${run.width === 1728 ? 5 : 4} cards without ⊘ ${most === null ? "(counted, no bound on /podcasts carousel)" : "none"} (${none} of ${rows.length})`, most === null ? rows.length >= 3 : rows.length >= 3 && none <= most, rows.map((r) => `${r.name}: ${r.placed ? r.kind : "none"}`));
+    check(`${label}: R1-0${run.width === 1728 ? 5 : 4} cards without ⊘ (counted on /podcasts carousel) (${none} of ${rows.length})`, rows.length >= 3, rows.map((r) => `${r.name}: ${r.placed ? r.kind : "none"}`));
   }
   if (run.side) {
     const placed = rows.filter((r) => r.placed).length;

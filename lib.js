@@ -1141,7 +1141,7 @@
     const underText = () => {
       if (!foot) return null;
       const spill = Math.max(0, gap - PIN_ROW_CLEAR);
-      const top = Math.floor(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
+      const top = Math.round(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
       const left = Math.round(rtl ? foot.right - PIN_SIZE : foot.left);
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
       return top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s) ? { ...out(s), foot: true } : null;

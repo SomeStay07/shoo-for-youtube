@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "e2e": "node scripts/run-e2e.mjs fast",
     "e2e:long": "node scripts/run-e2e.mjs long",
+    "check:copy": "node scripts/check-copy.mjs",
     "check:release": "node scripts/check-release.mjs"
   },
   "devDependencies": {

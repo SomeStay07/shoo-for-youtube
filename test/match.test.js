@@ -312,6 +312,7 @@ test("R1-03 / R1.1 grid cards: after-name first, then the third spot under the t
   const roomy = { box: rect(264, 301, 539, 698), row: rect(264, 612, 534, 632), end: rect(264, 614, 380, 630), foot: rect(264, 588, 534, 676), buttons: [rect(509, 582, 549, 622)], below: 40 };
   assert.deepEqual(L.pinSpot({ ...roomy, footLast: true }), { kind: "pin", left: 120, top: 309 }, "live /podcasts at 1728 px: after-name fits, so it stays there (grid order)");
   assert.deepEqual(L.pinSpot(roomy), { kind: "pin", left: 0, top: 379, foot: true }, "sidebar order (default) is unchanged: under the text first");
+  assert.deepEqual(L.pinSpot({ box: rect(905, 68.4, 1249, 189.6), row: rect(1144, 130.4, 1249, 148.4), end: rect(1144, 130.4, 1200, 148.4), foot: rect(1144, 68.4, 1249, 165.6), buttons: [rect(1209, 149.6, 1249, 189.6)], below: 8 }), { kind: "pin", left: 239, top: 98, foot: true }, "sub-pixel fractional sidebar: button top never overlaps foot.bottom (68.4 + 98 = 166.4 >= 165.6)");
   assert.deepEqual(L.pinSpot({ ...live, below: 40, buttons: [kebab, rect(96, 650, 136, 690)] }), { kind: "none" }, "a button under the text: neither spot is clear");
   assert.deepEqual(L.pinSpot({ ...live, rtl: true, row: rect(96, 578, 259, 598), end: rect(96, 580, 259, 596), buttons: [rect(86, 526, 126, 566)], below: 40 }), { kind: "pin", right: 0, top: 289, foot: true }, "RTL: under the text at its right edge");
 });

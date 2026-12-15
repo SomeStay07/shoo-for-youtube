@@ -1,9 +1,15 @@
+import { createRequire } from "node:module";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, openRealPopup, ROOT } from "./harness.mjs";
 import { serve, watchGridLockup } from "./fixtures.mjs";
 import { observerCounts } from "./observer-counts.mjs";
+import { expectedObservers } from "./flag-footprint.mjs";
 import { flaggedBuild } from "./flag-build.mjs";
+
+const BUILD_FLAGS = createRequire(import.meta.url)(join(ROOT, "lib.js")).FEATURES;
+const WANT_ON_MO = expectedObservers({ ...BUILD_FLAGS, comments: true, commentButton: true }).MutationObserver;
+const WANT_OFF_MO = expectedObservers({ ...BUILD_FLAGS, comments: false, commentButton: false }).MutationObserver;
 
 const { check } = reporter("comments");
 const SHOTS = join(ROOT, ".e2e-out/v0.2.0");
@@ -269,7 +275,7 @@ check("C1-17 typing in the comment box keeps its text, colour and focus", typed.
 
 const cdp = await ctx.context.newCDPSession(page);
 const oc = await observerCounts(cdp);
-check("C1 adds one MutationObserver (comments on): Shoo's observer count = base 4 + 1", oc.shooMO === 5, oc);
+check(`C1 adds one MutationObserver (comments on): Shoo's observer count = expected (${WANT_ON_MO})`, oc.shooMO === WANT_ON_MO, { ...oc, want: WANT_ON_MO });
 
 await serve(ctx.context, URL2, watchWith({ threads: REPLIES, ownerHandle: `@${t0.handle.slice(1)}`, ownerName: "Listed Owner" }));
 await setList(ctx, listOf([entry(t0.handle, { name: "Listed Owner" })]));
@@ -516,7 +522,39 @@ await sleep(400);
 const offRows = await scan(opage);
 const ocdp = await off.context.newCDPSession(opage);
 const ooc = await observerCounts(ocdp);
-check("C1-20 / C2-10 comments and commentButton off: nothing hides, no ⊘ on hover, no comment observer (base 4)", offRows.every((r) => r.shown && !r.hideThread && !r.hideBox) && (await opage.evaluate(() => document.querySelectorAll(".shoo-cmt").length)) === 0 && ooc.shooMO === 4, { hidden: offRows.filter((r) => !r.shown).length, mo: ooc.shooMO });
+check(`C1-20 / C2-10 comments and commentButton off: nothing hides, no ⊘ on hover, no comment observer (${WANT_OFF_MO}, one less than on)`, offRows.every((r) => r.shown && !r.hideThread && !r.hideBox) && (await opage.evaluate(() => document.querySelectorAll(".shoo-cmt").length)) === 0 && ooc.shooMO === WANT_OFF_MO, { hidden: offRows.filter((r) => !r.shown).length, mo: ooc.shooMO, want: WANT_OFF_MO });
 await finish(off, check);
+
+// H1-04 / H1-05 / H1-08: comments health check ("!" after 5+ visible comment headers with 0 readable author links)
+const tabOf = async (p) => {
+  await p.bringToFront();
+  return ctx.worker.evaluate(() => chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => t?.id));
+};
+const healthOf = async (tabId) => {
+  const { health = {} } = await ctx.worker.evaluate(() => chrome.storage.session.get("health"));
+  return { entry: health[tabId] || null, badge: await ctx.worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId) };
+};
+const brokenThreads = Array.from({ length: 6 }, (_, i) => `<ytd-comment-thread-renderer><div id="comment-container"><ytd-comment-view-model><div id="body"><div id="main"><div id="header"><div id="header-author"><h3><span>Anon ${i}</span></h3><span id="published-time-text">1 day ago</span></div></div><div id="content-text">comment ${i}</div></div></div></ytd-comment-view-model></div></ytd-comment-thread-renderer>`).join("\n");
+const URL_BROKEN = "https://www.youtube.com/watch?v=shooCmtBrk";
+const URL_EMPTY = "https://www.youtube.com/watch?v=shooCmtEmp";
+const healthySide = [watchGridLockup({ vid: "shooSideOk1", title: "Side video", handle: "@sideok", name: "Side Ok" })];
+await serve(ctx.context, URL_BROKEN, watchWith({ threads: brokenThreads, side: healthySide }));
+await serve(ctx.context, URL_EMPTY, watchWith({ threads: "", side: healthySide }));
+await setList(ctx, listOf([]));
+await page.goto(URL_EMPTY, { waitUntil: "domcontentloaded" });
+const hTab = await tabOf(page);
+await sleep(14000);
+const hEmpty = await healthOf(hTab);
+check("H1-05: /watch with comments not loaded yet raises no '!'", hEmpty.badge !== "!" && !hEmpty.entry?.missing?.includes("comments"), hEmpty);
+await page.goto(URL_BROKEN, { waitUntil: "domcontentloaded" });
+const hBroken = await until(() => healthOf(hTab), (h) => h.badge === "!" && h.entry?.missing?.includes("comments"), 20000);
+check("H1-04: /watch with 5+ visible comment headers and 0 readable author links raises '!' for surface 'comments'", hBroken.ok && hBroken.value.entry?.missing?.includes("comments"), hBroken.value);
+const hp = await openRealPopup(ctx, page);
+const hPop = await hp.eval(() => ({ text: document.querySelector("#health p")?.textContent, hidden: document.getElementById("health").hidden, href: document.getElementById("reportHere")?.href || "" }));
+await hp.close();
+check("H1-08: popup names comments under videos and report link carries surface 'comments'", !hPop.hidden && hPop.text === ctx.msg("popupBroken", ctx.msg("surfaceComments")) && /entry\.593235433=comments/.test(hPop.href), hPop);
+await page.goto(URL1, { waitUntil: "domcontentloaded" });
+const hClear = await until(() => healthOf(hTab), (h) => h.badge !== "!" && (!h.entry || !h.entry.missing.includes("comments")), 15000);
+check("H1-03 / H1-06: returning to healthy comments clears '!'", hClear.ok, hClear.value);
 
 await finish(ctx, check);

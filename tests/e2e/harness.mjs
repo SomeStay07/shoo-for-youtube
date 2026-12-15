@@ -246,39 +246,44 @@ async function cdpTargets(port) {
 }
 
 export async function openRealPopup(ctx, frontPage) {
-  if (frontPage) await frontPage.bringToFront();
-  await sleep(200);
-  const r = await ctx.worker.evaluate(async () => {
-    try {
-      await chrome.action.openPopup();
-      return "ok";
-    } catch (e) {
-      return String(e);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (frontPage) await frontPage.bringToFront();
+    await sleep(200);
+    const r = await ctx.worker.evaluate(async () => {
+      try {
+        await chrome.action.openPopup();
+        return "ok";
+      } catch (e) {
+        return String(e);
+      }
+    });
+    if (r !== "ok") throw new Error(`openPopup: ${r}`);
+    let target;
+    for (let i = 0; i < 40 && !target; i++) {
+      target = (await cdpTargets(ctx.port)).find((t) => t.url.includes("/popup.html") && t.type === "page");
+      if (!target) await sleep(100);
     }
-  });
-  if (r !== "ok") throw new Error(`openPopup: ${r}`);
-  let target;
-  for (let i = 0; i < 40 && !target; i++) {
-    target = (await cdpTargets(ctx.port)).find((t) => t.url.includes("/popup.html") && t.type === "page");
-    if (!target) await sleep(100);
+    if (!target) throw new Error("popup target not found");
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((res, rej) => {
+      ws.addEventListener("open", res);
+      ws.addEventListener("error", rej);
+    });
+    const page = new RawPage(ws);
+    await page.send("Runtime.enable");
+    for (let i = 0; i < 40; i++) {
+      if (await page.eval(() => document.body?.dataset.ready === "1").catch(() => false)) break;
+      await sleep(100);
+    }
+    page.isOpen = async () => (await cdpTargets(ctx.port)).some((t) => t.id === target.id);
+    page.close = async () => {
+      await fetch(`http://127.0.0.1:${ctx.port}/json/close/${target.id}`).catch(() => {});
+    };
+    const hasI18n = await page.eval(() => Boolean(globalThis.chrome?.i18n?.getMessage?.("extName"))).catch(() => false);
+    if (hasI18n || attempt === 1) return page;
+    await page.close();
+    await sleep(300);
   }
-  if (!target) throw new Error("popup target not found");
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => {
-    ws.addEventListener("open", res);
-    ws.addEventListener("error", rej);
-  });
-  const page = new RawPage(ws);
-  await page.send("Runtime.enable");
-  for (let i = 0; i < 40; i++) {
-    if (await page.eval(() => document.body?.dataset.ready === "1").catch(() => false)) break;
-    await sleep(100);
-  }
-  page.isOpen = async () => (await cdpTargets(ctx.port)).some((t) => t.id === target.id);
-  page.close = async () => {
-    await fetch(`http://127.0.0.1:${ctx.port}/json/close/${target.id}`).catch(() => {});
-  };
-  return page;
 }
 
 export async function forceWatchGrid(page) {
