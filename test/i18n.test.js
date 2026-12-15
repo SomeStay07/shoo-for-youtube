@@ -83,3 +83,17 @@ test("noButtonHint follows the how-to on the welcome page and stands next to lis
   assert.match(list, /<p[^>]*data-i18n="listMisses"[^>]*><\/p>\s*<p[^>]*data-i18n="noButtonHint"[^>]*><\/p>|<p[^>]*data-i18n="noButtonHint"[^>]*><\/p>\s*<p[^>]*data-i18n="listMisses"[^>]*><\/p>/);
   assert.doesNotMatch(list, /id="empty"[^>]*noButtonHint|noButtonHint[^>]*id="empty"/);
 });
+
+test("M7 strings: every quoted label matches that locale's label, and never-say terms appear in no locale, README or PRIVACY", () => {
+  const NEVER = /\b(auto-?scroll|skip ads|undetectable|won't count a view|whitelist|allow ?list|doesn't touch the player|no wildcards?)\b/i;
+  for (const loc of locales) {
+    const m = messages[loc];
+    assert.ok(m.welcomeHowTo.message.includes(`"${m.pageHide.message}"`), `${loc}.welcomeHowTo quotes pageHide`);
+    assert.ok(m.listWordHint.message.includes(`"${m.listAllowed.message}"`), `${loc}.listWordHint quotes listAllowed`);
+    for (const key of ["listMisses", "importNoLink", "importNoLinkShortsComments", "addedAsNameShortsComments"]) {
+      assert.ok(m[key].message.includes(`"${m.pageLinkChannel.message}"`), `${loc}.${key} quotes pageLinkChannel`);
+    }
+    for (const [k, { message }] of Object.entries(m)) assert.doesNotMatch(message, NEVER, `${loc}.${k}`);
+  }
+  for (const file of ["README.md", "PRIVACY.md"]) assert.doesNotMatch(read(file), NEVER, file);
+});

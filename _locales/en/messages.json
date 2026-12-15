@@ -51,7 +51,7 @@
     "message": "Hide this channel's videos"
   },
   "pageHidden": {
-    "message": "Shoo hides this channel in search and next to the player"
+    "message": "Shoo hides this channel's videos and comments and skips its Shorts"
   },
   "pageBack": {
     "message": "Back to results"
@@ -286,7 +286,7 @@
     "message": "Reloaded"
   },
   "welcomeHowTo": {
-    "message": "To hide a channel, hover one of its videos and click ⊘. To add words or bring a channel back, open Shoo's menu, then \"Edit list\"."
+    "message": "To hide a channel, hover one of its videos and click ⊘. To add words or bring a channel back, open Shoo's menu, then \"Edit list\". Shoo also skips Shorts from channels you hid and hides their comments under videos, as long as it has their @handle. To add a channel you see in Shorts, open its page and click \"Hide this channel's videos\". To hide the channel behind a comment, hover the comment and click ⊘ after the @handle."
   },
   "welcomeOpenYouTube": {
     "message": "Open YouTube"
@@ -310,7 +310,7 @@
     "message": "Word"
   },
   "listWordHint": {
-    "message": "Checks video titles only. A word also hides longer words that start with it: the word alpha hides alphas too. Words of 3 letters or fewer match whole words only: the word AI hides AI tools, but not air. To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
+    "message": "Checks video titles only. Not in the Shorts feed. A word also hides longer words that start with it: the word alpha hides alphas too. Words of 3 letters or fewer match whole words only: the word AI hides AI tools, but not air. To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
   },
   "listAddMany": {
     "message": "Paste a list"
@@ -333,7 +333,7 @@
     "message": "No name yet, so Shoo can miss this channel. Open it once from the link below: on its page Shoo learns its name and @handle."
   },
   "listMisses": {
-    "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere and aren't updated after a rename. On such a channel's page, click \"This is the channel\" and Shoo saves its link. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player."
+    "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere except the Shorts feed and comments. They aren't updated after a rename. Find such a channel's page on YouTube and click \"This is the channel\": Shoo saves its @handle. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player."
   },
   "noButtonHint": {
     "message": "If a video shows no ⊘ when you hover it, open the video or its channel and click \"Hide this channel's videos\" next to Subscribe. In the row of Shorts in search, only words work."
@@ -504,7 +504,7 @@
     "message": "This is the channel"
   },
   "commentHidden": {
-    "message": "Shoo hid comments and videos from $CHANNEL$",
+    "message": "Shoo hid comments and videos from $CHANNEL$ and will skip its Shorts",
     "placeholders": {
       "channel": {
         "content": "$1"
@@ -512,7 +512,7 @@
     }
   },
   "commentHideTip": {
-    "message": "Shoo: hide comments and videos from $CHANNEL$",
+    "message": "Shoo: hide comments and videos from $CHANNEL$, skip its Shorts",
     "placeholders": {
       "channel": {
         "content": "$1"
@@ -638,5 +638,8 @@
   },
   "checkTitleNote": {
     "message": "Checks words only. \"Words don't hide these channels\" doesn't apply here."
+  },
+  "listMissesFeeds": {
+    "message": "In the Shorts feed, Shoo skips Shorts only from channels on your list whose @handle it knows. It never skips a Short you opened yourself, from a link or a thumbnail. Words don't skip Shorts. You may see and hear a Short from a channel on your list for a moment before Shoo skips it. Shoo hides comments only under videos, not under Shorts, in posts or in live chat, and only from channels on your list whose @handle it knows. If such a channel starts a thread, Shoo hides the whole thread. If it replies in someone else's thread, Shoo hides just that reply, and the rest of the thread stays. Words don't hide comments. If a channel on your list has an ID but no @handle, open it from this page: on the channel's page Shoo learns the @handle."
   }
 }

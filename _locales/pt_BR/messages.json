@@ -51,7 +51,7 @@
     "message": "Ocultar vídeos deste canal"
   },
   "pageHidden": {
-    "message": "O Shoo oculta este canal na pesquisa e ao lado do player"
+    "message": "O Shoo oculta os vídeos e comentários deste canal e pula os Shorts dele"
   },
   "pageBack": {
     "message": "Voltar aos resultados"
@@ -286,7 +286,7 @@
     "message": "Pronto"
   },
   "welcomeHowTo": {
-    "message": "Para ocultar um canal, passe o mouse num vídeo dele e clique em ⊘. Para adicionar palavras ou trazer um canal de volta: menu do Shoo, \"Editar a lista\"."
+    "message": "Para ocultar um canal, passe o mouse por um dos vídeos dele e clique em ⊘. Para adicionar palavras ou voltar a mostrar um canal, abra o menu do Shoo e clique em \"Editar lista\". O Shoo também pula os Shorts dos canais que você ocultou e oculta os comentários deles embaixo dos vídeos, se conhecer o @identificador deles. Para adicionar um canal que você vê nos Shorts, abra a página dele e clique em \"Ocultar vídeos deste canal\". Para ocultar o canal de quem comentou, passe o mouse no comentário e clique em ⊘ depois do @identificador."
   },
   "welcomeOpenYouTube": {
     "message": "Abrir o YouTube"
@@ -310,7 +310,7 @@
     "message": "Palavra"
   },
   "listWordHint": {
-    "message": "Só olha os títulos dos vídeos. Uma palavra oculta também as que começam com ela: a palavra alfa oculta também alfas. Palavras de até 3 letras contam só inteiras: a palavra sol não oculta soldado. Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
+    "message": "Só olha os títulos dos vídeos. Não vale no feed de Shorts. Uma palavra oculta também as que começam com ela: a palavra alfa oculta também alfas. Palavras de até 3 letras contam só inteiras: a palavra sol não oculta soldado. Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
   },
   "listAddMany": {
     "message": "Colar uma lista"
@@ -333,7 +333,7 @@
     "message": "Ainda sem nome, então o Shoo pode deixar passar este canal. Abra-o uma vez pelo link abaixo: na página dele, o Shoo descobre o nome e o @identificador."
   },
   "listMisses": {
-    "message": "Ao lado do player e em colaborações, o YouTube mostra só o nome do canal, então o Shoo compara pelo nome. Ali ele pode ocultar outro canal com o mesmo nome e deixar passar um canal que mudou de nome, até ver um vídeo dele na pesquisa. Canais adicionados só pelo nome (nomes colados, importações do Channel Blocker, canais ocultados ao lado do player) são comparados pelo nome em todo lugar. Se mudarem de nome, o Shoo não fica sabendo. Na página desse canal, clique em \"É este canal\" e o Shoo salva o link dele. Se uma colaboração cita alguns canais e só conta o resto, o Shoo não vê os contados. Playlists e mixes que você abre ficam como estão, na página da playlist e ao lado do player."
+    "message": "Ao lado do player e em colaborações, o YouTube mostra só o nome do canal, então o Shoo compara pelo nome. Ali ele pode ocultar outro canal com o mesmo nome e deixar passar um canal que mudou de nome, até ver um vídeo dele na pesquisa. Canais adicionados só pelo nome (nomes colados, importações do Channel Blocker, canais ocultados ao lado do player) são comparados pelo nome em todo lugar. As exceções são o feed de Shorts e os comentários. Se mudarem de nome, o Shoo não fica sabendo. Procure a página desse canal no YouTube e clique em \"É este canal\": o Shoo salva o @identificador dele. Se uma colaboração cita alguns canais e só conta o resto, o Shoo não vê os contados. Playlists e mixes que você abre ficam como estão, na página da playlist e ao lado do player."
   },
   "noButtonHint": {
     "message": "Se o ⊘ não aparecer ao passar o mouse num vídeo, abra o vídeo ou o canal dele e clique em \"Ocultar vídeos deste canal\", ao lado do botão de inscrição. Na prateleira de Shorts da pesquisa, só as palavras funcionam."
@@ -504,7 +504,7 @@
     "message": "É este canal"
   },
   "commentHidden": {
-    "message": "O Shoo ocultou os comentários e vídeos de $CHANNEL$",
+    "message": "O Shoo ocultou os comentários e vídeos de $CHANNEL$ e vai pular os Shorts dele",
     "placeholders": {
       "channel": {
         "content": "$1"
@@ -512,7 +512,7 @@
     }
   },
   "commentHideTip": {
-    "message": "Shoo: ocultar comentários e vídeos de $CHANNEL$",
+    "message": "Shoo: ocultar comentários e vídeos de $CHANNEL$, pular os Shorts",
     "placeholders": {
       "channel": {
         "content": "$1"
@@ -638,5 +638,8 @@
   },
   "checkTitleNote": {
     "message": "Só testa palavras. \"As palavras não ocultam estes canais\" não vale aqui."
+  },
+  "listMissesFeeds": {
+    "message": "No feed de Shorts, o Shoo pula só os Shorts de canais da sua lista cujo @identificador ele conhece. Ele nunca pula um Short que você abriu, por um link ou uma miniatura. As palavras não valem no feed de Shorts. Você pode ver e ouvir por um instante um Short de um canal da sua lista antes de o Shoo pulá-lo. O Shoo oculta comentários só embaixo dos vídeos, não nos Shorts, nas postagens nem no chat ao vivo, e só de canais da sua lista cujo @identificador ele conhece. Se um desses canais começa uma conversa, o Shoo oculta a conversa inteira. Se ele responde na conversa de outra pessoa, o Shoo oculta só essa resposta, e o resto da conversa continua visível. As palavras não ocultam comentários. Se um canal da sua lista tem ID mas não tem @identificador, abra-o por esta página: na página do canal, o Shoo descobre o @identificador."
   }
 }

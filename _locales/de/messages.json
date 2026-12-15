@@ -51,7 +51,7 @@
     "message": "Videos dieses Kanals ausblenden"
   },
   "pageHidden": {
-    "message": "Shoo blendet diesen Kanal in der Suche und neben dem Player aus"
+    "message": "Shoo blendet Videos und Kommentare dieses Kanals aus und überspringt seine Shorts"
   },
   "pageBack": {
     "message": "Zurück zu den Ergebnissen"
@@ -286,7 +286,7 @@
     "message": "Neu geladen"
   },
   "welcomeHowTo": {
-    "message": "Kanal ausblenden: Maus über eines seiner Videos, dann ⊘ klicken. Wörter hinzufügen oder Kanal zurückholen: Shoo-Menü, dann \"Liste bearbeiten\"."
+    "message": "Um einen Kanal auszublenden, fahr mit der Maus über eines seiner Videos und klick auf ⊘. Für Wörter oder zum Rückgängigmachen öffne das Shoo-Menü und klick auf \"Liste bearbeiten\". Shoo überspringt auch Shorts von Kanälen, die du ausgeblendet hast, und blendet ihre Kommentare unter Videos aus, sofern es ihr @Handle kennt. Einen Kanal aus Shorts fügst du hinzu, indem du seine Seite öffnest und auf \"Videos dieses Kanals ausblenden\" klickst. Kanal hinter einem Kommentar ausblenden: Maus über den Kommentar, dann ⊘ nach dem @Handle klicken."
   },
   "welcomeOpenYouTube": {
     "message": "YouTube öffnen"
@@ -310,7 +310,7 @@
     "message": "Wort"
   },
   "listWordHint": {
-    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: das Wort Krypto trifft auch Kryptowährung. Wörter mit bis zu 3 Buchstaben zählen nur ganz: das Wort Rad trifft nicht Radio. Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
+    "message": "Prüft nur Videotitel. Nicht im Shorts-Feed. Ein Wort blendet auch Wörter aus, die damit beginnen: Das Wort Krypto trifft auch Kryptowährung. Wörter mit bis zu 3 Buchstaben zählen nur ganz: Das Wort Rad trifft nicht Radio. Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
   },
   "listAddMany": {
     "message": "Liste einfügen"
@@ -333,7 +333,7 @@
     "message": "Noch ohne Namen, daher kann Shoo den Kanal übersehen. Öffne ihn einmal über den Link darunter: Auf seiner Seite erfährt Shoo Namen und @Handle."
   },
   "listMisses": {
-    "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall nach Namen. Eine Umbenennung bekommt es nicht mit. Klick auf der Seite eines solchen Kanals auf \"Das ist der Kanal\", dann speichert Shoo seinen Link. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player."
+    "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall außer im Shorts-Feed und bei Kommentaren nach Namen. Eine Umbenennung bekommt es nicht mit. Such die Seite eines solchen Kanals auf YouTube und klick auf \"Das ist der Kanal\": Shoo speichert sein @Handle. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player."
   },
   "noButtonHint": {
     "message": "Zeigt ein Video beim Darüberfahren mit der Maus kein ⊘, öffne das Video oder seinen Kanal und klick neben dem Abo-Button auf \"Videos dieses Kanals ausblenden\". Im Shorts-Regal der Suche wirken nur Wörter."
@@ -504,7 +504,7 @@
     "message": "Das ist der Kanal"
   },
   "commentHidden": {
-    "message": "Shoo blendet Kommentare und Videos von $CHANNEL$ aus",
+    "message": "Shoo blendet Kommentare und Videos von $CHANNEL$ aus und überspringt seine Shorts",
     "placeholders": {
       "channel": {
         "content": "$1"
@@ -512,7 +512,7 @@
     }
   },
   "commentHideTip": {
-    "message": "Shoo: Kommentare und Videos von $CHANNEL$ ausblenden",
+    "message": "Shoo: Kommentare und Videos von $CHANNEL$ ausblenden, Shorts überspringen",
     "placeholders": {
       "channel": {
         "content": "$1"
@@ -638,5 +638,8 @@
   },
   "checkTitleNote": {
     "message": "Prüft nur Wörter. \"Wörter blenden diese Kanäle nicht aus\" gilt hier nicht."
+  },
+  "listMissesFeeds": {
+    "message": "Im Shorts-Feed überspringt Shoo nur Shorts von Kanälen auf deiner Liste, deren @Handle es kennt. Ein Short-Video, das du selbst über einen Link oder ein Vorschaubild öffnest, überspringt Shoo nie. Wörter wirken im Shorts-Feed nicht. Ein Short-Video von einem Kanal auf deiner Liste siehst und hörst du vielleicht kurz, bevor Shoo es überspringt. Kommentare blendet Shoo nur unter Videos aus, nicht unter Shorts, in Beiträgen oder im Livechat, und nur von Kanälen auf deiner Liste, deren @Handle es kennt. Beginnt so ein Kanal einen Kommentar-Thread, blendet Shoo den ganzen Thread aus. Antwortet er im Thread von jemand anderem, blendet Shoo nur diese Antwort aus, der Rest des Threads bleibt. Wörter blenden keine Kommentare aus. Hat ein Kanal auf deiner Liste eine ID, aber kein @Handle, öffne ihn von dieser Seite aus: Auf der Kanalseite erfährt Shoo das @Handle."
   }
 }
