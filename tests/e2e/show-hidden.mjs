@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { launch, reporter, closeWelcome, setList, getList, goSearch, until, sleep, finish, openRealPopup, EXT } from "./harness.mjs";
+import { collectCards, decidePick } from "./show-hidden-pick.mjs";
 
 const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
 
@@ -12,14 +13,14 @@ const HANDLE = "@veritasium";
 
 await setList(ctx, null);
 await goSearch(page, "veritasium black holes");
-const pick = await page.evaluate((h) => {
-  const cards = [...document.querySelectorAll("ytd-search ytd-video-renderer")];
-  const mine = cards.filter((c) => c.querySelector(`#channel-info a[href="/${h}"]`));
-  const other = cards.find((c) => !c.querySelector(`#channel-info a[href="/${h}"]`) && c.querySelector("#channel-info a[href^='/@']"));
-  const wordOf = (c) => (c?.querySelector("#video-title")?.getAttribute("title") || "").split(/\s+/).find((w) => /^\p{L}{6,}$/u.test(w));
-  return { name: mine[0]?.querySelector("ytd-channel-name #text")?.textContent.trim(), mineCount: mine.length, otherWord: wordOf(other), mineWord: mine.map(wordOf).find(Boolean) };
-}, HANDLE);
-check("precondition: listed channel cards and a title word on another card", pick.mineCount >= 2 && pick.otherWord && pick.mineWord, pick);
+const decided = decidePick(await page.evaluate(collectCards), HANDLE);
+const pick = decided.pick;
+if (!decided.ok) {
+  check(decided.reason, null, pick);
+  await finish(ctx, check);
+  process.exit();
+}
+check(`precondition: listed channel cards (found by ${pick.via}) and a title word on another card`, true, pick);
 await setList(ctx, { v: 1, channels: [{ handle: HANDLE, name: pick.name, added: 1, source: "card" }], words: [pick.otherWord, pick.mineWord] });
 await sleep(800);
 const hiddenNow = await page.evaluate(() => [...document.querySelectorAll("[data-shoo-hide]")].filter((b) => !b.closest("ytd-search[hidden]")).length);

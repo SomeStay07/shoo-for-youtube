@@ -15,7 +15,7 @@ const SUITES = {
     ["collab-fixture", "5"],
     ["list-page", "8"],
     ["welcome", "9"],
-    ["show-hidden", "10"],
+    ["show-hidden", "10", { nt: /NOT TESTABLE live: search shows no two @veritasium cards/ }],
     ["watch-channel", "11", { nt: /needs playback|NOT TESTABLE live: / }],
     ["health", "12"],
     ["playlist", "r1", { nt: /NOT TESTABLE live: / }],
