@@ -514,3 +514,19 @@ a.button.secondary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+.opt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 6px;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.opt-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}

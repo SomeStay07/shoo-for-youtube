@@ -156,3 +156,23 @@ test("L1 strings: listMisses quotes that locale's 'This is the channel' button e
     assert.ok(m.listMisses.message.includes(`"${m.pageLinkChannel.message}"`), loc);
   }
 });
+
+test("W2-comments (0.3.0): commentWords is off by default; when enabled, matches comment text and respects allow list", async () => {
+  const base = L.compile({ v: 1, channels: [], words: ["crypto", '"ai"'], allow: [{ handle: "@trusted", added: 1, source: "list" }] });
+  assert.equal(base.commentWords, false);
+  assert.equal(L.commentVerdict(base, { handle: "@anyone" }, "Check out this crypto coin!"), null, "off by default");
+
+  const on = L.compile({ v: 1, channels: [], words: ["crypto", '"ai"'], allow: [{ handle: "@trusted", added: 1, source: "list" }], commentWords: true });
+  assert.equal(on.commentWords, true);
+  assert.deepEqual(L.commentVerdict(on, { handle: "@anyone" }, "Check out this crypto coin!"), { kind: "word", word: "crypto", channel: { handle: "@anyone" } });
+  assert.equal(L.commentVerdict(on, { handle: "@trusted" }, "Check out this crypto coin!"), null, "allowed channel spared");
+  assert.equal(L.commentVerdict(on, { handle: "@anyone" }, "Air quality is good"), null, "whole-word quotes still respected");
+  assert.equal(L.exportList(on.list).commentWords, true);
+
+  const { loadBackground } = require("./background-harness.js");
+  const bg = loadBackground({ list: { v: 1, channels: [], words: ["crypto"] } });
+  await bg.send({ type: "setCommentWords", on: true });
+  assert.equal(bg.store.list.commentWords, true);
+  await bg.send({ type: "setCommentWords", on: false });
+  assert.equal(bg.store.list.commentWords, undefined, "omitted when false");
+});

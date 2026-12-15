@@ -653,5 +653,8 @@
   },
   "popupShortsSkipped": {
     "message": "Пропущено в этой ленте Shorts:"
+  },
+  "listCommentWords": {
+    "message": "Также скрывать комментарии под видео с этими словами"
   }
 }

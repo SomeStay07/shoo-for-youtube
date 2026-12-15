@@ -74,6 +74,11 @@ const PAGE_OPS = {
     await chrome.storage.local.set({ rateDismissed: true });
     return true;
   },
+  setCommentWords: (m) =>
+    mutate(m, (l) => {
+      const next = L.readList({ ...l, commentWords: Boolean(m.on) });
+      return { list: next };
+    }).then(() => true),
 };
 
 async function recordHealth(tabId, page, missing) {

@@ -213,6 +213,8 @@ function draw() {
       ),
   );
   $("empty").hidden = Boolean(list.channels.length || list.words.length || list.allow?.length || removedChannels.size || removedWords.size || removedAllow.size);
+  const cw = $("commentWordsOpt");
+  if (cw) cw.checked = Boolean(list.commentWords);
   syncRateCard();
 }
 
@@ -304,6 +306,11 @@ async function init() {
     });
   } else $("allowSection").remove();
   fineTune();
+  if (L.FEATURES.commentWords) {
+    $("commentWordsOpt")?.addEventListener("change", (e) => {
+      send({ type: "setCommentWords", on: Boolean(e.target.checked) });
+    });
+  } else $("commentWordsRow")?.remove();
   $("words").addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !e.target?.closest?.("li.word > button")) return;
     holdingRemove = true;

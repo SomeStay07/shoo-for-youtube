@@ -653,5 +653,8 @@
   },
   "popupShortsSkipped": {
     "message": "Skipped in this Shorts session:"
+  },
+  "listCommentWords": {
+    "message": "Also hide comments under videos that contain these words"
   }
 }

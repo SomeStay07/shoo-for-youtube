@@ -8,6 +8,7 @@ export const FOOTPRINT = {
   commentButton: { ui: [".shoo-cmt"], observers: { ...none } },
   shortsSkip: { ui: [".shoo-toast"], observers: { ...none, MutationObserver: 1 } },
   shortsButton: { ui: [".shoo-short-btn", "#shortsSkippedList"], observers: { ...none } },
+  commentWords: { ui: ["#commentWordsRow"], observers: { ...none } },
 };
 
 export function expectedObservers(features) {

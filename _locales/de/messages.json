@@ -653,5 +653,8 @@
   },
   "popupShortsSkipped": {
     "message": "In diesem Shorts-Feed übersprungen:"
+  },
+  "listCommentWords": {
+    "message": "Auch Kommentare unter Videos mit diesen Wörtern ausblenden"
   }
 }

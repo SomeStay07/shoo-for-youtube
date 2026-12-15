@@ -63,6 +63,25 @@ await sleep(400);
 const btn = await page.evaluate(() => document.querySelectorAll(".shoo-btn").length);
 check("fixture playlist page: no item hidden (the listed channel's included), no ⊘ on hover", Object.values(pl).every((c) => !c.hidden && c.shown) && btn === 0, { pl, btn });
 
+// R7 (0.3.0): playlist & mix cards in search and next to the player hide by channel and by title word.
+const plCard = (qa, href, author, title, tag = "ytd-playlist-renderer") =>
+  `<${tag} data-qa="${qa}"><h3><a id="video-title" href="/playlist?list=${qa}">${title}</a></h3><ytd-channel-name><a href="${href}">${author}</a></ytd-channel-name></${tag}>`;
+const FX_R7_SEARCH = "https://www.youtube.com/results?search_query=shoo-r7-playlists";
+await serve(
+  ctx.context,
+  FX_R7_SEARCH,
+  `<!doctype html><html lang="en"><head><meta charset="utf-8">${STYLE}</head><body><ytd-app><ytd-page-manager><ytd-search><ytd-section-list-renderer><div id="contents">
+    ${plCard("r7ch", "/@listedpl", "Listed PL", "Regular Physics Playlist")}
+    ${plCard("r7wd", "/@otherpl", "Other PL", "Full Spoiler Compilation")}
+    ${plCard("r7ok", "/@otherpl", "Other PL", "Clean Study Playlist")}
+    ${plCard("r7mix", "/@otherpl", "Other PL", "Mix - Spoiler Soundtrack", "ytd-radio-renderer")}
+  </div></ytd-section-list-renderer></ytd-search></ytd-page-manager></ytd-app></body></html>`,
+);
+await setList(ctx, { v: 1, channels: [{ handle: "@listedpl", name: "Listed PL", added: 1, source: "card" }], words: ["spoiler"] });
+await page.goto(FX_R7_SEARCH, { waitUntil: "domcontentloaded" });
+const r7 = await until(qa, (s) => s.r7ch?.hidden && s.r7wd?.hidden && s.r7mix?.hidden && !s.r7ok?.hidden, 4000);
+check("R7: playlist & mix cards in search hide by listed channel and by title keyword while clean playlist stays visible", r7.ok, r7.value);
+
 await ctx.context.unrouteAll({ behavior: "ignoreErrors" });
 await setList(ctx, { v: 1, channels: [{ handle: "@veritasium", name: "Veritasium", added: 1, source: "card" }], words: [] });
 await page.goto("https://www.youtube.com/playlist?list=PLkahZjV5wKe_Yh-7VFrP1bxJOtkVzdqeB", { waitUntil: "domcontentloaded" });

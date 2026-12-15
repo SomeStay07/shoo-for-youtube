@@ -3,7 +3,7 @@
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/#shoo";
   const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = true;
-  const FEATURES = Object.freeze({ allow: true, marks: true, comments: true, commentButton: true, shortsSkip: true, shortsButton: true });
+  const FEATURES = Object.freeze({ allow: true, marks: true, comments: true, commentButton: true, shortsSkip: true, shortsButton: true, commentWords: true });
   const CARD_SURFACES = ["search", "subs", "home", "sidebar"];
   const surfacesFor = (features) => [...CARD_SURFACES, ...(features?.shortsSkip ? ["shorts"] : []), ...(features?.comments ? ["comments"] : [])];
   const SURFACES = Object.freeze(surfacesFor(FEATURES));
@@ -58,7 +58,7 @@
   }
 
   const ENTRY_KEYS = ["handle", "id", "name", "added", "source"];
-  const LIST_KEYS = ["v", "channels", "words", "allow"];
+  const LIST_KEYS = ["v", "channels", "words", "allow", "commentWords"];
   const EXTRA_MAX = 1024;
   const ADDED_MAX = 8.64e15;
   const IMPORT_EXTRA_MAX = 256 * 1024;
@@ -94,13 +94,13 @@
   const cleanEntries = (v) => (Array.isArray(v) ? v.map(cleanEntry).filter(Boolean) : []);
 
   function shaped(list, allow = list.allow || []) {
-    return extras(list, LIST_KEYS, { v: list.v, channels: list.channels, words: list.words, ...(allow.length ? { allow } : {}) });
+    return extras(list, LIST_KEYS, { v: list.v, channels: list.channels, words: list.words, ...(allow.length ? { allow } : {}), ...(list.commentWords ? { commentWords: true } : {}) });
   }
 
   function readList(stored) {
     const s = stored && typeof stored === "object" ? stored : {};
     const words = Array.isArray(s.words) ? s.words.filter((w) => typeof w === "string" && norm(w)) : [];
-    return shaped({ ...s, v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels: cleanEntries(s.channels), words }, cleanEntries(s.allow));
+    return shaped({ ...s, v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels: cleanEntries(s.channels), words, commentWords: Boolean(s.commentWords) }, cleanEntries(s.allow));
   }
 
   const NO_SPACE_SCRIPTS = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}";
@@ -236,7 +236,7 @@
 
   function compile(stored, features = FEATURES) {
     const list = readList(stored);
-    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(list.words, features), size: list.channels.length + list.words.length };
+    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(list.words, features), commentWords: Boolean(features.commentWords && list.commentWords), size: list.channels.length + list.words.length };
   }
 
   function comparable(entry, slot) {
@@ -902,7 +902,7 @@
 
   function exportList(stored) {
     const list = readList(stored);
-    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words, ...(list.allow ? { allow: list.allow } : {}) };
+    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words, ...(list.allow ? { allow: list.allow } : {}), ...(list.commentWords ? { commentWords: true } : {}) };
   }
 
   function healthStep(pending, fresh, missing) {
@@ -1221,11 +1221,18 @@
     return true;
   }
 
-  function commentVerdict(m, author) {
-    if (!author || (!author.handle && !author.id)) return null;
-    const r = matchSlot(m, { handle: author.handle, id: author.id });
-    if (!r || (m.allow && matchSlot(m.allow, { handle: author.handle, id: author.id }))) return null;
-    return { kind: "comment", entry: r.entry, by: r.by, slot: { ...(author.handle ? { handle: author.handle } : {}), ...(author.id ? { id: author.id } : {}) } };
+  function commentVerdict(m, author, commentText = "") {
+    const slot = author && (author.handle || author.id) ? { ...(author.handle ? { handle: author.handle } : {}), ...(author.id ? { id: author.id } : {}) } : null;
+    if (slot) {
+      const r = matchSlot(m, slot);
+      if (r && !(m.allow && matchSlot(m.allow, slot))) return { kind: "comment", entry: r.entry, by: r.by, slot };
+    }
+    if (m.commentWords && commentText) {
+      if (slot && m.allow && matchSlot(m.allow, slot)) return null;
+      const word = m.words(commentText);
+      if (word) return { kind: "word", word, channel: slot };
+    }
+    return null;
   }
 
   const api = {

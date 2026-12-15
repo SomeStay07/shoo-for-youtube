@@ -653,5 +653,8 @@
   },
   "popupShortsSkipped": {
     "message": "Saltados en esta sesión de Shorts:"
+  },
+  "listCommentWords": {
+    "message": "También ocultar comentarios bajo videos que contengan estas palabras"
   }
 }

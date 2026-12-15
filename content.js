@@ -1058,7 +1058,8 @@
     if (!parts) return;
     const { box, container } = parts;
     commentBoxes.add(box);
-    const v = ready && page === "watch" ? L.commentVerdict(matcher, authorOf(container.querySelector(AUTHOR))) : null;
+    const commentText = matcher.commentWords ? text(container.querySelector("#content-text")) : "";
+    const v = ready && page === "watch" ? L.commentVerdict(matcher, authorOf(container.querySelector(AUTHOR)), commentText) : null;
     if (v) {
       if (box.getAttribute(HIDE) !== "comment") box.setAttribute(HIDE, "comment");
       verdicts.set(box, v);
@@ -1090,7 +1091,7 @@
           for (const n of r.addedNodes) {
             if (n.nodeType !== 1 || ownNode(n)) continue;
             if (n.localName === THREAD) todo.add(n);
-            else if (n.id === "author-text") {
+            else if (n.id === "author-text" || (matcher.commentWords && (n.id === "content-text" || n.closest?.("#content-text")))) {
               const thread = n.closest(THREAD);
               if (thread) todo.add(thread);
             }
