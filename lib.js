@@ -845,35 +845,50 @@
   const AVATAR_MIN = 24;
   const AVATAR_MAX = 48;
   const AVATAR_RISE = 4;
-  function avatarBeside(m, row, { rtl = false, head = null } = {}) {
+  const STACK_WIDE = 1.6;
+  function avatarBeside(m, row, { rtl = false, head = null, stack = false } = {}) {
     const w = m.right - m.left;
     const h = m.bottom - m.top;
-    if (w < AVATAR_MIN || w > AVATAR_MAX || Math.abs(w - h) > 2) return false;
+    if (stack ? h < AVATAR_MIN || h > AVATAR_MAX || w < AVATAR_MIN || w > h * STACK_WIDE : w < AVATAR_MIN || w > AVATAR_MAX || Math.abs(w - h) > 2) return false;
     if (Number.isFinite(head) && m.top < head - AVATAR_RISE) return false;
     return rtl ? m.left >= row.right : m.right <= row.left;
   }
-  function pinSpot({ rtl = false, box, row, end, avatar = null, foot = null, next = null, buttons = [], below = 0 }) {
-    const clear = (s) => buttons.every((b) => rectGap(s, b) >= PIN_CLEAR);
+  const WRAP_SLACK = 2;
+  function wraps(outer, inner) {
+    return outer.left >= inner.left - WRAP_SLACK && outer.top >= inner.top - WRAP_SLACK && outer.right <= inner.right + WRAP_SLACK && outer.bottom <= inner.bottom + WRAP_SLACK;
+  }
+  const PIN_REMINDER = 12;
+  const EDGE = 0.5;
+  function pinSpot({ rtl = false, box, row, end, avatar = null, foot = null, next = null, buttons = [], below = 0, footLast = false }) {
+    const clear = (s, reminders = false) => buttons.every((b) => rectGap(s, b) >= (reminders && b.top >= row.bottom - EDGE && (rtl ? b.right <= row.right + EDGE : b.left >= row.left - EDGE) ? PIN_REMINDER : PIN_CLEAR));
     const out = (s) => (rtl ? { kind: "pin", right: Math.round(box.right - s.right), top: Math.round(s.top - box.top) } : { kind: "pin", left: Math.round(s.left - box.left), top: Math.round(s.top - box.top) });
+    const gap = Number.isFinite(below) ? below : 0;
     if (avatar) {
       const left = Math.round(avatar.left + (avatar.right - avatar.left - PIN_SIZE) / 2);
       const top = Math.round(avatar.bottom + PIN_UNDER);
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-      const spill = Math.max(PIN_SPILL, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
-      if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s)) return out(s);
+      const spill = Math.max(PIN_SPILL, gap - PIN_ROW_CLEAR);
+      if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s, true)) return out(s);
     }
-    if (foot) {
-      const spill = Math.max(0, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
-      const top = Math.round(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
+    const underText = () => {
+      if (!foot) return null;
+      const spill = Math.max(0, gap - PIN_ROW_CLEAR);
+      const top = Math.floor(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
       const left = Math.round(rtl ? foot.right - PIN_SIZE : foot.left);
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-      if (top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s)) return { ...out(s), foot: true };
+      return top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s) ? { ...out(s), foot: true } : null;
+    };
+    const afterName = () => {
+      const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
+      const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
+      const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
+      const roomy = !next || (rtl ? s.left - PIN_AFTER >= next.right : s.right + PIN_AFTER <= next.left);
+      return s.left >= box.left && s.right <= box.right && roomy && clear(s) ? out(s) : null;
+    };
+    for (const spot of footLast ? [afterName, underText] : [underText, afterName]) {
+      const s = spot();
+      if (s) return s;
     }
-    const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
-    const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
-    const spot = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-    const roomy = !next || (rtl ? spot.left - PIN_AFTER >= next.right : spot.right + PIN_AFTER <= next.left);
-    if (spot.left >= box.left && spot.right <= box.right && roomy && clear(spot)) return out(spot);
     return { kind: "none" };
   }
 
@@ -979,6 +994,7 @@
     pinSpot,
     menuSlot,
     avatarBeside,
+    wraps,
     translator,
     localizeDocument,
     browserLabel,

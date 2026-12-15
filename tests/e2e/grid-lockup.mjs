@@ -1,5 +1,7 @@
-import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish } from "./harness.mjs";
-import { gridLockup, gridPage, shelfLockup, shelfPage, watchGridLockup, watchGridPage, realLockup, realPage, subsLockup, subsPage, serve } from "./fixtures.mjs";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, OUT } from "./harness.mjs";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { gridLockup, gridPage, shelfLockup, shelfPage, watchGridLockup, watchGridPage, realLockup, realPage, subsLockup, subsPage, sideLockup, sidePage, serve } from "./fixtures.mjs";
 
 const { check } = reporter("grid-lockup");
 const ctx = await launch({ name: "grid-lockup", width: 1728, height: 1000 });
@@ -25,15 +27,49 @@ const watch = [
   watchGridLockup({ vid: "w000000000b", title: "Take On Me", handle: "@aha", name: "a-ha" }),
   watchGridLockup({ vid: "w000000000c", title: "Some video", handle: "@vampsy", name: "Vampsy", badge: false }),
 ];
+const shelfRows = ["a", "b", "c", "d"].flatMap((r, i) => [
+  shelfLockup({ vid: `f${i}0000000a`, title: "Narrow card, ⋮ above-right of the name", handle: `@diaryofaceo${r}`, name: "The Diary Of A CEO", width: 163 }),
+  shelfLockup({ vid: `f${i}0000000b`, title: "Narrow card, name fills the column", handle: `@goodmythical${r}`, name: "Good Mythical Morning", width: 163 }),
+]);
+const watchRows = [0, 1].flatMap((i) => [
+  watchGridLockup({ vid: `x${i}0000000a`, title: "Scatman (ski-ba-bop-ba-dop-bop) Official Video [HD] - Scatman John", handle: `@scatman${i}`, name: "Scatman John Official YouTube Channel" }),
+  watchGridLockup({ vid: `x${i}0000000b`, title: "Take On Me", handle: `@aha${i}`, name: "a-ha" }),
+  watchGridLockup({ vid: `x${i}0000000c`, title: "Some video", handle: `@vampsy${i}`, name: "Vampsy", badge: false }),
+  watchGridLockup({ vid: `x${i}0000000d`, title: "Never Gonna Give You Up", handle: `@rick${i}`, name: "Rick Astley" }),
+  watchGridLockup({ vid: `x${i}0000000e`, title: "Africa", handle: `@toto${i}`, name: "TOTO" }),
+]);
 const SURFACES = [
   { key: "subscriptions grid", url: "https://www.youtube.com/feed/subscriptions", html: gridPage(grid, "subscriptions"), cards: ["g000000000a", "g000000000b", "g000000000c", "g000000000d", "g000000000e"], after: ["g000000000e"], none: ["g000000000a", "g000000000b", "g000000000c", "g000000000d"], click: ["g000000000e", "@alone"] },
   { key: "home grid", url: "https://www.youtube.com/", html: gridPage(grid, "home"), cards: ["g000000000a", "g000000000d", "g000000000e"], after: ["g000000000e"], none: ["g000000000a", "g000000000d"], click: ["g000000000e", "@alone"] },
   { key: "shelf of rich lockups (/podcasts)", url: "https://www.youtube.com/podcasts", html: shelfPage(shelf), cards: ["s000000000a", "s000000000b", "s000000000c", "s000000000d", "s000000000e", "s000000000f", "s000000000g"], after: ["s000000000c", "s000000000d"], none: ["s000000000a", "s000000000b", "s000000000f", "s000000000g"], click: ["s000000000c", "@vox"] },
   { key: "watch-page grid (kevlar_watch_grid)", url: "https://www.youtube.com/watch?v=fixturegrid", html: watchGridPage(watch), cards: ["w000000000a", "w000000000b", "w000000000c"], after: ["w000000000b", "w000000000c"], none: ["w000000000a"], click: ["w000000000b", "@aha"] },
+  { key: "R1-03 /podcasts shelf in two rows, 40 px between them", url: "https://www.youtube.com/podcasts?shoo-rows=2", html: shelfPage(shelfRows, { rowGap: 40, width: 760 }), cards: ["f00000000a", "f00000000b", "f10000000a", "f10000000b", "f20000000a", "f30000000b"], after: [], foot: ["f00000000a", "f00000000b", "f10000000a", "f10000000b"], none: ["f20000000a", "f30000000b"], click: ["f00000000b", "@goodmythicala"] },
+  { key: "R1-03 /podcasts carousel that clips everything below its one row (live), next shelf 40 px below", url: "https://www.youtube.com/podcasts?shoo-clip=1", html: shelfPage(shelfRows.slice(0, 2), { clip: true }), cards: ["f00000000a", "f00000000b"], after: [], none: ["f00000000a", "f00000000b"], click: null },
+  { key: "R1-03 watch-page grid in two rows, 32 px between them (live 1280 px)", url: "https://www.youtube.com/watch?v=fixturegrid2", html: watchGridPage(watchRows, { rowGap: 32, width: 1500 }), cards: ["x00000000a", "x00000000b", "x10000000a"], after: ["x00000000b"], foot: ["x00000000a"], none: ["x10000000a"], click: ["x00000000a", "@scatman0"] },
 ];
 for (const s of SURFACES) await serve(ctx.context, s.url, s.html);
 const page = ctx.context.pages()[0] || (await ctx.context.newPage());
 const card = (vid) => `[data-qa="${vid}"]`;
+const shots = join(OUT, "v0.2.0");
+mkdirSync(shots, { recursive: true });
+const shoot = async (vid, name) => {
+  const clip = await page.evaluate((s) => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    return { x: Math.max(0, r.left - 8), y: Math.max(0, r.top - 8), width: r.width + 16, height: r.height + 48 };
+  }, card(vid));
+  await page.screenshot({ path: join(shots, `r1-${name}-light.png`), clip });
+  await page.evaluate(() => {
+    document.documentElement.setAttribute("dark", "");
+    document.body.style.background = "#0f0f0f";
+    document.body.style.color = "#f1f1f1";
+  });
+  await page.screenshot({ path: join(shots, `r1-${name}-dark.png`), clip });
+  await page.evaluate(() => {
+    document.documentElement.removeAttribute("dark");
+    document.body.style.background = "";
+    document.body.style.color = "";
+  });
+};
 
 const layout = (vid) => page.evaluate((s) => {
   const c = document.querySelector(s);
@@ -59,7 +95,12 @@ const geometry = (vid) => page.evaluate((s) => {
   const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
   return {
     placed: true,
-    kind: btn.classList.contains("shoo-pin") ? "after-name" : btn.classList.contains("shoo-float") ? "corner" : "inline",
+    kind: btn.classList.contains("shoo-foot") ? "under-text" : btn.classList.contains("shoo-pin") ? "after-name" : btn.classList.contains("shoo-float") ? "corner" : "inline",
+    belowText: Math.round(b.top - Math.max(...[...c.querySelectorAll("h3, [role=group]")].map((x) => x.getBoundingClientRect().bottom))),
+    nextRowGap: (() => {
+      const tops = [...document.querySelectorAll(c.tagName)].filter((x) => x !== c).map((x) => x.getBoundingClientRect()).filter((x) => x.top >= k.bottom - 1 && x.left < k.right && x.right > k.left).map((x) => x.top);
+      return tops.length ? Math.round(Math.min(...tops) - b.bottom) : null;
+    })(),
     coversName: covers(name),
     coversBadge: covers(badge),
     coversRow: [...row.children].filter((x) => x !== row.firstElementChild && x !== badgeNode).map((x) => clip(x.getBoundingClientRect())).some((x) => x.right - x.left > 0 && b.left < x.right + 4 && b.right > x.left - 4 && b.top < x.bottom && b.bottom > x.top),
@@ -82,17 +123,20 @@ for (const s of SURFACES) {
     const before = await layout(vid);
     await page.hover(`${card(vid)} h3`);
     const wantNone = s.none?.includes(vid);
+    const wantFoot = s.foot?.includes(vid);
     const g = wantNone ? { value: (await sleep(700), await geometry(vid)) } : await until(() => geometry(vid), (v) => v.placed, 3000);
     await sleep(150);
     const during = await layout(vid);
     const v = g.value;
     const title = await page.evaluate((sel) => document.querySelector(`${sel} h3`).getAttribute("title"), card(vid));
     const wantAfter = s.after.includes(vid);
-    const ok = wantNone ? !v.placed : v.placed && v.kind !== "corner" && v.onTop && v.inCard && !v.coversName && !v.coversBadge && !v.coversRow && (v.minGap === null || v.minGap >= 24) && (wantAfter ? v.kind === "after-name" && v.afterEnd >= 0 && v.afterEnd <= 8 : true);
-    check(`${s.key}, "${title}": ${wantNone ? "no room after the name (views and date right after it, or the name fills the row): no ⊘ on this card, never the thumbnail corner" : `⊘ ${wantAfter ? "right after the name and badge" : "visible, not in the thumbnail corner"}, covers neither the name, the badge nor the views and date after them (4 px clear), ≥ 24 px from every YouTube button`} (${v.placed ? v.kind : "none"})`, ok, v);
+    const ok = wantNone ? !v.placed : v.placed && v.kind !== "corner" && v.onTop && (wantFoot || v.inCard) && !v.coversName && !v.coversBadge && !v.coversRow && (v.minGap === null || v.minGap >= 24) && (wantAfter ? v.kind === "after-name" && v.afterEnd >= 0 && v.afterEnd <= 8 : true) && (wantFoot ? v.kind === "under-text" && v.belowText >= 0 && v.belowText <= 4 && v.nextRowGap !== null && v.nextRowGap >= 8 : true);
+    check(`${s.key}, "${title}": ${wantNone ? "no room after the name and nothing below the card to hang into: no ⊘ on this card, never the thumbnail corner" : wantFoot ? "no room after the name: ⊘ at the text start, ≤ 4 px under the last row, ≥ 8 px clear of the next row, covers no text, ≥ 24 px from every YouTube button" : `⊘ ${wantAfter ? "right after the name and badge" : "visible, not in the thumbnail corner"}, covers neither the name, the badge nor the views and date after them (4 px clear), ≥ 24 px from every YouTube button`} (${v.placed ? v.kind : "none"})`, ok, v);
+    if (wantFoot && ok && s.url.includes("fixturegrid2")) await shoot(vid, "foot");
     const shift = Math.max(0, ...before.xy.flatMap((p, i) => p.map((x, j) => Math.abs(x - (during.xy[i]?.[j] ?? Infinity)))));
     check(`${s.key}, "${title}": showing ⊘ on hover moves no text (0 px) and keeps the card height`, shift === 0 && before.xy.length === during.xy.length && before.height === during.height, { shift, before: before.height, during: during.height });
   }
+  if (!s.click) continue;
   const [vid, handle] = s.click;
   await page.mouse.move(1, 1);
   await sleep(150);
@@ -238,9 +282,8 @@ await setList(ctx, null);
 await sleep(300);
 await page.mouse.move(1, 1);
 await page.hover(`${card("l000000000b")} h3`);
-await sleep(700);
-const lb = await subsGeometry("l000000000b");
-check("…a collab card (avatar stack is one role=button): no ⊘ under the stack, and none over the views either (no room after the names)", !lb.placed || (lb.kind !== "under-avatar" && !lb.coversRow), lb);
+const lb = await until(() => subsGeometry("l000000000b"), (v) => v.placed, 3000);
+check("R1-01 …a collab card (the avatar stack is one role=button): ⊘ centred 6 px under the stack, covers no row text, ≤ 8 px below the card, ≥ 24 px from ⋮", lb.ok && lb.value.kind === "under-avatar" && lb.value.avatarGap === 6 && !lb.value.coversRow && lb.value.belowCard <= 8 && lb.value.kebabGap >= 24 && lb.value.onTop, lb.value);
 
 const TIGHT_URL = "https://www.youtube.com/feed/subscriptions?shoo-live=tight";
 await serve(ctx.context, TIGHT_URL, subsPage([
@@ -319,14 +362,51 @@ const taList = await until(() => getList(ctx), (l) => l?.channels?.some((c) => c
 check("…the pointer resting 700 ms on the part of ⊘ below the card keeps it shown (the card stays :hover), and a click there hides the channel, opens neither the video nor the avatar's channel", Boolean(held.visible && held.hit && held.boxHover && held.belowBox) && taList.ok && (await page.evaluate(() => window.__avatarClicks)) === 0 && (await page.evaluate(() => window.__opened.length)) === 0, { held, listed: taList.value?.channels?.map((c) => c.handle), avatarClicks: await page.evaluate(() => window.__avatarClicks), opened: await page.evaluate(() => window.__opened) });
 await setList(ctx, null);
 await sleep(300);
-for (const [vid, label] of [["t000000000b", "collab card (avatar stack)"], ["t000000000c", "premiere card with a «Прислать уведомление» button"]]) {
+for (const [vid, label, id] of [["t000000000b", "collab card (avatar stack)", "R1-01"], ["t000000000c", "premiere card with a «Прислать уведомление» button", "R1-02"]]) {
   await page.mouse.move(1, 1);
   await page.hover(`${card(vid)} h3`);
-  await sleep(700);
-  const v = await subsGeometry(vid);
-  check(`…same one-line row, ${label}: still no ⊘`, !v.placed, v);
+  const g = await until(() => tightGeometry(vid), (v) => v.placed, 3000);
+  const v = { ...g.value, notifyGap: await page.evaluate((s) => {
+    const b = document.querySelector(`${s} .shoo-btn`)?.getBoundingClientRect();
+    const n = document.querySelector(`${s} .notify`)?.getBoundingClientRect();
+    return b && n ? Math.round(Math.hypot(Math.max(n.left - b.right, b.left - n.right, 0), Math.max(n.top - b.bottom, b.top - n.bottom, 0))) : null;
+  }, card(vid)) };
+  const notify = vid === "t000000000c";
+  check(`${id} …same one-line row, ${label}: ⊘ centred 6 px under the avatar, covers no row text, ≥ 8 px clear of the next row, ≥ 24 px from ⋮${notify ? ", ≥ 12 px from «Прислать уведомление»" : ""} (${v.placed ? v.kind : "none"})`, g.ok && v.kind === "under-avatar" && v.avatarGap === 6 && !v.coversRow && (v.nextRowGap === null || v.nextRowGap >= 8) && v.kebabGap >= 24 && v.onTop && (!notify || (v.notifyGap !== null && v.notifyGap >= 12)), v);
+  if (g.ok) await shoot(vid, notify ? "premiere" : "collab");
 }
 
+
+const SIDE_URL = "https://www.youtube.com/watch?v=fixtureside";
+await serve(ctx.context, SIDE_URL, sidePage([
+  sideLockup({ vid: "d000000000a", title: "A long title that wraps over three lines in the narrow column next to the player, really long", handle: "@threeline", name: "Three Line Channel Name", lines: 3 }),
+  sideLockup({ vid: "d000000000b", title: "Short title", handle: "@oneline", name: "One Line" }),
+]));
+await page.setViewportSize({ width: 1280, height: 1000 });
+await setList(ctx, null);
+await page.goto(SIDE_URL, { waitUntil: "domcontentloaded" });
+await sleep(600);
+const sideGeometry = (vid) => page.evaluate((s) => {
+  const c = document.querySelector(s);
+  const btn = c.querySelector(".shoo-btn");
+  const kebab = c.querySelector(".kebab").getBoundingClientRect();
+  const k = c.getBoundingClientRect();
+  const text = c.querySelector(".text").getBoundingClientRect();
+  if (!btn || !btn.checkVisibility({ opacityProperty: true })) return { placed: false, room: Math.round(k.bottom - text.bottom) };
+  const b = btn.getBoundingClientRect();
+  const gap = (x) => Math.hypot(Math.max(x.left - b.right, b.left - x.right, 0), Math.max(x.top - b.bottom, b.top - x.bottom, 0));
+  const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  return { placed: true, foot: btn.classList.contains("shoo-foot"), kebabGap: Math.round(gap(kebab)), belowText: Math.round(b.top - text.bottom), inCard: b.bottom <= k.bottom + 0.5, onTop: Boolean(at && btn.contains(at)), room: Math.round(k.bottom - text.bottom) };
+}, card(vid));
+await page.mouse.move(1, 1);
+await page.hover(`${card("d000000000a")} h3`);
+await sleep(700);
+const sa = await sideGeometry("d000000000a");
+check(`R1-06 sidebar card whose text leaves ${sa.room} px under it and whose name ends next to ⋮ (less than 24 px of room): no ⊘, never the thumbnail corner`, !sa.placed, sa);
+await page.mouse.move(1, 1);
+await page.hover(`${card("d000000000b")} h3`);
+const sb = await until(() => sideGeometry("d000000000b"), (v) => v.placed, 3000);
+check("…a sidebar card with room under its text: ⊘ there (the sidebar keeps its own order, under the text first), ≥ 24 px from ⋮, inside the card", sb.ok && sb.value.foot && sb.value.belowText >= 0 && sb.value.belowText <= 4 && sb.value.kebabGap >= 24 && sb.value.inCard && sb.value.onTop, sb.value);
 
 const cdp = await ctx.context.newCDPSession(page);
 await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });

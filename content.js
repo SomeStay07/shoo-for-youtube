@@ -501,9 +501,9 @@
       if (name) {
         let after = name;
         while (after.nextElementSibling?.matches("span[aria-label]:not([role])") && !text(after.nextElementSibling)) after = after.nextElementSibling;
-        const block = side ? box.querySelector("h3")?.parentElement : null;
-        const foot = side ? (block?.contains(row) ? block : row.closest("yt-content-metadata-view-model")) : null;
-        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null, foot } };
+        const block = box.querySelector("h3")?.parentElement;
+        const foot = block?.contains(row) ? block : row.closest("yt-content-metadata-view-model");
+        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null, foot, side } };
       }
       if (row) return { node: row, append: true, kind: "shoo-lockup" };
     }
@@ -522,6 +522,10 @@
     for (const node of box.querySelectorAll(`${CHANNEL_LINK}, yt-avatar-shape`)) {
       if (row.contains(node) || node.closest(`button, [role=button], ${OWN}`)) continue;
       if (L.avatarBeside(node.getBoundingClientRect(), r, { rtl, head })) return node;
+    }
+    for (const node of box.querySelectorAll("yt-avatar-stack-view-model")) {
+      if (row.contains(node) || node.closest(OWN)) continue;
+      if (L.avatarBeside(node.getBoundingClientRect(), r, { rtl, head, stack: true })) return node;
     }
     return null;
   }
@@ -620,32 +624,46 @@
   }
 
   const touchOnly = matchMedia("(hover: none)");
+  const GAP_STOP = `${SIDEBAR}, ytd-page-manager`;
   function gapBelow(box) {
-    const bottom = box.getBoundingClientRect().bottom;
-    for (let n = box; n && !n.matches(SIDEBAR); n = n.parentElement) {
+    const k = box.getBoundingClientRect();
+    let min = Infinity;
+    for (let n = box; n && !n.matches(GAP_STOP); n = n.parentElement) {
       for (let next = n.nextElementSibling; next; next = next.nextElementSibling) {
         const r = next.getBoundingClientRect();
-        if (r.height) return r.top - bottom;
+        if (r.height && r.top >= k.bottom - 1 && r.left < k.right && r.right > k.left) min = Math.min(min, r.top - k.bottom);
       }
+      if (Number.isFinite(min)) return min;
     }
     return 0;
+  }
+  function clipBelow(box) {
+    const bottom = box.getBoundingClientRect().bottom;
+    let min = Infinity;
+    for (let n = box.parentElement; n && !n.matches(GAP_STOP); n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.overflowY !== "visible" || cs.overflowX !== "visible" || /paint|strict|content/.test(cs.contain)) min = Math.min(min, n.getBoundingClientRect().bottom - bottom);
+    }
+    return min;
   }
   function pin(btn, box, p, keep = false) {
     const { row, after } = p;
     const rtl = getComputedStyle(row).direction === "rtl";
     const r = row.getBoundingClientRect();
     const avatar = (p.avatar = avatarOf(box, row, rtl, r));
+    const a = avatar?.getBoundingClientRect() ?? null;
     const buttons = [];
     for (const b of box.querySelectorAll("button, [role=button]")) {
       if (b === btn || b.closest(OWN) || avatar?.contains(b)) continue;
       const m = b.getBoundingClientRect();
-      if (m.width && m.height) buttons.push(m);
+      if (!m.width || !m.height || (a && b.contains(avatar) && L.wraps(m, a))) continue;
+      buttons.push(m);
     }
     for (const slot of box.querySelectorAll("yt-lockup-metadata-view-model > :empty")) {
       const m = slot.getBoundingClientRect();
       if (!m.width && !m.height && getComputedStyle(slot).position === "absolute") buttons.push(L.menuSlot(m, rtl));
     }
-    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: avatar?.getBoundingClientRect() ?? null, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? gapBelow(box) : 0 });
+    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: a, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? Math.min(gapBelow(box), clipBelow(box)) : 0, footLast: !p.side });
     if (spot.kind === "pin") setKind(btn, "shoo-lockup", spot);
     else if (keep) placeLate = true;
     else setKind(btn, "shoo-none");
@@ -1412,14 +1430,22 @@
 
   const IDENTITY = `${CHANNEL_LINK}, ytd-channel-name #text, #attributed-channel-name, yt-content-metadata-view-model [role=group] > [role=text], #author-text`;
 
+  function identified(card) {
+    if (card.matches(SHORT) || skipCard(card)) return null;
+    const video = card.querySelector('a[href^="/watch?v="]:not([href*="list="]), a[href^="/watch?v="][href*="list=PL"]');
+    if (!video && !card.matches("ytd-channel-renderer")) return null;
+    for (const node of card.querySelectorAll(IDENTITY)) if (node.tagName === "A" ? !node.closest(NOT_IDENTITY) : text(node)) return 1;
+    return 0;
+  }
+
   function identityCounts(area) {
+    for (const card of onScreen) if (card.isConnected && area.contains(card) && identified(card)) return { cards: 1, identified: 1 };
     let cards = 0;
     for (const card of area.querySelectorAll(CARD)) {
-      if (card.matches(SHORT) || skipCard(card)) continue;
-      const video = card.querySelector('a[href^="/watch?v="]:not([href*="list="]), a[href^="/watch?v="][href*="list=PL"]');
-      if (!video && !card.matches("ytd-channel-renderer")) continue;
+      const one = identified(card);
+      if (one === null) continue;
       cards++;
-      for (const node of card.querySelectorAll(IDENTITY)) if (node.tagName === "A" ? !node.closest(NOT_IDENTITY) : text(node)) return { cards, identified: 1 };
+      if (one) return { cards, identified: 1 };
     }
     return { cards, identified: 0 };
   }
