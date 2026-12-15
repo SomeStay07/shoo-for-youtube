@@ -45,6 +45,7 @@
   let exempt = null;
   let revealed = false;
   let pageState = null;
+  let linkState = null;
   let cameFromResults = /\/results\?/.test(document.referrer);
   let pending = null;
   let lastSent = null;
@@ -376,7 +377,8 @@
 
   function sweepAll() {
     for (const card of document.querySelectorAll(CARD)) apply(card);
-    for (const box of document.querySelectorAll(`[${HIDE}]`)) if (!innerOf(box)) unhideBox(box);
+    for (const box of document.querySelectorAll(`[${HIDE}]:not([${HIDE}="comment"])`)) if (!innerOf(box)) unhideBox(box);
+    if (!attachComments()) sweepComments();
     syncPage();
     syncAllHidden(true);
   }
@@ -432,6 +434,7 @@
   function writeFailed(box) {
     if (box) slots.delete(box);
     pageState = null;
+    linkState = null;
     if (!inFlight) behind = false;
     if (JSON.stringify(committed) !== listJSON) localChange(committed);
     showReload(box);
@@ -501,9 +504,9 @@
       if (name) {
         let after = name;
         while (after.nextElementSibling?.matches("span[aria-label]:not([role])") && !text(after.nextElementSibling)) after = after.nextElementSibling;
-        const block = side ? box.querySelector("h3")?.parentElement : null;
-        const foot = side ? (block?.contains(row) ? block : row.closest("yt-content-metadata-view-model")) : null;
-        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null, foot } };
+        const block = box.querySelector("h3")?.parentElement;
+        const foot = block?.contains(row) ? block : row.closest("yt-content-metadata-view-model");
+        return { node: box, append: true, kind: "shoo-lockup", pin: { row, name, after, avatar: null, foot, side } };
       }
       if (row) return { node: row, append: true, kind: "shoo-lockup" };
     }
@@ -522,6 +525,10 @@
     for (const node of box.querySelectorAll(`${CHANNEL_LINK}, yt-avatar-shape`)) {
       if (row.contains(node) || node.closest(`button, [role=button], ${OWN}`)) continue;
       if (L.avatarBeside(node.getBoundingClientRect(), r, { rtl, head })) return node;
+    }
+    for (const node of box.querySelectorAll("yt-avatar-stack-view-model")) {
+      if (row.contains(node) || node.closest(OWN)) continue;
+      if (L.avatarBeside(node.getBoundingClientRect(), r, { rtl, head, stack: true })) return node;
     }
     return null;
   }
@@ -620,32 +627,46 @@
   }
 
   const touchOnly = matchMedia("(hover: none)");
+  const GAP_STOP = `${SIDEBAR}, ytd-page-manager`;
   function gapBelow(box) {
-    const bottom = box.getBoundingClientRect().bottom;
-    for (let n = box; n && !n.matches(SIDEBAR); n = n.parentElement) {
+    const k = box.getBoundingClientRect();
+    let min = Infinity;
+    for (let n = box; n && !n.matches(GAP_STOP); n = n.parentElement) {
       for (let next = n.nextElementSibling; next; next = next.nextElementSibling) {
         const r = next.getBoundingClientRect();
-        if (r.height) return r.top - bottom;
+        if (r.height && r.top >= k.bottom - 1 && r.left < k.right && r.right > k.left) min = Math.min(min, r.top - k.bottom);
       }
+      if (Number.isFinite(min)) return min;
     }
     return 0;
+  }
+  function clipBelow(box) {
+    const bottom = box.getBoundingClientRect().bottom;
+    let min = Infinity;
+    for (let n = box.parentElement; n && !n.matches(GAP_STOP); n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.overflowY !== "visible" || cs.overflowX !== "visible" || /paint|strict|content/.test(cs.contain)) min = Math.min(min, n.getBoundingClientRect().bottom - bottom);
+    }
+    return min;
   }
   function pin(btn, box, p, keep = false) {
     const { row, after } = p;
     const rtl = getComputedStyle(row).direction === "rtl";
     const r = row.getBoundingClientRect();
     const avatar = (p.avatar = avatarOf(box, row, rtl, r));
+    const a = avatar?.getBoundingClientRect() ?? null;
     const buttons = [];
     for (const b of box.querySelectorAll("button, [role=button]")) {
       if (b === btn || b.closest(OWN) || avatar?.contains(b)) continue;
       const m = b.getBoundingClientRect();
-      if (m.width && m.height) buttons.push(m);
+      if (!m.width || !m.height || (a && b.contains(avatar) && L.wraps(m, a))) continue;
+      buttons.push(m);
     }
     for (const slot of box.querySelectorAll("yt-lockup-metadata-view-model > :empty")) {
       const m = slot.getBoundingClientRect();
       if (!m.width && !m.height && getComputedStyle(slot).position === "absolute") buttons.push(L.menuSlot(m, rtl));
     }
-    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: avatar?.getBoundingClientRect() ?? null, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? gapBelow(box) : 0 });
+    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: a, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? Math.min(gapBelow(box), clipBelow(box)) : 0, footLast: !p.side });
     if (spot.kind === "pin") setKind(btn, "shoo-lockup", spot);
     else if (keep) placeLate = true;
     else setKind(btn, "shoo-none");
@@ -749,14 +770,14 @@
     };
   }
 
-  function block(slot, box) {
+  function block(slot, box, how = {}) {
     if (!alive()) return showReload(box);
     clearFailed(box);
-    const source = box.closest(SIDEBAR) ? "sidebar" : "card";
+    const source = how.source || (box.closest(SIDEBAR) ? "sidebar" : "card");
     const sentAt = Date.now();
     const local = L.addChannel(list, slot, source, sentAt);
     if (!local.key) return;
-    const state = { key: local.key, prev: local.prev, index: local.index, allowTaken: local.allowTaken ?? [], name: labelOf(slot), focus: true };
+    const state = { key: local.key, prev: local.prev, index: local.index, allowTaken: local.allowTaken ?? [], name: labelOf(slot), focus: true, text: how.text || null };
     slots.set(box, state);
     localChange(local.list);
     write({ type: "block", slot, source }, box).then((res) => {
@@ -793,9 +814,11 @@
       slots.delete(box);
       if (!alive()) return showReload(box);
       undoBlock(state, box);
-      focusButton(box);
+      if (commentBoxes.has(box)) focusCommentButton(box);
+      else focusButton(box);
     });
-    box.append(stopAll(el("div", { class: "shoo-line", role: "status" }, el("span", { class: "shoo-text" }, state.allowTaken?.length ? t("cardHiddenWasAllowed", state.name) : t("cardHidden", state.name)), undo)));
+    const said = state.text ? `${state.text(state.name)}${state.allowTaken?.length ? ` ${t("allowRemovedNote")}` : ""}` : state.allowTaken?.length ? t("cardHiddenWasAllowed", state.name) : t("cardHidden", state.name);
+    box.append(stopAll(el("div", { class: "shoo-line", role: "status" }, el("span", { class: "shoo-text" }, said), undo)));
     if (state.focus) {
       state.focus = false;
       undo.focus({ preventScroll: true });
@@ -841,6 +864,12 @@
           return { text: t("allowDone", labelOf(v.channel)), next: r.list, message: { type: "allow", slot: v.channel, source: "reveal" }, settle, undo: { next: () => L.unallow(list, back).list, message: () => ({ type: "unallow", ...back }) } };
         },
       } : null,
+    },
+    comment: {
+      text: (v) => t("reasonChannel", labelOf(v.entry)),
+      id: (v) => L.entryKey(v.entry),
+      action: "unhideChannel",
+      remove: (v) => REVEAL.channel.remove(v),
     },
   };
 
@@ -996,6 +1025,171 @@
     anchor.before(line);
   }
 
+  const COMMENTS_ON = Boolean(L.FEATURES.comments);
+  const COMMENT_BUTTON_ON = COMMENTS_ON && Boolean(L.FEATURES.commentButton);
+  const THREAD = "ytd-comment-thread-renderer";
+  const COMMENTS = ":is(ytd-watch-flexy, ytd-watch-grid):not([hidden]) ytd-comments#comments";
+  const AUTHOR = "#header-author a#author-text";
+  const commentBoxes = new WeakSet();
+  let commentsEl = null;
+
+  function authorOf(a) {
+    const href = a?.getAttribute("href");
+    if (!href) return null;
+    let info = hrefInfo.get(href);
+    if (info === undefined) {
+      const c = L.parseChannelHref(href);
+      info = c ? { c, k: c.handle ? `h${L.normHandle(c.handle)}` : `i${c.id}` } : null;
+      if (hrefInfo.size > 5000) hrefInfo.clear();
+      hrefInfo.set(href, info);
+    }
+    return info ? info.c : null;
+  }
+
+  function commentParts(thread) {
+    const container = thread.querySelector(":scope > #comment-container");
+    if (!container) return null;
+    const reply = Boolean(thread.parentElement?.closest(THREAD));
+    return { container, box: reply ? container : thread };
+  }
+
+  function applyComment(thread) {
+    const parts = commentParts(thread);
+    if (!parts) return;
+    const { box, container } = parts;
+    commentBoxes.add(box);
+    const v = ready && page === "watch" ? L.commentVerdict(matcher, authorOf(container.querySelector(AUTHOR))) : null;
+    if (v) {
+      if (box.getAttribute(HIDE) !== "comment") box.setAttribute(HIDE, "comment");
+      verdicts.set(box, v);
+      if (revealed) syncReason(box, v);
+    } else if (box.hasAttribute(HIDE)) unhideBox(box);
+    if (removed.size) {
+      syncRemoved(box);
+      const line = box !== container && box.querySelector(":scope > .shoo-removed");
+      if (line && line.previousElementSibling !== container) container.after(line);
+    }
+    if (slots.size || box.hasAttribute(SLOT)) syncSlot(box);
+  }
+
+  function sweepComments() {
+    if (!commentsEl?.isConnected) return;
+    for (const thread of commentsEl.getElementsByTagName(THREAD)) applyComment(thread);
+  }
+
+  const commentWatch = COMMENTS_ON
+    ? new MutationObserver(timed((records) => {
+        if (!ready) return;
+        const todo = new Set();
+        for (const r of records) {
+          if (r.type === "attributes") {
+            const thread = r.target.closest(THREAD);
+            if (thread) todo.add(thread);
+            continue;
+          }
+          for (const n of r.addedNodes) {
+            if (n.nodeType !== 1 || ownNode(n)) continue;
+            if (n.localName === THREAD) todo.add(n);
+            else if (n.id === "author-text") {
+              const thread = n.closest(THREAD);
+              if (thread) todo.add(thread);
+            }
+            if (n.firstElementChild) for (const thread of n.getElementsByTagName(THREAD)) todo.add(thread);
+          }
+        }
+        for (const thread of todo) if (thread.isConnected) applyComment(thread);
+      }))
+    : null;
+
+  function attachComments() {
+    if (!commentWatch) return false;
+    const found = ready && page === "watch" ? document.querySelector(COMMENTS) : null;
+    if (found === commentsEl && (!found || found.isConnected)) return false;
+    commentWatch.disconnect();
+    dropCommentButton();
+    commentsEl = found;
+    if (!found) return false;
+    commentWatch.observe(found, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+    sweepComments();
+    return true;
+  }
+
+  let cmtBtn = null;
+  let cmt = null;
+  function commentButton() {
+    if (!cmtBtn) {
+      cmtBtn = button("", () => onCommentButton(), { class: "shoo-btn shoo-cmt" });
+      cmtBtn.append(glyph());
+    }
+    return cmtBtn;
+  }
+
+  function dropCommentButton() {
+    cmt = null;
+    cmtBtn?.remove();
+  }
+
+  function placeCommentButton(vm) {
+    if (!COMMENT_BUTTON_ON || !ready || page !== "watch" || !alive() || !commentsEl?.contains(vm)) return false;
+    const thread = vm.parentElement?.parentElement;
+    const parts = thread?.localName === THREAD ? commentParts(thread) : null;
+    if (!parts || parts.container !== vm.parentElement || parts.box.hasAttribute(HIDE)) return false;
+    const header = vm.querySelector("#header-author");
+    const a = header?.querySelector("a#author-text");
+    const author = authorOf(a);
+    if (!author) return false;
+    const btn = commentButton();
+    if (header.lastElementChild !== btn) header.append(btn);
+    const r = (n) => n?.getBoundingClientRect() ?? null;
+    if (!L.commentFits({ btn: r(btn), row: r(a), box: r(vm), menu: r(vm.querySelector("#action-menu")), text: r(vm.querySelector("#content-text")) })) {
+      dropCommentButton();
+      return false;
+    }
+    cmt = { vm, box: parts.box };
+    const label = t("commentHideTip", labelOf(author));
+    if (btn.getAttribute("aria-label") !== label) {
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    }
+    return true;
+  }
+
+  function onCommentButton() {
+    const vm = cmtBtn?.closest("ytd-comment-view-model");
+    const thread = vm?.parentElement?.parentElement;
+    const parts = thread?.localName === THREAD ? commentParts(thread) : null;
+    if (!parts || parts.container !== vm.parentElement) return dropCommentButton();
+    if (!alive()) {
+      dropCommentButton();
+      return showReload(parts.box);
+    }
+    const author = authorOf(vm.querySelector(AUTHOR));
+    if (!author) return dropCommentButton();
+    block(author, parts.box, { source: "comment", text: (name) => t("commentHidden", name) });
+  }
+
+  function focusCommentButton(box) {
+    const vm = box.localName === THREAD ? box.querySelector(":scope > #comment-container > ytd-comment-view-model") : box.querySelector(":scope > ytd-comment-view-model");
+    if (vm && placeCommentButton(vm)) cmtBtn.focus({ preventScroll: true });
+  }
+
+  function commentUnder(target) {
+    if (!(target instanceof Element) || !commentsEl || target.closest(OWN)) return null;
+    const vm = target.closest("ytd-comment-view-model");
+    return vm && vm !== cmt?.vm && commentsEl.contains(vm) ? vm : null;
+  }
+
+  if (COMMENT_BUTTON_ON) {
+    document.addEventListener("pointerover", timed((e) => {
+      const vm = commentUnder(e.target);
+      if (vm) placeCommentButton(vm);
+    }), { capture: true, passive: true });
+    document.addEventListener("focusin", timed((e) => {
+      const vm = commentUnder(e.target);
+      if (vm) placeCommentButton(vm);
+    }), true);
+  }
+
   function ownerInfo() {
     const header = pageHeader();
     if (notYet(headerHandle(header))) return null;
@@ -1040,12 +1234,15 @@
     if (failed) return placePage(box, info, true);
     if (!box) box = stopAll(el("div", { id: "shoo-page", class: "shoo-page", role: "status" }));
     const just = pageState && pageState.href === location.href ? pageState : null;
-    const listed = just ? null : L.matchSlot(matcher, info.slot);
-    const sig = just ? `just:${just.key}:${cameFromResults}:${Boolean(just.allowTaken?.length)}` : listed ? `listed:${L.entryKey(listed.entry)}` : `button:${JSON.stringify(info.slot)}`;
-    placePage(box, info, Boolean(just || listed));
+    const linked = !just && linkState?.href === location.href ? linkState : null;
+    const listed = just || linked ? null : L.matchSlot(matcher, info.slot);
+    const byName = listed?.by === "name";
+    const linkable = byName && info.source === "channel" && L.linkPatch(listed.entry, info.slot);
+    const sig = just ? `just:${just.key}:${cameFromResults}:${Boolean(just.allowTaken?.length)}` : linked ? `linked:${linked.key}` : listed ? `listed:${L.entryKey(listed.entry)}:${byName}:${JSON.stringify(linkable)}` : `button:${JSON.stringify(info.slot)}`;
+    placePage(box, info, Boolean(just || linked || listed));
     box.dataset.head = info.head || "";
     if (listed && info.source === "channel" && info.verified) {
-      const patch = L.learnFrom(listed.entry, info.slot, listed.by);
+      const patch = L.learnFrom(listed.entry, info.slot, listed.by, { rehandle: true });
       if (patch) learn({ entry: listed.entry, learn: patch });
     }
     const kept = !listed && matcher.allow && info.source === "channel" && info.verified ? L.matchSlot(matcher.allow, info.slot) : null;
@@ -1055,6 +1252,15 @@
     }
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
+    if (linked) {
+      box.replaceChildren(el("span", { class: "shoo-text" }, t("pageHidden")), button(t("undo"), () => {
+        if (!alive()) return showReload(box);
+        linkState = null;
+        undoBlock(linked, box);
+        document.querySelector("#shoo-page button")?.focus();
+      }));
+      return;
+    }
     if (just) {
       const kids = [el("span", { class: "shoo-text" }, just.allowTaken?.length ? t("cardHiddenWasAllowed", just.name) : t("cardHidden", just.name))];
       if (cameFromResults) kids.push(button(t("pageBack"), () => history.back()));
@@ -1069,7 +1275,9 @@
     }
     if (listed) {
       const key = L.entryKey(listed.entry);
-      box.replaceChildren(el("span", { class: "shoo-text" }, t("pageHidden")), button(t("unhideChannel"), () => {
+      const kids = [el("span", { class: "shoo-text" }, byName ? t("pageHiddenByName", listed.entry.name) : t("pageHidden"))];
+      if (linkable) kids.push(button(t("pageLinkChannel"), () => linkChannel(box, key)));
+      box.replaceChildren(...kids, button(t("unhideChannel"), () => {
         if (!alive()) return showReload(box);
         if (moved() || !box.isConnected) return;
         const now = ownerInfo();
@@ -1100,6 +1308,22 @@
       });
     }, { class: "shoo-main", title: t("cardHideTip", labelOf(info.slot)) }));
     box.querySelector("button.shoo-main")?.prepend(glyph());
+  }
+
+  function linkChannel(box, key) {
+    if (!alive()) return showReload(box);
+    if (moved() || !box.isConnected) return;
+    const now = ownerInfo();
+    const still = now?.source === "channel" ? L.matchSlot(matcher, now.slot) : null;
+    const patch = still?.by === "name" && L.entryKey(still.entry) === key ? L.linkPatch(still.entry, now.slot) : null;
+    if (!patch) return redraw(box);
+    const index = list.channels.findIndex((e) => L.entryKey(e) === key);
+    const next = L.patchChannel(list, key, patch);
+    if (index < 0 || !next.channels[index]) return redraw(box);
+    linkState = { href: location.href, key: L.entryKey(next.channels[index]), prev: list.channels[index], index };
+    localChange(next);
+    document.querySelector("#shoo-page button")?.focus();
+    write({ type: "learnMany", patches: [{ key, patch }] }, box);
   }
 
   function staleHead() {
@@ -1317,6 +1541,7 @@
       managerObserver.observe(manager, { childList: true });
     }
     for (const pageEl of manager.children) attachPage(pageEl);
+    attachComments();
     return true;
   });
 
@@ -1336,6 +1561,7 @@
     clearSlots();
     setReveal(false);
     pageState = null;
+    linkState = null;
     document.getElementById("shoo-page")?.remove();
   }
 
@@ -1412,14 +1638,22 @@
 
   const IDENTITY = `${CHANNEL_LINK}, ytd-channel-name #text, #attributed-channel-name, yt-content-metadata-view-model [role=group] > [role=text], #author-text`;
 
+  function identified(card) {
+    if (card.matches(SHORT) || skipCard(card)) return null;
+    const video = card.querySelector('a[href^="/watch?v="]:not([href*="list="]), a[href^="/watch?v="][href*="list=PL"]');
+    if (!video && !card.matches("ytd-channel-renderer")) return null;
+    for (const node of card.querySelectorAll(IDENTITY)) if (node.tagName === "A" ? !node.closest(NOT_IDENTITY) : text(node)) return 1;
+    return 0;
+  }
+
   function identityCounts(area) {
+    for (const card of onScreen) if (card.isConnected && area.contains(card) && identified(card)) return { cards: 1, identified: 1 };
     let cards = 0;
     for (const card of area.querySelectorAll(CARD)) {
-      if (card.matches(SHORT) || skipCard(card)) continue;
-      const video = card.querySelector('a[href^="/watch?v="]:not([href*="list="]), a[href^="/watch?v="][href*="list=PL"]');
-      if (!video && !card.matches("ytd-channel-renderer")) continue;
+      const one = identified(card);
+      if (one === null) continue;
       cards++;
-      for (const node of card.querySelectorAll(IDENTITY)) if (node.tagName === "A" ? !node.closest(NOT_IDENTITY) : text(node)) return { cards, identified: 1 };
+      if (one) return { cards, identified: 1 };
     }
     return { cards, identified: 0 };
   }
@@ -1473,9 +1707,23 @@
       if (L.identityMissing({ [surface]: counts }).length) missing.push(surface);
       else if (!revealed && matcher.size && leaks(area, surface)) missing.push(surface);
     }
+    if (fresh && COMMENTS_ON && commentsEl?.isConnected) {
+      let headers = 0;
+      let identified = 0;
+      for (const h of commentsEl.querySelectorAll("#header-author")) {
+        if (!visible(h)) continue;
+        headers++;
+        if (authorOf(h.querySelector("a#author-text"))) {
+          identified = 1;
+          break;
+        }
+      }
+      if (headers >= 5 && !identified) missing.push("comments");
+    }
     const r = L.healthStep(pending, fresh, missing);
     pending = r.state;
     if (!r.report) return;
+    if (page === "shorts" && L.FEATURES.shortsSkip) return;
     const sig = `${page}:${r.report.join(",")}`;
     if (sig === lastSent) return;
     lastSent = sig;

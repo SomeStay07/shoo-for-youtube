@@ -60,6 +60,20 @@ const geometry = (page, sel) => page.evaluate((s) => {
     onTop: Boolean(at && btn.contains(at)),
     at: { btn: [Math.round(b.left), Math.round(b.right)], name: [Math.round(name.left), Math.round(name.right)], badge: badge ? [Math.round(badge.left), Math.round(badge.right)] : null },
     inCard: b.left >= k.left - 0.5 && b.right <= k.right + 0.5 && b.top >= k.top - 4 && b.bottom <= k.bottom + 4,
+    foot: btn.classList.contains("shoo-foot"),
+    clearBelow: (() => {
+      if (b.bottom <= k.bottom + 4) return true;
+      const OTHER = "ytd-rich-item-renderer, yt-lockup-view-model, ytd-rich-section-renderer, ytd-rich-shelf-renderer #title-container, h2, button, a, [role=text], yt-formatted-string";
+      for (let y = b.top; y < b.bottom + 8; y += 1) for (let x = b.left + 1; x <= b.right - 1; x += 4) {
+        if (y <= k.bottom) continue;
+        for (const at of document.elementsFromPoint(x, y)) {
+          if (btn.contains(at) || c.contains(at)) continue;
+          const o = at.closest(OTHER);
+          if (o && !o.contains(c)) return `${o.tagName.toLowerCase()} at ${Math.round(y - b.bottom)} px`;
+        }
+      }
+      return true;
+    })(),
   };
 }, sel);
 
@@ -95,9 +109,14 @@ for (const run of process.env.FLOAT_ONLY ? [] : RUNS.filter((r) => !process.env.
     rows.push({ i, ...g.value, shift, height: before.height === during.height });
   }
   const corner = await page.evaluate(() => document.querySelectorAll("ytd-rich-item-renderer .shoo-btn.shoo-float, ytd-watch-grid .shoo-btn.shoo-float").length);
-  const bad = rows.filter((r) => r.kind === "corner" || r.corner || (r.placed && (!r.onTop || !r.inCard || r.coversName || r.coversBadge || r.coversRow || (run.side && r.coversText) || (r.minGap !== null && r.minGap < 24))));
+  const bad = rows.filter((r) => r.kind === "corner" || r.corner || (r.placed && (!r.onTop || (!r.inCard && !(r.foot && r.clearBelow === true)) || r.clearBelow !== true || r.coversName || r.coversBadge || r.coversRow || (run.side && r.kind === "under-text" && r.coversText) || (r.minGap !== null && r.minGap < 24))));
   const kinds = rows.reduce((a, r) => ({ ...a, [r.placed ? r.kind : "none"]: (a[r.placed ? r.kind : "none"] || 0) + 1 }), {});
   check(`${label}: ${rows.length} cards — never a ⊘ in the thumbnail corner (no ⊘ where nothing fits); every ⊘ shown is on top, covers neither the channel name, its badge nor the views and date after them, ≥ 24 px from every YouTube button (${JSON.stringify(kinds)})`, rows.length >= 3 && bad.length === 0 && corner === 0, bad.length ? bad : rows.map((r) => `${r.name}: ${r.placed ? r.kind : "none"}, gap ${r.minGap}`));
+  if (!run.side && !run.grid) {
+    const none = rows.filter((r) => !r.placed).length;
+    const most = run.width === 1728 ? 0 : null;
+    check(`${label}: R1-0${run.width === 1728 ? 5 : 4} cards without ⊘ ${most === null ? "(counted, no bound on /podcasts carousel)" : "none"} (${none} of ${rows.length})`, most === null ? rows.length >= 3 : rows.length >= 3 && none <= most, rows.map((r) => `${r.name}: ${r.placed ? r.kind : "none"}`));
+  }
   if (run.side) {
     const placed = rows.filter((r) => r.placed).length;
     check(`${label}: ⊘ shows on at least 80% of sidebar cards, never over their text (${placed} of ${rows.length})`, rows.length >= 3 && placed >= rows.length * 0.8, rows.map((r) => `${r.name}: ${r.placed ? `gap ${r.minGap}` : "none"}`));

@@ -39,8 +39,11 @@ test("observers in the content scripts = the base set + what each flag declares,
 });
 
 test("expectedObservers: base with every flag off, plus the declared footprint of each flag that is on", async () => {
-  const { expectedObservers, BASE_OBSERVERS } = await footprint();
-  assert.deepEqual(expectedObservers(L.FEATURES), BASE_OBSERVERS);
+  const { expectedObservers, BASE_OBSERVERS, FOOTPRINT } = await footprint();
+  assert.deepEqual(expectedObservers(Object.fromEntries(Object.keys(L.FEATURES).map((f) => [f, false]))), BASE_OBSERVERS);
+  const want = { ...BASE_OBSERVERS };
+  for (const [flag, on] of Object.entries(L.FEATURES)) if (on) for (const [k, n] of Object.entries(FOOTPRINT[flag].observers)) want[k] += n;
+  assert.deepEqual(expectedObservers(L.FEATURES), want);
   const red = "const comments = new MutationObserver(timed(() => {}));";
   assert.equal(observersInCode(red).MutationObserver, 1, "a new observer in code is counted");
 });

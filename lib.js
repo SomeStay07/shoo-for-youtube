@@ -3,8 +3,10 @@
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/";
   const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = false;
-  const FEATURES = Object.freeze({ allow: true, marks: true, comments: false, commentButton: false, shortsSkip: false });
-  const SURFACES = ["search", "subs", "home", "sidebar"];
+  const FEATURES = Object.freeze({ allow: true, marks: true, comments: true, commentButton: true, shortsSkip: true });
+  const CARD_SURFACES = ["search", "subs", "home", "sidebar"];
+  const surfacesFor = (features) => [...CARD_SURFACES, ...(features?.shortsSkip ? ["shorts"] : []), ...(features?.comments ? ["comments"] : [])];
+  const SURFACES = Object.freeze(surfacesFor(FEATURES));
   const HEALTH_DELAY_MS = 6000;
   const IDENTITY_MIN_CARDS = 4;
   const EXPORT_FORMAT = "shoo-list";
@@ -259,11 +261,12 @@
     return null;
   }
 
-  function learnFrom(entry, slot, by) {
+  function learnFrom(entry, slot, by, { rehandle = false } = {}) {
     if (by !== "handle" && by !== "id") return null;
     const patch = {};
     if (slot.name && norm(slot.name) && !/^@\S+$/.test(slot.name.trim()) && norm(slot.name) !== norm(entry.name)) patch.name = slot.name.trim();
     if (slot.handle && !entry.handle) patch.handle = slot.handle;
+    else if (rehandle && by === "id" && slot.handle && normHandle(slot.handle) !== normHandle(entry.handle)) Object.assign(patch, { handle: slot.handle, was: entry.handle });
     if (slot.id && !entry.id) patch.id = slot.id;
     return Object.keys(patch).length ? patch : null;
   }
@@ -523,7 +526,7 @@
     if (i < 0 || !patch) return list;
     const next = { ...entries[i] };
     if (typeof patch.name === "string" && norm(patch.name)) next.name = patch.name.trim();
-    if (typeof patch.handle === "string" && !next.handle) next.handle = patch.handle;
+    if (typeof patch.handle === "string" && normHandle(patch.handle) && (!next.handle || rehandles(list, next, patch))) next.handle = patch.handle.trim();
     if (typeof patch.id === "string" && UC.test(patch.id) && !next.id) next.id = patch.id;
     const out = [...entries];
     out[i] = orderEntry(next);
@@ -914,6 +917,114 @@
     return confirmed.length ? { report: confirmed, pending: null } : { report: null, pending: missing };
   }
 
+  const SHORTS = Object.freeze({ FAST_MS: 400, DECIDE_MS: 1500, FIRE_MS: 50, MAX_IN_ROW: 3, BROKEN_AFTER: 5, MISMATCH_BANG: 2, LATE_MS: 1200, PICK_MS: 5000 });
+  const SHORTS_ID = /^\/shorts\/([\w-]+)/;
+  const shortsId = (pathname) => SHORTS_ID.exec(String(pathname || ""))?.[1] || null;
+  const reelKey = (c) => (c?.handle ? `h:${normHandle(c.handle)}` : c?.id ? `i:${c.id}` : null);
+
+  function reelChannel({ now, since, panelBase = null, panel = null, panelAt = null, panelOk = true, bar = null, barFresh = false, barAt = null, barAfter = -Infinity, ad = false }) {
+    const late = now - since >= SHORTS.DECIDE_MS;
+    if (ad) return late ? { state: "none", ad: true } : { state: "wait" };
+    const p = panelOk && panel ? parseChannelHref(panel) : null;
+    if (p && panelAt !== null && panelAt <= since + SHORTS.FAST_MS && reelKey(p) !== reelKey(panelBase ? parseChannelHref(panelBase) : null)) return { state: "known", channel: p, via: "panel" };
+    const b = barFresh && bar && (barAt === null || barAt >= barAfter) ? parseChannelHref(bar) : null;
+    if (b) return { state: "known", channel: b, via: "bar" };
+    return late ? { state: "none", ad: false } : { state: "wait" };
+  }
+
+  function shortsMatcher(stored) {
+    const list = readList(stored);
+    const allowed = new Set((Array.isArray(list.allow) ? list.allow : []).map(cleanEntry).filter(Boolean).flatMap((e) => [reelKey({ handle: e.handle }), reelKey({ id: e.id })]).filter(Boolean));
+    const keys = new Map();
+    for (const e of list.channels) {
+      for (const k of [reelKey({ handle: e.handle }), reelKey({ id: e.id })]) if (k && !allowed.has(k) && !keys.has(k)) keys.set(k, e);
+    }
+    return { keys, size: keys.size };
+  }
+
+  function reelListed(m, channel) {
+    if (!m || !channel) return null;
+    return (channel.handle && m.keys.get(reelKey({ handle: channel.handle }))) || (channel.id && m.keys.get(reelKey({ id: channel.id }))) || null;
+  }
+
+  function shortsVisit({ picked = null, fromChannel = false, spared = null, misses = 0, mismatches = 0 } = {}) {
+    return { picked, fromChannel, spared, seen: [], inRow: 0, stopped: false, skipped: 0, misses, mismatches, barOnly: false };
+  }
+
+  function shortsLeave(visit, id) {
+    return visit.seen.includes(id) ? visit : { ...visit, seen: [...visit.seen, id] };
+  }
+
+  function health(prev, next) {
+    if (next >= SHORTS.BROKEN_AFTER) return "bad";
+    return prev >= SHORTS.BROKEN_AFTER && next === 0 ? "good" : null;
+  }
+
+  function shortsStep(visit, reel, m) {
+    const v = { ...visit, seen: [...visit.seen] };
+    const out = (act, why, extra = {}) => ({ visit: v, act, why, notice: null, health: null, ...extra });
+    if (v.seen.includes(reel.id)) return out("play", "seen");
+    v.seen.push(reel.id);
+    if (reel.ad) return out("play", "ad");
+    if (!reel.channel) {
+      if (reel.uncounted) return out("play", "unknown");
+      v.misses = visit.misses + 1;
+      return out("play", "unknown", { health: health(visit.misses, v.misses) });
+    }
+    v.misses = 0;
+    const h = visit.misses >= SHORTS.BROKEN_AFTER && visit.mismatches < SHORTS.MISMATCH_BANG ? "good" : null;
+    const key = reelKey(reel.channel);
+    if (reel.picked || reel.id === v.picked) {
+      if (v.fromChannel && !v.spared) v.spared = key;
+      return out("play", "picked", { health: h });
+    }
+    if (!reelListed(m, reel.channel)) {
+      v.inRow = 0;
+      v.stopped = false;
+      return out("play", "unlisted", { health: h });
+    }
+    if (v.spared === key) return out("play", "spared", { health: h });
+    if (v.stopped) return out("play", "stopped", { health: h });
+    if (v.inRow >= SHORTS.MAX_IN_ROW) {
+      v.stopped = true;
+      return out("play", "stopped", { health: h, notice: "stopped" });
+    }
+    v.inRow++;
+    v.skipped++;
+    return out("skip", "listed", { health: h, notice: v.skipped === 1 ? "first" : "short" });
+  }
+
+  function shortsCheck(visit, agree) {
+    if (agree) return { visit: { ...visit, mismatches: 0 }, health: visit.mismatches >= SHORTS.MISMATCH_BANG && visit.misses < SHORTS.BROKEN_AFTER ? "good" : null };
+    const v = { ...visit, mismatches: visit.mismatches + 1, barOnly: true };
+    return { visit: v, health: v.mismatches >= SHORTS.MISMATCH_BANG ? "bad" : null };
+  }
+
+  function shortsFire(pending, { urlId, listed, alive, hidden, clicked, navigating = false }) {
+    if (!alive) return "dead";
+    if (navigating || urlId !== pending.id) return "moved";
+    if (!listed) return "unlisted";
+    if (clicked) return "done";
+    if (hidden) return "hidden";
+    return "click";
+  }
+
+  function shortsArrival({ now, click = null, docPath = "" }) {
+    const bare = (p) => /^\/shorts\/?$/.test(String(p || ""));
+    if (click && now - click.at <= SHORTS.PICK_MS) {
+      const id = shortsId(click.path);
+      const fromChannel = pageOf(click.from) === "channel";
+      if (id) return { picked: id, fromChannel, spared: fromChannel ? reelKey(channelOfPath(click.from)) : null };
+      if (bare(click.path)) return { picked: null, fromChannel: false, spared: null };
+    }
+    if (docPath) {
+      const id = shortsId(docPath);
+      if (id) return { picked: id, fromChannel: false, spared: null };
+      if (bare(docPath)) return { picked: null, fromChannel: false, spared: null };
+    }
+    return { picked: "first", fromChannel: false, spared: null };
+  }
+
   function identityMissing(counts) {
     return SURFACES.filter((s) => counts?.[s] && counts[s].cards >= IDENTITY_MIN_CARDS && counts[s].identified === 0);
   }
@@ -1002,35 +1113,50 @@
   const AVATAR_MIN = 24;
   const AVATAR_MAX = 48;
   const AVATAR_RISE = 4;
-  function avatarBeside(m, row, { rtl = false, head = null } = {}) {
+  const STACK_WIDE = 1.6;
+  function avatarBeside(m, row, { rtl = false, head = null, stack = false } = {}) {
     const w = m.right - m.left;
     const h = m.bottom - m.top;
-    if (w < AVATAR_MIN || w > AVATAR_MAX || Math.abs(w - h) > 2) return false;
+    if (stack ? h < AVATAR_MIN || h > AVATAR_MAX || w < AVATAR_MIN || w > h * STACK_WIDE : w < AVATAR_MIN || w > AVATAR_MAX || Math.abs(w - h) > 2) return false;
     if (Number.isFinite(head) && m.top < head - AVATAR_RISE) return false;
     return rtl ? m.left >= row.right : m.right <= row.left;
   }
-  function pinSpot({ rtl = false, box, row, end, avatar = null, foot = null, next = null, buttons = [], below = 0 }) {
-    const clear = (s) => buttons.every((b) => rectGap(s, b) >= PIN_CLEAR);
+  const WRAP_SLACK = 2;
+  function wraps(outer, inner) {
+    return outer.left >= inner.left - WRAP_SLACK && outer.top >= inner.top - WRAP_SLACK && outer.right <= inner.right + WRAP_SLACK && outer.bottom <= inner.bottom + WRAP_SLACK;
+  }
+  const PIN_REMINDER = 12;
+  const EDGE = 0.5;
+  function pinSpot({ rtl = false, box, row, end, avatar = null, foot = null, next = null, buttons = [], below = 0, footLast = false }) {
+    const clear = (s, reminders = false) => buttons.every((b) => rectGap(s, b) >= (reminders && b.top >= row.bottom - EDGE && (rtl ? b.right <= row.right + EDGE : b.left >= row.left - EDGE) ? PIN_REMINDER : PIN_CLEAR));
     const out = (s) => (rtl ? { kind: "pin", right: Math.round(box.right - s.right), top: Math.round(s.top - box.top) } : { kind: "pin", left: Math.round(s.left - box.left), top: Math.round(s.top - box.top) });
+    const gap = Number.isFinite(below) ? below : 0;
     if (avatar) {
       const left = Math.round(avatar.left + (avatar.right - avatar.left - PIN_SIZE) / 2);
       const top = Math.round(avatar.bottom + PIN_UNDER);
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-      const spill = Math.max(PIN_SPILL, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
-      if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s)) return out(s);
+      const spill = Math.max(PIN_SPILL, gap - PIN_ROW_CLEAR);
+      if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s, true)) return out(s);
     }
-    if (foot) {
-      const spill = Math.max(0, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
-      const top = Math.round(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
+    const underText = () => {
+      if (!foot) return null;
+      const spill = Math.max(0, gap - PIN_ROW_CLEAR);
+      const top = Math.floor(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
       const left = Math.round(rtl ? foot.right - PIN_SIZE : foot.left);
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-      if (top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s)) return { ...out(s), foot: true };
+      return top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s) ? { ...out(s), foot: true } : null;
+    };
+    const afterName = () => {
+      const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
+      const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
+      const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
+      const roomy = !next || (rtl ? s.left - PIN_AFTER >= next.right : s.right + PIN_AFTER <= next.left);
+      return s.left >= box.left && s.right <= box.right && roomy && clear(s) ? out(s) : null;
+    };
+    for (const spot of footLast ? [afterName, underText] : [underText, afterName]) {
+      const s = spot();
+      if (s) return s;
     }
-    const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
-    const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
-    const spot = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-    const roomy = !next || (rtl ? spot.left - PIN_AFTER >= next.right : spot.right + PIN_AFTER <= next.left);
-    if (spot.left >= box.left && spot.right <= box.right && roomy && clear(spot)) return out(spot);
     return { kind: "none" };
   }
 
@@ -1074,6 +1200,34 @@
     return `${brand} / ${lang}`;
   }
 
+  function rehandles(list, entry, patch) {
+    if (typeof patch.was !== "string" || !entry.id || normHandle(patch.was) !== normHandle(entry.handle)) return false;
+    const h = normHandle(patch.handle);
+    return !list.channels.some((e) => e !== entry && e.handle && normHandle(e.handle) === h);
+  }
+
+  function linkPatch(entry, slot) {
+    if (!entry || hasLink(entry) || !slot?.handle || !normHandle(slot.handle)) return null;
+    return { handle: slot.handle, ...(slot.id && UC.test(slot.id) ? { id: slot.id } : {}) };
+  }
+
+  function commentFits({ btn, row, box = null, menu = null, text = null }) {
+    if (!btn || !row || !(btn.right > btn.left)) return false;
+    const mid = (btn.top + btn.bottom) / 2;
+    if (mid < row.top || mid > row.bottom) return false;
+    if (box && (btn.left < box.left || btn.right > box.right)) return false;
+    if (menu && menu.right > menu.left && rectGap(btn, menu) < PIN_CLEAR) return false;
+    if (text && text.right > text.left && btn.left < text.right && btn.right > text.left && btn.top < text.bottom && btn.bottom > text.top) return false;
+    return true;
+  }
+
+  function commentVerdict(m, author) {
+    if (!author || (!author.handle && !author.id)) return null;
+    const r = matchSlot(m, { handle: author.handle, id: author.id });
+    if (!r || (m.allow && matchSlot(m.allow, { handle: author.handle, id: author.id }))) return null;
+    return { kind: "comment", entry: r.entry, by: r.by, slot: { ...(author.handle ? { handle: author.handle } : {}), ...(author.id ? { id: author.id } : {}) } };
+  }
+
   const api = {
     FEEDBACK_FORM,
     BREAKAGE_URL,
@@ -1081,6 +1235,18 @@
     BREAKAGE_LISTS_SHOO,
     FEATURES,
     SURFACES,
+    surfacesFor,
+    SHORTS,
+    shortsId,
+    reelChannel,
+    shortsMatcher,
+    reelListed,
+    shortsVisit,
+    shortsLeave,
+    shortsStep,
+    shortsCheck,
+    shortsFire,
+    shortsArrival,
     HEALTH_DELAY_MS,
     IMPORT_MAX_CHARS,
     SAMPLE,
@@ -1141,9 +1307,13 @@
     pinSpot,
     menuSlot,
     avatarBeside,
+    wraps,
     translator,
     localizeDocument,
     browserLabel,
+    commentVerdict,
+    commentFits,
+    linkPatch,
   };
 
   root.ShooLib = api;

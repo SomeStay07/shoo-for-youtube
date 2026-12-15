@@ -143,6 +143,31 @@
   "surfaceSidebar": {
     "message": "ao lado do player"
   },
+  "surfaceShorts": {
+    "message": "no feed de Shorts"
+  },
+  "surfaceComments": {
+    "message": "nos comentários dos vídeos"
+  },
+  "shortSkippedFirst": {
+    "message": "O Shoo pulou um Short de $CHANNEL$, que está na sua lista. Role para cima para assistir.",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortSkippedShort": {
+    "message": "O Shoo pulou $CHANNEL$",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortsStopped": {
+    "message": "O Shoo parou de pular depois de 3 Shorts seguidos de canais da sua lista. Ele volta a pular depois de um Short de um canal fora da sua lista ou quando você abrir os Shorts de novo."
+  },
   "report": {
     "message": "Relatar um problema"
   },
@@ -308,7 +333,7 @@
     "message": "Ainda sem nome, então o Shoo pode deixar passar este canal. Abra-o uma vez pelo link abaixo: na página dele, o Shoo descobre o nome e o @identificador."
   },
   "listMisses": {
-    "message": "Ao lado do player e em colaborações, o YouTube mostra só o nome do canal, então o Shoo compara pelo nome. Ali ele pode ocultar outro canal com o mesmo nome e deixar passar um canal que mudou de nome, até ver um vídeo dele na pesquisa. Canais adicionados só pelo nome (nomes colados, importações do Channel Blocker, canais ocultados ao lado do player) são comparados pelo nome em todo lugar. Se mudarem de nome, o Shoo não fica sabendo. Se uma colaboração cita alguns canais e só conta o resto, o Shoo não vê os contados. Playlists e mixes que você abre ficam como estão, na página da playlist e ao lado do player."
+    "message": "Ao lado do player e em colaborações, o YouTube mostra só o nome do canal, então o Shoo compara pelo nome. Ali ele pode ocultar outro canal com o mesmo nome e deixar passar um canal que mudou de nome, até ver um vídeo dele na pesquisa. Canais adicionados só pelo nome (nomes colados, importações do Channel Blocker, canais ocultados ao lado do player) são comparados pelo nome em todo lugar. Se mudarem de nome, o Shoo não fica sabendo. Na página desse canal, clique em \"É este canal\" e o Shoo salva o link dele. Se uma colaboração cita alguns canais e só conta o resto, o Shoo não vê os contados. Playlists e mixes que você abre ficam como estão, na página da playlist e ao lado do player."
   },
   "noButtonHint": {
     "message": "Se o ⊘ não aparecer ao passar o mouse num vídeo, abra o vídeo ou o canal dele e clique em \"Ocultar vídeos deste canal\", ao lado do botão de inscrição. Na prateleira de Shorts da pesquisa, só as palavras funcionam."
@@ -466,6 +491,36 @@
         "content": "$1"
       }
     }
+  },
+  "pageHiddenByName": {
+    "message": "O Shoo oculta canais com o nome $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pageLinkChannel": {
+    "message": "É este canal"
+  },
+  "commentHidden": {
+    "message": "O Shoo ocultou os comentários e vídeos de $CHANNEL$",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "commentHideTip": {
+    "message": "Shoo: ocultar comentários e vídeos de $CHANNEL$",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowRemovedNote": {
+    "message": "O Shoo tirou o canal de \"As palavras não ocultam estes canais\"."
   },
   "importConvertedPatterns": {
     "message": "Expressões regulares convertidas em palavras: $COUNT$",

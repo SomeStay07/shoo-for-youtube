@@ -17,8 +17,8 @@ const onYouTube = new Set(manifest.content_scripts.flatMap((c) => c.js || []));
 
 const NETWORK_AND_PAGE_DATA = [/\bfetch\s*\(/, /XMLHttpRequest/, /ytInitialData/, /__data\b/, /\bworld\s*:\s*["']MAIN/, /["']MAIN["']/, /\bsendBeacon\b/, /\bWebSocket\b/, /\bEventSource\b/, /\beval\s*\(/, /new Function\b/, /chrome\.scripting/, /\.polymer\b|\.__dataHost|\binst\.data\b/, /innerHTML|outerHTML\s*=|insertAdjacentHTML|document\.write/];
 const PLAYER = [/\.(?:pause|play)\s*(?:\?\.)?\s*\(/, /\.muted\s*=(?!=)/, /\.volume\s*=(?!=)/, /\.currentTime\s*=(?!=)/, /\.playbackRate\s*=(?!=)/, /\bplayVideo\b/, /\bpauseVideo\b/, /\bseekTo\b/, /\bgetPlayerState\b/, /\b(?:mute|unMute)\s*\(/, /movie_player\s*\./, /dispatchEvent\s*\(\s*new\s+KeyboardEvent/, /new\s+(?:Keyboard|Mouse|Pointer|Wheel|Touch)Event\b/];
-const SHORTS_SCROLL = [/\.scrollBy\s*\(/, /\.scrollTo\s*\(/, /\.scroll\s*\(/, /scrollIntoView/, /\.scrollTop\s*[-+*/]?=(?!=)/, /dispatchEvent\s*\(\s*new\s+(?:Custom)?Event\b/];
-const CLICKS = { "list.js": ["a.click()"], "importui.js": ["input.click()"], "shorts.js": [] };
+const SHORTS_SCROLL = [/\.scrollBy\s*\(/, /\.scrollTo\s*\(/, /\.scroll\s*\(/, /scrollIntoView/, /\.scrollTop\s*[-+*/]?=(?!=)/, /\bnew\s+(?:Custom|UI|Focus|Input)?Event\s*\(/];
+const CLICKS = { "list.js": ["a.click()"], "importui.js": ["input.click()"], "shorts.js": ["next.click()"] };
 const CLICK = /[\w$\])]*\.click\s*(?:\?\.)?\s*\([^)]*\)/g;
 
 function banViolations(file, text, clicks = CLICKS) {
@@ -40,6 +40,8 @@ test("permissions are exactly storage and the YouTube host", () => {
 test("one content script on YouTube at document_start, embeds excluded, isolated world", () => {
   assert.equal(manifest.content_scripts.length, 1);
   const cs = manifest.content_scripts[0];
+  assert.deepEqual(cs.js, ["lib.js", "content.js", "shorts.js"]);
+  assert.deepEqual(cs.css, ["block.css", "shorts.css"]);
   assert.deepEqual(cs.matches, ["https://www.youtube.com/*"]);
   assert.deepEqual(cs.exclude_matches, ["https://www.youtube.com/embed/*"]);
   assert.equal(cs.run_at, "document_start");
@@ -48,7 +50,8 @@ test("one content script on YouTube at document_start, embeds excluded, isolated
 });
 
 test("the shipped JS list comes from scripts/build.mjs FILES and covers every script the manifest loads", () => {
-  assert.deepEqual(shipped.sort(), ["background.js", "content.js", "importui.js", "lib.js", "list.js", "popup.js", "welcome.js"]);
+  assert.deepEqual(shipped.sort(), ["background.js", "content.js", "importui.js", "lib.js", "list.js", "popup.js", "shorts.js", "welcome.js"]);
+  assert.ok(BUILD_FILES.includes("shorts.css"), "shorts.css ships");
   for (const js of [...onYouTube, manifest.background.service_worker]) assert.ok(shipped.includes(js), `${js} is loaded by the manifest but not in build FILES`);
   for (const file of ["list.js", "importui.js"]) assert.ok(!onYouTube.has(file), `${file} runs only on Shoo's own pages`);
 });
@@ -84,9 +87,14 @@ test("the ban checker catches each red example and passes look-alikes", () => {
     ["shorts.js", "feed.scroll({ top: 900 })"],
     ["shorts.js", 'next.dispatchEvent(new Event("click", { bubbles: true }))'],
     ["shorts.js", 'reel.dispatchEvent(new CustomEvent("yt-navigate"))'],
+    ["shorts.js", 'const ev = new Event("click", { bubbles: true }); next.dispatchEvent(ev)'],
+    ["shorts.js", 'const ev = new CustomEvent("yt-navigate-start"); document.dispatchEvent(ev)'],
+    ["shorts.js", 'const ev = new UIEvent("click"); next.dispatchEvent(ev)'],
+    ["shorts.js", 'next.dispatchEvent(new FocusEvent("focus"))'],
+    ["shorts.js", 'feed.dispatchEvent(new InputEvent("input"))'],
   ];
   for (const [file, text] of red) assert.notDeepEqual(banViolations(file, text), [], `${file}: ${text}`);
-  const withNext = { ...CLICKS, "shorts.js": ["next.click()"] };
+  const withNext = CLICKS;
   assert.deepEqual(banViolations("shorts.js", "next.click();", withNext), [], "the one allowlisted call");
   assert.notDeepEqual(banViolations("shorts.js", "next.click(); next.click();", withNext), [], "a second .click( in shorts.js");
   assert.notDeepEqual(banViolations("shorts.js", "other.click();", withNext), [], "a different .click( in shorts.js");

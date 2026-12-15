@@ -22,7 +22,7 @@ function resolveChrome() {
   throw new Error(`Chrome for Testing not found under ${base}; set CHROME=<path>`);
 }
 
-const SOURCES = ["manifest.json", "lib.js", "content.js", "background.js", "block.css", "popup.html", "popup.css", "popup.js", "welcome.html", "welcome.js", "list.html", "list.js", "importui.js", "pages.css", "_locales"];
+const SOURCES = ["manifest.json", "lib.js", "content.js", "shorts.js", "background.js", "block.css", "shorts.css", "popup.html", "popup.css", "popup.js", "welcome.html", "welcome.js", "list.html", "list.js", "importui.js", "pages.css", "_locales"];
 
 function listFiles(dir, rel = "") {
   const full = join(dir, rel);
@@ -33,7 +33,7 @@ function listFiles(dir, rel = "") {
 
 export function distStale(ext = join(ROOT, "dist/chrome")) {
   const hash = (p, shipped = false) => createHash("sha256").update(shipped ? stripTestHooks(readFileSync(p, "utf8")) : readFileSync(p)).digest("hex");
-  return SOURCES.flatMap((f) => listFiles(ROOT, f)).filter((rel) => !existsSync(join(ext, rel)) || (rel !== "manifest.json" && hash(join(ROOT, rel), rel === "content.js") !== hash(join(ext, rel))));
+  return SOURCES.flatMap((f) => listFiles(ROOT, f)).filter((rel) => !existsSync(join(ext, rel)) || (rel !== "manifest.json" && hash(join(ROOT, rel), rel === "content.js" || rel === "shorts.js") !== hash(join(ext, rel))));
 }
 
 export function reporter(name) {
@@ -116,7 +116,7 @@ export async function launch({ name, extension = true, width = 1280, height = 90
     } catch {}
     if (origin.startsWith("chrome-extension://")) extRequests.push({ from: origin.slice(0, 80), url: url.slice(0, 120) });
   });
-  const ctx = { context, errors, extRequests, port, name, probes };
+  const ctx = { context, errors, extRequests, port, name, probes, profile, keep };
   if (!extension) return ctx;
   let [worker] = context.serviceWorkers();
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
@@ -206,6 +206,7 @@ export async function finish(ctx, check) {
   check("no extension errors", ctx.errors.length === 0, ctx.errors.slice(0, 5));
   check("no network requests from the extension", ctx.extRequests.length === 0, ctx.extRequests.slice(0, 5));
   await ctx.context.close().catch(() => {});
+  if (ctx.profile && !ctx.keep && !process.env.KEEP_PROFILES) rmSync(ctx.profile, { recursive: true, force: true });
 }
 
 class RawPage {
