@@ -279,35 +279,58 @@
     return r && r.width && r.height ? r : null;
   };
 
+  const PANEL_OPEN = 'ytd-shorts ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]';
+  const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
   function place(node, kind) {
     const reel = rectOf(OVERLAY);
     const vw = root.clientWidth || innerWidth;
-    node.classList.remove("shoo-in-reel", "shoo-long");
-    for (const p of ["left", "right", "top", "--shoo-room"]) node.style.removeProperty(p);
+    const reset = () => {
+      node.classList.remove("shoo-in-reel", "shoo-long");
+      for (const p of ["left", "right", "top", "--shoo-room"]) node.style.removeProperty(p);
+    };
+    reset();
     if (!reel) {
       node.style.left = "24px";
       return "side";
     }
+    const panels = [...document.querySelectorAll(PANEL_OPEN)].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.height);
     const acts = rectOf(ACTIONS);
     const right = Math.max(reel.right, acts?.right ?? 0);
     const navs = [...document.querySelectorAll(NAV)].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.left >= right);
-    const navLeft = navs.length ? Math.min(...navs.map((r) => r.left)) : vw;
     const guides = [...document.querySelectorAll(GUIDE)].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.right <= reel.left);
-    const guideRight = guides.length ? Math.max(...guides.map((r) => r.right)) : 0;
-    const leftRoom = reel.left - guideRight - 48;
-    const rightRoom = navLeft - right - 48;
-    if (Math.max(leftRoom, rightRoom) >= 200) {
-      if (leftRoom >= rightRoom) node.style.left = `${Math.round(guideRight + 24)}px`;
+    const guideRight = Math.max(0, ...guides.map((r) => r.right), ...panels.filter((r) => r.right <= reel.left).map((r) => r.right));
+    const leftEnd = Math.min(reel.left, ...panels.filter((r) => r.left < reel.left && r.right > guideRight).map((r) => r.left));
+    const rightStart = Math.max(right, ...panels.filter((r) => r.left < right && r.right > right && r.left > reel.left).map((r) => r.right));
+    const navLeft = Math.min(vw, ...navs.map((r) => r.left), ...panels.filter((r) => r.left >= rightStart).map((r) => r.left));
+    const rooms = [
+      ["left", leftEnd - guideRight - 48],
+      ["right", navLeft - rightStart - 48],
+    ].sort((a, b) => b[1] - a[1]);
+    const side = ([which, room]) => () => {
+      if (which === "left") node.style.left = `${Math.round(guideRight + 24)}px`;
       else node.style.right = `${Math.round(vw - navLeft + 24)}px`;
-      node.style.setProperty("--shoo-room", `${Math.floor(Math.max(leftRoom, rightRoom))}px`);
+      node.style.setProperty("--shoo-room", `${Math.floor(room)}px`);
       return "side";
+    };
+    const pill = (top) => () => {
+      node.classList.add("shoo-in-reel");
+      if (kind === "stopped" || kind === "first") node.classList.add("shoo-long");
+      node.style.left = `${Math.round(reel.left + reel.width / 2)}px`;
+      node.style.top = `${Math.round(top)}px`;
+      node.style.setProperty("--shoo-room", `${Math.floor(Math.max(0, reel.width - 24))}px`);
+      return "reel";
+    };
+    const tries = [...rooms.filter(([, room]) => room >= 200).map(side), pill(reel.top + 64), ...panels.map((r) => pill(r.bottom + 8)), ...rooms.filter(([, room]) => room >= 160).map(side)];
+    for (const attempt of tries) {
+      reset();
+      const spot = attempt();
+      if (!panels.length) return spot;
+      const box = node.getBoundingClientRect();
+      if (box.bottom <= reel.bottom - 48 || spot === "side") if (!panels.some((r) => hits(box, r))) return spot;
     }
-    node.classList.add("shoo-in-reel");
-    if (kind === "stopped" || kind === "first") node.classList.add("shoo-long");
-    node.style.left = `${Math.round(reel.left + reel.width / 2)}px`;
-    node.style.top = `${Math.round(reel.top + 64)}px`;
-    node.style.setProperty("--shoo-room", `${Math.floor(Math.max(0, reel.width - 24))}px`);
-    return "reel";
+    reset();
+    return null;
   }
 
   function region() {
@@ -325,7 +348,6 @@
   function notify(kind, label) {
     if (!visit || document.hidden) return;
     if (region()) return requestAnimationFrame(timed(() => notify(kind, label)));
-    place(toast, kind);
     const message = kind === "stopped" ? t("shortsStopped") : kind === "first" ? t("shortSkippedFirst", MARK) : t("shortSkippedShort", MARK);
     const [before = "", after = ""] = message.split(MARK);
     const text = document.createElement("span");
@@ -333,6 +355,11 @@
     else text.append(before, Object.assign(document.createElement("b"), { textContent: label }), after);
     toast.replaceChildren(glyph(), text);
     toast.dataset.kind = kind;
+    if (!place(toast, kind)) {
+      toast.classList.remove("shoo-on");
+      toast.replaceChildren();
+      return;
+    }
     toast.classList.add("shoo-on");
     clearTimeout(hideTimer);
     hideAt = performance.now() + HOLD_MS[kind];

@@ -483,6 +483,76 @@ for (const [w, h, dark] of [[1280, 800, false], [1280, 800, true], [1000, 700, f
   }
 }
 check("S1-30: notices sit on the free side at 1280 and 1000 px wide and never cover the reel, its actions, Up/Down or the guide; at 700 px a pill over the picture under the top controls", geo.every((g) => g.ok) && geo.filter((g) => g.w >= 1000).every((g) => !g.inReel) && geo.filter((g) => g.w === 700).every((g) => g.inReel), geo.filter((g) => !g.ok || (g.w >= 1000) === g.inReel));
+{
+  const lgeo = [];
+  for (const loc of ["ru", "de"]) {
+    const M = messagesFor(loc);
+    for (const [w, h] of [[1000, 700], [700, 800]]) {
+      for (const dark of [false, true]) {
+        await page.setViewportSize({ width: w, height: h });
+        const reels = R("T", [["@farm"]]);
+        await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels, dark });
+        await sleep(600);
+        for (const kind of ["first", "short", "stopped"]) {
+          await page.evaluate((k) => document.dispatchEvent(new CustomEvent("shoo:stats", { detail: `notice:${k}` })), kind);
+          await sleep(300);
+          const text = kind === "stopped" ? M("shortsStopped") : M(kind === "first" ? "shortSkippedFirst" : "shortSkippedShort", "\uE000");
+          const g = await page.evaluate((txt) => {
+            const span = document.querySelector(".shoo-toast span");
+            const [before, after = ""] = txt.split("\uE000");
+            const b = document.createElement("b");
+            b.textContent = "@shoodemo";
+            if (txt.includes("\uE000")) span.replaceChildren(before, b, after);
+            else span.replaceChildren(before);
+            const r = (s) => {
+              const x = document.querySelector(s)?.getBoundingClientRect();
+              return x && x.width ? { left: x.left, right: x.right, top: x.top, bottom: x.bottom } : null;
+            };
+            const t = document.querySelector(".shoo-toast");
+            return { toast: r(".shoo-toast"), reel: r("ytd-shorts #reel-overlay-container"), up: r("#navigation-button-up"), down: r("#navigation-button-down"), guide: r("ytd-mini-guide-renderer"), inReel: t.classList.contains("shoo-in-reel"), clipped: span.scrollWidth > span.clientWidth + 1 && !t.classList.contains("shoo-in-reel"), vw: innerWidth, vh: innerHeight };
+          }, text);
+          const hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          const inside = g.toast.left >= 0 && g.toast.right <= g.vw && g.toast.top >= 0 && g.toast.bottom <= g.vh;
+          const ok = inside && !g.clipped && (g.inReel ? g.toast.left >= g.reel.left && g.toast.right <= g.reel.right && g.toast.bottom <= g.reel.bottom : !hit(g.toast, g.reel) && !hit(g.toast, g.up) && !hit(g.toast, g.down) && !hit(g.toast, g.guide));
+          lgeo.push({ loc, w, h, dark, kind, ok, inReel: g.inReel, toast: g.toast });
+          await page.screenshot({ path: join(SHOTS, `s1-${kind}-${w}x${h}-${loc}-${dark ? "dark" : "light"}.png`) });
+        }
+      }
+    }
+  }
+  check("S2: ru and de notices (real strings in the toast Shoo placed; Chrome on macOS ignores --lang) fit on screen at 1000 and 700 px, light and dark, without covering the reel's controls", lgeo.every((x) => x.ok), lgeo.filter((x) => !x.ok).concat(lgeo.slice(0, 1)));
+}
+
+{
+  const pgeo = [];
+  for (const [w, h, mode] of [[1000, 700, "panel-over"], [1280, 800, "panel-side"]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const reels = R("U", [["@farm"]]);
+    await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels });
+    await page.evaluate((m) => {
+      document.documentElement.classList.add(m);
+      document.querySelector('ytd-shorts ytd-engagement-panel-section-list-renderer#engagement-panel-comments-section, ytd-shorts ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"]').setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
+    }, mode);
+    await sleep(800);
+    for (const kind of ["first", "short", "stopped"]) {
+      await page.evaluate((k) => document.dispatchEvent(new CustomEvent("shoo:stats", { detail: `notice:${k}` })), kind);
+      await sleep(400);
+      const g = await page.evaluate(() => {
+        const r = (s) => {
+          const b = document.querySelector(s)?.getBoundingClientRect();
+          return b && b.width ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom } : null;
+        };
+        const t = document.querySelector(".shoo-toast");
+        return { toast: t?.classList.contains("shoo-on") ? r(".shoo-toast") : null, panel: r('ytd-shorts ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]'), reel: r("ytd-shorts #reel-overlay-container"), up: r("#navigation-button-up"), down: r("#navigation-button-down") };
+      });
+      const hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      pgeo.push({ w, mode, kind, ok: Boolean(g.toast && g.panel) && !hit(g.toast, g.panel) && !hit(g.toast, g.up) && !hit(g.toast, g.down), g });
+      await page.screenshot({ path: join(SHOTS, `s1-${kind}-${w}x${h}-${mode}-light.png`) });
+    }
+  }
+  check("F3: with the Shorts comments panel open (over the reel at 1000 px as measured live, beside it at 1280 px), every notice is shown and never covers the panel or Up/Down", pgeo.every((x) => x.ok), pgeo.filter((x) => !x.ok).concat(pgeo.slice(0, 1)));
+}
+
 check("(note) S1-7/S1-30 screenshots", true, `${SHOTS}/s1-{first,short,stopped}-{1280x800,1000x700,700x800}-{light,dark}.png`);
 
 await page.setViewportSize({ width: 1280, height: 800 });

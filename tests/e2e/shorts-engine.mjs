@@ -23,6 +23,9 @@ ytd-shorts[hidden] { display: none !important; }
 ytd-shorts { display: block; position: fixed; inset: 56px 0 0 72px; }
 ytd-shorts * { font-size: 0; }
 ytd-shorts #shorts-panel-container, ytd-shorts #anchored-panel, ytd-shorts #header, ytd-shorts .reel-video-in-sequence-thumbnail { display: none !important; }
+html.panel-over ytd-shorts #shorts-panel-container, html.panel-over ytd-shorts #anchored-panel, html.panel-side ytd-shorts #shorts-panel-container, html.panel-side ytd-shorts #anchored-panel { display: block !important; }
+html.panel-over ytd-shorts ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"] { position: fixed; display: block; left: 29.6%; width: 48%; top: 144px; bottom: 71px; background: #ccc; overflow: hidden; }
+html.panel-side ytd-shorts ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"] { position: fixed; display: block; right: 80px; width: 380px; top: 64px; bottom: 24px; background: #ccc; overflow: hidden; }
 ytd-shorts #reel-overlay-container { position: fixed; top: 64px; height: calc(100vh - 88px); width: calc((100vh - 88px) * 9 / 16 + 64px); left: calc(50% + 36px); transform: translateX(-50%); display: block; overflow: hidden; background: #3a3a3a; border-radius: 12px; }
 ytd-shorts #reel-overlay-container reel-action-bar-view-model { position: absolute; right: 0; bottom: 0; width: 48px; height: 320px; display: block; background: #777; }
 ytd-shorts #reel-overlay-container video { display: none; }
