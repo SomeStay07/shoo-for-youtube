@@ -308,7 +308,7 @@
     "message": "Noch ohne Namen, daher kann Shoo den Kanal übersehen. Öffne ihn einmal über den Link darunter: Auf seiner Seite erfährt Shoo Namen und @Handle."
   },
   "listMisses": {
-    "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall nach Namen. Eine Umbenennung bekommt es nicht mit. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player."
+    "message": "Neben dem Player und bei Kollaborationen zeigt YouTube nur den Kanalnamen, also vergleicht Shoo dort nach Namen. Dabei kann es einen gleichnamigen Kanal mit ausblenden und einen umbenannten verpassen, bis es eines seiner Videos in der Suche sieht. Kanäle, die nur mit Namen auf die Liste kamen (eingefügte Namen, Importe aus Channel Blocker, Ausblenden neben dem Player), vergleicht Shoo überall nach Namen. Eine Umbenennung bekommt es nicht mit. Klick auf der Seite eines solchen Kanals auf \"Das ist der Kanal\", dann speichert Shoo seinen Link. Nennt eine Kollaboration nur einige Kanäle und zählt den Rest, sieht Shoo die gezählten nicht. Playlists und Mixe, die du öffnest, bleiben, wie sie sind: auf der Playlist-Seite und neben dem Player."
   },
   "noButtonHint": {
     "message": "Zeigt ein Video beim Darüberfahren mit der Maus kein ⊘, öffne das Video oder seinen Kanal und klick neben dem Abo-Button auf \"Videos dieses Kanals ausblenden\". Im Shorts-Regal der Suche wirken nur Wörter."
@@ -466,5 +466,35 @@
         "content": "$1"
       }
     }
+  },
+  "pageHiddenByName": {
+    "message": "Shoo blendet Kanäle namens $NAME$ aus",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pageLinkChannel": {
+    "message": "Das ist der Kanal"
+  },
+  "commentHidden": {
+    "message": "Shoo blendet Kommentare und Videos von $CHANNEL$ aus",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "commentHideTip": {
+    "message": "Shoo: Kommentare und Videos von $CHANNEL$ ausblenden",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowRemovedNote": {
+    "message": "Shoo hat ihn aus \"Wörter blenden diese Kanäle nicht aus\" genommen."
   }
 }

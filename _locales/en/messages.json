@@ -308,7 +308,7 @@
     "message": "No name yet, so Shoo can miss this channel. Open it once from the link below: on its page Shoo learns its name and @handle."
   },
   "listMisses": {
-    "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere and aren't updated after a rename. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player."
+    "message": "Next to the player and in collabs, YouTube shows only a channel's name, so Shoo matches by name there. It may also hide another channel with the same name, and it can miss a renamed channel until it sees one of its videos in search. Channels added by name alone (pasted names, Channel Blocker imports, hides from next to the player) are matched by name everywhere and aren't updated after a rename. On such a channel's page, click \"This is the channel\" and Shoo saves its link. When a collab names some channels and only counts the rest, Shoo can't see the counted ones. Playlists and mixes you open stay as they are, on the playlist page and next to the player."
   },
   "noButtonHint": {
     "message": "If a video shows no ⊘ when you hover it, open the video or its channel and click \"Hide this channel's videos\" next to Subscribe. In the row of Shorts in search, only words work."
@@ -466,5 +466,35 @@
         "content": "$1"
       }
     }
+  },
+  "pageHiddenByName": {
+    "message": "Shoo hides channels named $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pageLinkChannel": {
+    "message": "This is the channel"
+  },
+  "commentHidden": {
+    "message": "Shoo hid comments and videos from $CHANNEL$",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "commentHideTip": {
+    "message": "Shoo: hide comments and videos from $CHANNEL$",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "allowRemovedNote": {
+    "message": "Shoo took it off \"Words don't hide these channels\"."
   }
 }

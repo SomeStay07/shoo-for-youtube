@@ -3,7 +3,7 @@
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/";
   const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = false;
-  const FEATURES = Object.freeze({ allow: true, marks: false, comments: false, commentButton: false, shortsSkip: false });
+  const FEATURES = Object.freeze({ allow: true, marks: false, comments: true, commentButton: true, shortsSkip: false });
   const SURFACES = ["search", "subs", "home", "sidebar"];
   const HEALTH_DELAY_MS = 6000;
   const IDENTITY_MIN_CARDS = 4;
@@ -195,11 +195,12 @@
     return null;
   }
 
-  function learnFrom(entry, slot, by) {
+  function learnFrom(entry, slot, by, { rehandle = false } = {}) {
     if (by !== "handle" && by !== "id") return null;
     const patch = {};
     if (slot.name && norm(slot.name) && !/^@\S+$/.test(slot.name.trim()) && norm(slot.name) !== norm(entry.name)) patch.name = slot.name.trim();
     if (slot.handle && !entry.handle) patch.handle = slot.handle;
+    else if (rehandle && by === "id" && slot.handle && normHandle(slot.handle) !== normHandle(entry.handle)) Object.assign(patch, { handle: slot.handle, was: entry.handle });
     if (slot.id && !entry.id) patch.id = slot.id;
     return Object.keys(patch).length ? patch : null;
   }
@@ -459,7 +460,7 @@
     if (i < 0 || !patch) return list;
     const next = { ...entries[i] };
     if (typeof patch.name === "string" && norm(patch.name)) next.name = patch.name.trim();
-    if (typeof patch.handle === "string" && !next.handle) next.handle = patch.handle;
+    if (typeof patch.handle === "string" && normHandle(patch.handle) && (!next.handle || rehandles(list, next, patch))) next.handle = patch.handle.trim();
     if (typeof patch.id === "string" && UC.test(patch.id) && !next.id) next.id = patch.id;
     const out = [...entries];
     out[i] = orderEntry(next);
@@ -932,6 +933,34 @@
     return `${brand} / ${lang}`;
   }
 
+  function rehandles(list, entry, patch) {
+    if (typeof patch.was !== "string" || !entry.id || normHandle(patch.was) !== normHandle(entry.handle)) return false;
+    const h = normHandle(patch.handle);
+    return !list.channels.some((e) => e !== entry && e.handle && normHandle(e.handle) === h);
+  }
+
+  function linkPatch(entry, slot) {
+    if (!entry || hasLink(entry) || !slot?.handle || !normHandle(slot.handle)) return null;
+    return { handle: slot.handle, ...(slot.id && UC.test(slot.id) ? { id: slot.id } : {}) };
+  }
+
+  function commentFits({ btn, row, box = null, menu = null, text = null }) {
+    if (!btn || !row || !(btn.right > btn.left)) return false;
+    const mid = (btn.top + btn.bottom) / 2;
+    if (mid < row.top || mid > row.bottom) return false;
+    if (box && (btn.left < box.left || btn.right > box.right)) return false;
+    if (menu && menu.right > menu.left && rectGap(btn, menu) < PIN_CLEAR) return false;
+    if (text && text.right > text.left && btn.left < text.right && btn.right > text.left && btn.top < text.bottom && btn.bottom > text.top) return false;
+    return true;
+  }
+
+  function commentVerdict(m, author) {
+    if (!author || (!author.handle && !author.id)) return null;
+    const r = matchSlot(m, { handle: author.handle, id: author.id });
+    if (!r || (m.allow && matchSlot(m.allow, { handle: author.handle, id: author.id }))) return null;
+    return { kind: "comment", entry: r.entry, by: r.by, slot: { ...(author.handle ? { handle: author.handle } : {}), ...(author.id ? { id: author.id } : {}) } };
+  }
+
   const api = {
     FEEDBACK_FORM,
     BREAKAGE_URL,
@@ -998,6 +1027,9 @@
     translator,
     localizeDocument,
     browserLabel,
+    commentVerdict,
+    commentFits,
+    linkPatch,
   };
 
   root.ShooLib = api;

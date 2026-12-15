@@ -39,10 +39,13 @@ const SUITES = {
     ["flags-off", "T7"],
     ["allow", "A1"],
     ["allow-looks", "A1 W4"],
+    ["comments", "C1/C2/L1"],
+    ["comments-live", "C1/C2 live", { nt: /NOT TESTABLE (live: |C1\.3 |C1-1[238] )/, timeoutMs: 30 * 60 * 1000 }],
   ],
   long: [
     ["stick", "3", { env: { CYCLES: "6" }, timeoutMs: 60 * 60 * 1000 }],
     ["perf", "13", { timeoutMs: 75 * 60 * 1000 }],
+    ["perf-comments", "C1.7", { timeoutMs: 40 * 60 * 1000 }],
   ],
 };
 
