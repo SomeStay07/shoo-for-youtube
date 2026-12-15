@@ -34,7 +34,7 @@ const popup = await openRealPopup(ctx, page);
 const line = await popup.eval(() => {
   const box = document.querySelector("#health a#reportHere");
   const foot = document.getElementById("report");
-  return { text: document.querySelector("#health p")?.textContent, hidden: document.getElementById("health").hidden, footer: foot.hidden ? null : { text: foot.textContent, href: foot.href }, inBox: box ? { text: box.textContent, href: box.href } : null, known: Boolean(document.getElementById("known")) };
+  return { text: document.querySelector("#health p")?.textContent, hidden: document.getElementById("health").hidden, footer: foot.hidden ? null : { text: foot.textContent, href: foot.href }, inBox: box ? { text: box.textContent, href: box.href } : null, known: document.getElementById("known")?.href || null };
 });
 check("popup names the surface", !line.hidden && line.text === ctx.msg("popupBroken", ctx.msg("surfaceSearch")), line);
 const form = (href) => {
@@ -46,7 +46,7 @@ const form = (href) => {
   }
 };
 const chrome_version = await ctx.worker.evaluate(() => chrome.runtime.getManifest().version);
-check("while the '!' box shows, 'Report a problem' is only inside it (footer link hidden), prefilled with version, page and surface; 'Known issues' stays hidden while the Shoo breakage rows don't exist (GBRK)", line.footer === null && line.inBox?.text === ctx.msg("report") && form(line.inBox.href) && !line.known, line);
+check("while the '!' box shows, 'Report a problem' is only inside it (footer link hidden), prefilled with version, page and surface; 'Known issues' links to Shoo breakage log", line.footer === null && line.inBox?.text === ctx.msg("report") && form(line.inBox.href) && line.known === "https://somestay07.github.io/errand-for-youtube/breakage/#shoo", line);
 await popup.close();
 
 await page.goto("https://www.youtube.com/results?search_query=shoo-leak", { waitUntil: "domcontentloaded" });

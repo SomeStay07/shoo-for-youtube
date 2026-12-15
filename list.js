@@ -14,6 +14,7 @@ const ALLOW = L.FEATURES.allow;
 const RATE_MIN_ITEMS = 5;
 let rateDismissed = false;
 let healthBroken = false;
+let holdingRemove = false;
 let focusAfter = null;
 let rendering = false;
 
@@ -88,7 +89,7 @@ function wordRow(word) {
     if (input.isConnected) input.value = word;
   };
   input.addEventListener("blur", (e) => {
-    if (held || !document.hasFocus()) return;
+    if (held || holdingRemove || !document.hasFocus()) return;
     commit(!e.relatedTarget);
   });
   input.addEventListener("keydown", (e) => {
@@ -303,6 +304,19 @@ async function init() {
     });
   } else $("allowSection").remove();
   fineTune();
+  $("words").addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !e.target?.closest?.("li.word > button")) return;
+    holdingRemove = true;
+    const up = () => {
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+      setTimeout(() => {
+        holdingRemove = false;
+      }, 0);
+    };
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+  }, true);
   $("rateDismiss")?.addEventListener("click", dismissRate);
   $("rateAction")?.addEventListener("click", dismissRate);
   const g0 = performance.now();
@@ -318,6 +332,7 @@ async function init() {
   document.body.dataset.getMs = getMs.toFixed(1);
   document.body.dataset.loadMs = (performance.now() - T0).toFixed(1);
   if (ALLOW && location.hash === "#allowSection") {
+    await new Promise((r) => requestAnimationFrame(r));
     $("allowSection").scrollIntoView({ block: "start" });
     $("allowHead").focus({ preventScroll: true });
   }

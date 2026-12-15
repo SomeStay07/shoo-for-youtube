@@ -154,6 +154,14 @@ check("edit a word, then press its Remove with a normal 150 ms click: the click 
 await undoRemoved(["alpha", "betasons"]);
 await page.waitForSelector(W("betasons"));
 
+// B1 (0.3.0): edit one word, then click Remove on another word with a normal 150 ms click.
+await page.fill(W("betasons"), "betac");
+await page.click('#words .row[data-word="alpha"] button', { delay: 150 });
+const crossGone = await until(() => getList(ctx), (l) => !l.words.includes("alpha"), 3000);
+check("B1: edit one word, then press Remove on another word (150 ms click): the click lands and removes the other word", crossGone.ok, crossGone.value?.words);
+await undoRemoved(["alpha", "betasons"]);
+await page.waitForSelector(W("betasons"));
+
 await page.fill(W("betasons"), "");
 await page.evaluate((q) => {
   window.__hasFocus = Document.prototype.hasFocus;
