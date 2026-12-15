@@ -66,7 +66,40 @@ async function renderHere(tab, list) {
     return;
   }
   if (!res.count) {
-    if ((list.channels.length || list.words.length) && !(L.FEATURES.shortsSkip && /^https:\/\/www\.youtube\.com\/shorts(?:[/?#]|$)/.test(tab.url))) node.append(el("p", { id: "nothing", class: "muted" }, t("popupNothingHere")));
+    const onShorts = L.FEATURES.shortsSkip && /^https:\/\/www\.youtube\.com\/shorts(?:[/?#]|$)/.test(tab.url);
+    if (onShorts && L.FEATURES.shortsButton) {
+      const sk = await chrome.tabs.sendMessage(tab.id, { type: "shortsSkipped" }).catch(() => null);
+      if (sk?.items?.length) {
+        node.append(el("p", { id: "shortsSkippedHead", class: "muted" }, t("popupShortsSkipped")));
+        const ul = el("ul", { id: "shortsSkippedList" });
+        for (const it of sk.items.slice(0, 5)) {
+          const text = it.count > 1 ? `${it.label} (${it.count})` : it.label;
+          const li = el(
+            "li",
+            { class: "skip-row" },
+            el("span", { class: "skip-name" }, text),
+            el(
+              "button",
+              {
+                type: "button",
+                class: "link",
+                onclick: async () => {
+                  await chrome.runtime.sendMessage({ type: "unhide", key: it.key }).catch(() => null);
+                  await chrome.tabs.sendMessage(tab.id, { type: "shortsDropSkipped", key: it.key }).catch(() => null);
+                  li.remove();
+                  if (!ul.children.length) node.replaceChildren();
+                },
+              },
+              t("unhideChannel"),
+            ),
+          );
+          ul.append(li);
+        }
+        node.append(ul);
+        return;
+      }
+    }
+    if ((list.channels.length || list.words.length) && !onShorts) node.append(el("p", { id: "nothing", class: "muted" }, t("popupNothingHere")));
     return;
   }
   node.append(

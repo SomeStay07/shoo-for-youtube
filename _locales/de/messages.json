@@ -650,5 +650,8 @@
   },
   "listMissesFeeds": {
     "message": "Im Shorts-Feed überspringt Shoo nur Shorts von Kanälen auf deiner Liste, deren @Handle es kennt. Ein Short-Video, das du selbst über einen Link oder ein Vorschaubild öffnest, überspringt Shoo nie. Wörter wirken im Shorts-Feed nicht. Ein Short-Video von einem Kanal auf deiner Liste siehst und hörst du vielleicht kurz, bevor Shoo es überspringt. Kommentare blendet Shoo nur unter Videos aus, nicht unter Shorts, in Beiträgen oder im Livechat, und nur von Kanälen auf deiner Liste, deren @Handle es kennt. Beginnt so ein Kanal einen Kommentar-Thread, blendet Shoo den ganzen Thread aus. Antwortet er im Thread von jemand anderem, blendet Shoo nur diese Antwort aus, der Rest des Threads bleibt. Wörter blenden keine Kommentare aus. Hat ein Kanal auf deiner Liste eine ID, aber kein @Handle, öffne ihn von dieser Seite aus: Auf der Kanalseite erfährt Shoo das @Handle."
+  },
+  "popupShortsSkipped": {
+    "message": "In diesem Shorts-Feed übersprungen:"
   }
 }

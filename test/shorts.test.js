@@ -248,11 +248,11 @@ test("H1-08: the report form lists the shorts surface", () => {
 const shorts = fs.readFileSync(path.join(root, "shorts.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "shorts.css"), "utf8");
 
-test("S1-25/G9: shorts.js keeps its state in memory: no storage writes, no messages but the health report", () => {
+test("S1-25/G9 + S2: shorts.js keeps its state in memory: no storage writes, only health/block/undoBlock messages", () => {
   assert.doesNotMatch(shorts, /storage\.(?:local|sync|session)\.(?:set|remove|clear)\b/);
   assert.doesNotMatch(shorts, /localStorage|sessionStorage|indexedDB|document\.cookie/);
   const sends = [...shorts.matchAll(/sendMessage\(\s*\{\s*type:\s*"(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(sends)], ["health"]);
+  assert.deepEqual([...new Set(sends)].sort(), ["block", "health", "undoBlock"]);
 });
 
 test("shorts.js never reads YouTube's script data or event details (event.detail is a test oracle only)", () => {
@@ -276,11 +276,11 @@ test("S1-32: the one .click( in shorts.js is on YouTube's Next button", () => {
   assert.match(shorts, /const next = document\.querySelector\(NEXT\);[^\n]*\n[^\n]*next\.click\(\)/);
 });
 
-test("S1-23: shorts.css styles only Shoo's own notice and hides nothing of YouTube's", () => {
+test("S1-23 + S2: shorts.css styles only Shoo's own notice and Shorts button, and hides nothing of YouTube's", () => {
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{([\s\S]*?\})\s*\}/g, "$1");
   const selectors = [...rules.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).flatMap((s) => s.split(",").map((x) => x.trim()));
   assert.ok(selectors.length > 0);
-  for (const s of selectors) assert.match(s, /^(?:html\[dark\] )?\.shoo-toast\b/, s);
+  for (const s of selectors) assert.match(s, /^(?:html\[dark\] )?\.(?:shoo-toast(?:-undo)?|shoo-short-btn)\b/, s);
   assert.doesNotMatch(css, /display\s*:\s*none|visibility\s*:\s*hidden/);
 });
 

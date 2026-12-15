@@ -650,5 +650,8 @@
   },
   "listMissesFeeds": {
     "message": "En el feed de Shorts, Shoo salta solo los Shorts de canales de tu lista cuyo @identificador conoce. Nunca salta un Short que abriste tú, desde un enlace o una miniatura. Las palabras no actúan en el feed de Shorts. Puede que veas y escuches por un momento un Short de un canal de tu lista antes de que Shoo lo salte. Shoo oculta comentarios solo debajo de los videos, no en Shorts, publicaciones ni chats en vivo, y solo de canales de tu lista cuyo @identificador conoce. Si uno de esos canales inicia un hilo, Shoo oculta todo el hilo. Si responde en el hilo de otra persona, Shoo oculta solo esa respuesta y el resto del hilo sigue visible. Las palabras no ocultan comentarios. Si un canal de tu lista tiene ID pero no @identificador, ábrelo desde esta página: en la página del canal, Shoo obtiene el @identificador."
+  },
+  "popupShortsSkipped": {
+    "message": "Saltados en esta sesión de Shorts:"
   }
 }

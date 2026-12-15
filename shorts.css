@@ -94,3 +94,47 @@ html[dark] .shoo-toast {
     border: 1px solid CanvasText;
   }
 }
+
+.shoo-toast-undo {
+  flex: none;
+  margin-inline-start: 4px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #3ea6ff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+html[dark] .shoo-toast-undo {
+  color: #065fd4;
+}
+
+.shoo-short-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+  vertical-align: middle;
+  opacity: 0.85;
+}
+
+.shoo-short-btn:hover,
+.shoo-short-btn:focus-visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.shoo-short-btn svg {
+  width: 14px;
+  height: 14px;
+}

@@ -590,6 +590,34 @@ const byVia = (v) => timings.filter((x) => x.via === v).map((x) => x.ms).sort((a
 const stat = (xs) => (xs.length ? { n: xs.length, median: xs[Math.floor(xs.length / 2)], max: xs.at(-1) } : null);
 check("(note) decision delay after the URL change, by source (ms)", true, { panel: stat(byVia("panel")), bar: stat(byVia("bar")), none: stat(byVia("none")) });
 
+// S2 (0.3.0): ⊘ button on Shorts reel + Undo + popup "Skipped here".
+{
+  const reels = R("S2", [["@freshshort"], ["@ok"], [null, { opt: { ad: true } }]]);
+  await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels, opt: { barMs: 30 } });
+  const hasBtn = await until(() => page.evaluate(() => Boolean(document.querySelector(".shoo-short-btn"))), Boolean, 3000);
+  check("S2-01: ⊘ button appears next to the channel link on a normal Short", hasBtn.ok);
+  await page.click(".shoo-short-btn");
+  const movedAndToast = await until(() => page.evaluate(() => ({
+    undo: Boolean(document.querySelector(".shoo-toast.shoo-on .shoo-toast-undo")),
+    path: location.pathname,
+  })), (v) => v.undo && v.path.includes(reels[1].id), 4000);
+  const afterBlock = await getList(ctx);
+  const blocked = afterBlock.channels.some((c) => c.handle === "@freshshort");
+  check("S2-02: clicking ⊘ on a Short adds the channel, skips to the next reel, and shows Undo toast", movedAndToast.ok && blocked, { ...movedAndToast.value, blocked });
+  const pop = await openRealPopup(ctx, page);
+  const popRows = await pop.eval(() => [...document.querySelectorAll("#shortsSkippedList .skip-row")].map((r) => r.textContent.trim()));
+  check("S2-03: popup on /shorts/ lists the skipped channel in 'Skipped here'", popRows.some((r) => r.includes("@freshshort")), popRows);
+  await pop.eval(() => document.querySelector("#shortsSkippedList button")?.click());
+  await sleep(300);
+  await pop.close();
+  const afterUnhide = await getList(ctx);
+  check("S2-04: clicking 'Stop hiding' in popup's 'Skipped here' removes the channel from the list", !afterUnhide.channels.some((c) => c.handle === "@freshshort"), afterUnhide.channels.map((c) => c.handle));
+  await user(1);
+  await sleep(800);
+  const adBtn = await page.evaluate(() => Boolean(document.querySelector(".shoo-short-btn")));
+  check("S2-05: ⊘ button does not appear on an ad Short", !adBtn, { adBtn });
+}
+
 {
   const reels = R("V", [["@ok"], ["@farm", { opt: { panel: false } }], ["@ok"]]);
   await open(`https://www.youtube.com/shorts/${reels[0].id}`, { reels, opt: { barMs: 1000 } });

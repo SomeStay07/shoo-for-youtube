@@ -78,6 +78,67 @@
   const panelHref = () => document.querySelector(PANEL)?.getAttribute("href") || null;
   const labelOf = (c) => c?.handle || c?.id || "";
   const onShorts = () => location.pathname.startsWith("/shorts");
+  const skipped = new Map();
+  let shortBtn = null;
+  let undoState = null;
+
+  function recordSkip(channel, res = null) {
+    const key = keyOf(channel);
+    const label = labelOf(channel);
+    if (!key || !label) return;
+    const prev = skipped.get(key);
+    skipped.set(key, { key, label, count: (prev?.count || 0) + 1, res: res || prev?.res || null });
+    while (skipped.size > 20) skipped.delete(skipped.keys().next().value);
+  }
+
+  function pressNext() {
+    const next = document.querySelector(NEXT);
+    if (next) next.click();
+    return Boolean(next);
+  }
+
+  function removeShortBtn() {
+    shortBtn?.remove();
+  }
+
+  function syncShortBtn(bar) {
+    if (!L.FEATURES.shortsButton) return;
+    if (!onShorts() || !bar || !bar.isConnected || document.querySelector(ADS)) return removeShortBtn();
+    const channel = L.parseChannelHref(bar.getAttribute("href"));
+    if (!channel) return removeShortBtn();
+    const label = labelOf(channel);
+    const name = bar.textContent?.trim() || label;
+    if (!shortBtn) {
+      shortBtn = document.createElement("button");
+      shortBtn.type = "button";
+      shortBtn.className = "shoo-short-btn";
+      shortBtn.append(glyph());
+      shortBtn.addEventListener("click", timed(onShortBlock));
+    }
+    const tip = t("cardHideTip", name);
+    shortBtn.setAttribute("aria-label", t("cardHide", name));
+    shortBtn.title = tip;
+    shortBtn.dataset.href = bar.getAttribute("href") || "";
+    shortBtn.dataset.name = name;
+    if (shortBtn.previousElementSibling !== bar) bar.after(shortBtn);
+  }
+
+  async function onShortBlock(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!alive() || !shortBtn) return;
+    const channel = L.parseChannelHref(shortBtn.dataset.href);
+    if (!channel) return;
+    const name = shortBtn.dataset.name || labelOf(channel);
+    const slot = { ...channel, name };
+    const res = await chrome.runtime.sendMessage({ type: "block", slot, source: "shorts" }).catch(() => null);
+    if (!res?.key) return;
+    recordSkip(channel, res);
+    undoState = { key: res.key, prev: res.prev, index: res.index, allowTaken: res.allowTaken || [], label: labelOf(channel) };
+    if (cur) cur.fired = true;
+    pressNext();
+    notify("blocked", name);
+  }
 
   function note(entry) {
     log.push(entry);
@@ -116,10 +177,12 @@
   function stop() {
     observer.disconnect();
     observing = null;
+    removeShortBtn();
     toast?.remove();
     toast = null;
     visit = null;
     cur = null;
+    skipped.clear();
   }
 
   function leave() {
@@ -129,6 +192,9 @@
     }
     visit = null;
     cur = null;
+    skipped.clear();
+    undoState = null;
+    removeShortBtn();
     clearTimeout(hideTimer);
     toast?.remove();
     toast = null;
@@ -184,6 +250,7 @@
 
   function read(now) {
     const bar = stampBar();
+    syncShortBtn(bar);
     if (!cur) return;
     if (cur.decided) return crossCheck(bar);
     if (cur.left) return;
@@ -231,11 +298,13 @@
       p.skip = null;
       return;
     }
-    const next = document.querySelector(NEXT);
-    if (next) next.click();
+    const clicked = pressNext();
     p.fired = true;
-    note({ id: p.id, clicked: Boolean(next), ms: Math.round(performance.now() - p.t0) });
-    if (next) notify(p.skip.notice, p.skip.label);
+    note({ id: p.id, clicked, ms: Math.round(performance.now() - p.t0) });
+    if (clicked) {
+      recordSkip(channel);
+      notify(p.skip.notice, p.skip.label);
+    }
   }
 
   function announce() {
@@ -348,13 +417,29 @@
   function notify(kind, label) {
     if (!visit || document.hidden) return;
     if (region()) return requestAnimationFrame(timed(() => notify(kind, label)));
-    const message = kind === "stopped" ? t("shortsStopped") : kind === "first" ? t("shortSkippedFirst", MARK) : t("shortSkippedShort", MARK);
+    const message = kind === "stopped" ? t("shortsStopped") : kind === "blocked" ? t("cardHidden", MARK) : kind === "first" ? t("shortSkippedFirst", MARK) : t("shortSkippedShort", MARK);
     const [before = "", after = ""] = message.split(MARK);
     const text = document.createElement("span");
     if (kind === "stopped") text.textContent = before;
     else text.append(before, Object.assign(document.createElement("b"), { textContent: label }), after);
-    toast.replaceChildren(glyph(), text);
+    const kids = [glyph(), text];
+    if (kind === "blocked" && undoState) {
+      const saved = undoState;
+      const undo = document.createElement("button");
+      undo.type = "button";
+      undo.className = "shoo-toast-undo";
+      undo.textContent = t("undo");
+      undo.addEventListener("click", timed(async () => {
+        await chrome.runtime.sendMessage({ type: "undoBlock", key: saved.key, prev: saved.prev, index: saved.index, allowTaken: saved.allowTaken }).catch(() => null);
+        skipped.delete(saved.key);
+        undoState = null;
+        hide();
+      }));
+      kids.push(undo);
+    }
+    toast.replaceChildren(...kids);
     toast.dataset.kind = kind;
+    const hold = HOLD_MS[kind] || HOLD_MS.first;
     if (!place(toast, kind)) {
       toast.classList.remove("shoo-on");
       toast.replaceChildren();
@@ -362,8 +447,8 @@
     }
     toast.classList.add("shoo-on");
     clearTimeout(hideTimer);
-    hideAt = performance.now() + HOLD_MS[kind];
-    hideTimer = setTimeout(hide, HOLD_MS[kind]);
+    hideAt = performance.now() + hold;
+    hideTimer = setTimeout(hide, hold);
   }
 
   const watchUrl = timed(() => {
@@ -428,6 +513,17 @@
   chrome.storage.local.get("list").then(timed(({ list }) => setList(list)), () => {});
   chrome.storage.onChanged.addListener(timed((changes, area) => {
     if (area === "local" && changes.list) setList(changes.list.newValue);
+  }));
+  chrome.runtime.onMessage.addListener(timed((msg, sender, respond) => {
+    if (!msg || sender.id !== chrome.runtime.id) return;
+    if (msg.type === "shortsSkipped") {
+      respond({ items: [...skipped.values()].reverse().map(({ key, label, count }) => ({ key, label, count })) });
+      return;
+    }
+    if (msg.type === "shortsDropSkipped" && msg.key) {
+      skipped.delete(msg.key);
+      respond({ ok: true });
+    }
   }));
   document.addEventListener("shoo:stats", timed((e) => { if (typeof e.detail === "string" && e.detail.startsWith("notice:")) { visit = visit || L.shortsVisit(); notify(e.detail.slice(7), "@shoodemo"); } root.setAttribute("data-shoo-shorts", JSON.stringify({ ...stats, observing: observing ? observing.localName : null, epoch, visit, log })); }));
 
