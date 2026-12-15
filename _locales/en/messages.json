@@ -65,7 +65,7 @@
     }
   },
   "reasonWord": {
-    "message": "Hidden: word \"$WORD$\"",
+    "message": "Hidden: word $WORD$",
     "placeholders": {
       "word": {
         "content": "$1"
@@ -210,7 +210,7 @@
     }
   },
   "importSkippedPatterns": {
-    "message": "Regex patterns skipped: $COUNT$ (Shoo takes plain words only)",
+    "message": "Regex patterns skipped: $COUNT$ (Shoo can't turn these into words)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -310,7 +310,7 @@
     "message": "Word"
   },
   "listWordHint": {
-    "message": "Checks video titles only. A word also hides longer words that start with it: \"alpha\" hides \"alphas\" too. Words of 3 letters or fewer match whole words only: \"AI\" hides \"AI tools\", not \"air\". To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
+    "message": "Checks video titles only. A word also hides longer words that start with it: the word alpha hides alphas too. Words of 3 letters or fewer match whole words only: the word AI hides AI tools, but not air. To keep one channel's videos anyway, add the channel under \"Words don't hide these channels\"."
   },
   "listAddMany": {
     "message": "Paste a list"
@@ -521,5 +521,122 @@
   },
   "allowRemovedNote": {
     "message": "Shoo took it off \"Words don't hide these channels\"."
+  },
+  "importConvertedPatterns": {
+    "message": "Regex patterns turned into words: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordsFineTune": {
+    "message": "Whole words, * and a title check"
+  },
+  "wordsExampleWhole": {
+    "message": "\"news\": the whole word only, so newsletter stays"
+  },
+  "wordsExampleInside": {
+    "message": "*ball: also inside words, such as football"
+  },
+  "wordsExampleLonger": {
+    "message": "gta*: also longer words, such as GTA6"
+  },
+  "wordsExampleApostrophe": {
+    "message": "Shoo handles apostrophes by itself: here's also finds titles with a curly apostrophe"
+  },
+  "checkTitle": {
+    "message": "Check a title"
+  },
+  "checkTitlePlaceholder": {
+    "message": "Paste a video title"
+  },
+  "checkHidden": {
+    "message": "Hidden by: $LINE$",
+    "placeholders": {
+      "line": {
+        "content": "$1"
+      }
+    }
+  },
+  "checkNotHidden": {
+    "message": "No word on your list hides this title"
+  },
+  "wordReads": {
+    "message": "Reads as: $READING$",
+    "placeholders": {
+      "reading": {
+        "content": "$1"
+      }
+    }
+  },
+  "readWhole": {
+    "message": "$W$, only as a whole word or phrase",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readInside": {
+    "message": "$W$, also anywhere inside other words",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readLonger": {
+    "message": "$W$, also at the start of longer words",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnUnclosed": {
+    "message": "No closing quote, so Shoo looks for the quote mark itself"
+  },
+  "warnMiddleStar": {
+    "message": "* works only at the start or end, so here Shoo looks for the * itself"
+  },
+  "warnTooLong": {
+    "message": "Over 200 characters, so quotes and * count as plain characters"
+  },
+  "importTitlesWhole": {
+    "message": "BlockTube title words kept as whole words: $COUNT$. On your list they're in quotes, for example \"news\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "BlockTube channel names, now matched only as the whole name: $COUNT$. For example, central no longer hides Comedy Central.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnEmpty": {
+    "message": "Nothing to look for here, so this line hides nothing"
+  },
+  "readEnd": {
+    "message": "$W$, also at the end of longer words",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnTooShort": {
+    "message": "Only 1 or 2 characters next to *, so this may hide a lot of titles"
+  },
+  "checkHiddenJump": {
+    "message": "Show this word in your list"
+  },
+  "checkTitleNote": {
+    "message": "Checks words only. \"Words don't hide these channels\" doesn't apply here."
   }
 }

@@ -65,7 +65,7 @@
     }
   },
   "reasonWord": {
-    "message": "Oculto: palavra \"$WORD$\"",
+    "message": "Oculto: palavra $WORD$",
     "placeholders": {
       "word": {
         "content": "$1"
@@ -210,7 +210,7 @@
     }
   },
   "importSkippedPatterns": {
-    "message": "Expressões regulares ignoradas: $COUNT$ (o Shoo só usa palavras simples)",
+    "message": "Expressões regulares ignoradas: $COUNT$ (o Shoo não consegue convertê-las em palavras)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -310,7 +310,7 @@
     "message": "Palavra"
   },
   "listWordHint": {
-    "message": "Só olha os títulos dos vídeos. Uma palavra oculta também as que começam com ela: \"alfa\" oculta \"alfas\". Palavras de até 3 letras contam só inteiras: \"sol\" não oculta \"soldado\". Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
+    "message": "Só olha os títulos dos vídeos. Uma palavra oculta também as que começam com ela: a palavra alfa oculta também alfas. Palavras de até 3 letras contam só inteiras: a palavra sol não oculta soldado. Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
   },
   "listAddMany": {
     "message": "Colar uma lista"
@@ -521,5 +521,122 @@
   },
   "allowRemovedNote": {
     "message": "O Shoo tirou o canal de \"As palavras não ocultam estes canais\"."
+  },
+  "importConvertedPatterns": {
+    "message": "Expressões regulares convertidas em palavras: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordsFineTune": {
+    "message": "Palavras inteiras, * e teste de título"
+  },
+  "wordsExampleWhole": {
+    "message": "\"jogo\": só a palavra inteira, jogos continua"
+  },
+  "wordsExampleInside": {
+    "message": "*game: também dentro de palavras, como videogame"
+  },
+  "wordsExampleLonger": {
+    "message": "gta*: também palavras mais longas, como GTA6"
+  },
+  "wordsExampleApostrophe": {
+    "message": "O Shoo reconhece apóstrofos: here's também acha títulos com apóstrofo curvo"
+  },
+  "checkTitle": {
+    "message": "Testar um título"
+  },
+  "checkTitlePlaceholder": {
+    "message": "Cole o título de um vídeo"
+  },
+  "checkHidden": {
+    "message": "Oculto por: $LINE$",
+    "placeholders": {
+      "line": {
+        "content": "$1"
+      }
+    }
+  },
+  "checkNotHidden": {
+    "message": "Nenhuma palavra da sua lista oculta este título"
+  },
+  "wordReads": {
+    "message": "Lido como: $READING$",
+    "placeholders": {
+      "reading": {
+        "content": "$1"
+      }
+    }
+  },
+  "readWhole": {
+    "message": "$W$, só como palavra ou frase inteira",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readInside": {
+    "message": "$W$, também dentro de outras palavras",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readLonger": {
+    "message": "$W$, também no começo de palavras mais longas",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnUnclosed": {
+    "message": "Falta a aspa de fechamento, então o Shoo procura a própria aspa"
+  },
+  "warnMiddleStar": {
+    "message": "O * só funciona no começo ou no fim, então aqui o Shoo procura o próprio *"
+  },
+  "warnTooLong": {
+    "message": "Mais de 200 caracteres, então aspas e * contam como caracteres comuns"
+  },
+  "importTitlesWhole": {
+    "message": "Palavras do BlockTube mantidas inteiras: $COUNT$. Na sua lista elas ficam entre aspas, por exemplo \"notícias\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "Nomes de canais do BlockTube que agora só valem pelo nome inteiro: $COUNT$. Por exemplo, central não oculta mais Comedy Central.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnEmpty": {
+    "message": "Aqui não há nada para procurar, então esta linha não oculta nada"
+  },
+  "readEnd": {
+    "message": "$W$, também no fim de palavras mais longas",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnTooShort": {
+    "message": "Só 1 ou 2 caracteres junto do *, então isso pode ocultar muitos títulos"
+  },
+  "checkHiddenJump": {
+    "message": "Mostrar esta palavra na sua lista"
+  },
+  "checkTitleNote": {
+    "message": "Só testa palavras. \"As palavras não ocultam estes canais\" não vale aqui."
   }
 }

@@ -3,7 +3,7 @@ export const BASE_OBSERVERS = { MutationObserver: 4, ResizeObserver: 1, Intersec
 const none = { MutationObserver: 0, ResizeObserver: 0, IntersectionObserver: 0 };
 export const FOOTPRINT = {
   allow: { ui: ["button.shoo-allow", ".shoo-acts", ".shoo-done", "[data-shoo-done]"], observers: { ...none } },
-  marks: { ui: [], observers: { ...none } },
+  marks: { ui: ["#fineTune", "#words .reads"], observers: { ...none } },
   comments: { ui: ['[data-shoo-hide="comment"]'], observers: { ...none, MutationObserver: 1 } },
   commentButton: { ui: [".shoo-cmt"], observers: { ...none } },
   shortsSkip: { ui: [".shoo-toast"], observers: { ...none, MutationObserver: 1 } },

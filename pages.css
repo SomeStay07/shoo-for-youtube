@@ -10,6 +10,7 @@
   --focus: #065fd4;
   --primary: #16302b;
   --primary-fg: #f4ebd9;
+  --warn: #d93025;
   color-scheme: light dark;
 }
 
@@ -26,6 +27,7 @@
     --focus: #8ab4f8;
     --primary: #f2a541;
     --primary-fg: #16302b;
+    --warn: #f28b82;
   }
 }
 
@@ -384,5 +386,90 @@ button.secondary:focus-visible {
   button.secondary,
   .row.removed {
     border: 1px solid ButtonText;
+  }
+}
+
+.row.word {
+  flex-wrap: wrap;
+}
+
+.row.word .reads {
+  flex-basis: 100%;
+  margin-top: -4px;
+}
+
+.reads {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#addReads:empty {
+  display: none;
+}
+
+#addReads {
+  margin-top: 4px;
+}
+
+.reads .warn {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  color: var(--fg);
+}
+
+.reads .warn::before {
+  content: "!";
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--bg);
+  font: 700 10px/14px system-ui, sans-serif;
+  text-align: center;
+}
+
+#fineTune {
+  margin: 8px 0 4px;
+}
+
+#checkAnswer .mark {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--chip);
+  font: 13px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#fineTune .examples {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+#fineTune .check {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#fineTune label {
+  font-weight: 500;
+}
+
+#checkAnswer:empty {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .reads .warn::before {
+    border: 1px solid CanvasText;
   }
 }

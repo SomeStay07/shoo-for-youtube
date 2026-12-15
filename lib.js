@@ -3,7 +3,7 @@
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/";
   const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = false;
-  const FEATURES = Object.freeze({ allow: true, marks: false, comments: true, commentButton: true, shortsSkip: true });
+  const FEATURES = Object.freeze({ allow: true, marks: true, comments: true, commentButton: true, shortsSkip: true });
   const CARD_SURFACES = ["search", "subs", "home", "sidebar"];
   const surfacesFor = (features) => [...CARD_SURFACES, ...(features?.shortsSkip ? ["shorts"] : []), ...(features?.comments ? ["comments"] : [])];
   const SURFACES = Object.freeze(surfacesFor(FEATURES));
@@ -20,9 +20,11 @@
   const NAMED_ROOT = pathRoot("handle", "id");
   const HREF = new RegExp(`^(?:https?://(?:www\\.|m\\.)?youtube\\.com)?/(?:(@[^/?#\\s]+)|channel/(${UC_ID}))(?=$|[/?#])`);
 
+  const APOSTROPHE = /[’‘ʼ′]/;
+  const APOSTROPHES = /[’‘ʼ′]/g;
   function norm(s) {
-    return String(s ?? "")
-      .normalize("NFKC")
+    const n = String(s ?? "").normalize("NFKC");
+    return (APOSTROPHE.test(n) ? n.replace(APOSTROPHES, "'") : n)
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
@@ -121,38 +123,100 @@
     return `${start ? "s" : ""}${end ? "e" : ""}` || "sub";
   }
 
-  function wordsRegex(keys) {
-    const groups = { se: [], s: [], e: [], sub: [] };
-    for (const k of keys) groups[wordKind(k)].push(escapeWord(k));
-    const pre = `(?<!${WORD_CHAR})`;
-    const post = `(?!${WORD_CHAR})`;
-    const parts = [];
-    if (groups.se.length) parts.push(`${pre}(?:${groups.se.join("|")})${post}`);
-    if (groups.s.length) parts.push(`${pre}(?:${groups.s.join("|")})`);
-    if (groups.e.length) parts.push(`(?:${groups.e.join("|")})${post}`);
-    if (groups.sub.length) parts.push(`(?:${groups.sub.join("|")})`);
-    return new RegExp(parts.join("|"), "v");
+  const QUOTES = { '"': ['"'], "“": ["”"], "„": ["“", "”"], "«": ["»"], "»": ["«"], "”": ["”"] };
+  const MARKS_MAX = 200;
+  const ONLY_MARKS = /^[\s*"“”„«»]*$/u;
+  const SHORT_MARK = 2;
+  const HAS_CONTENT = /[\p{L}\p{N}\p{S}]/u;
+
+  const WORD_EDGE_START = /^[\p{L}\p{N}\p{M}]/u;
+  const WORD_EDGE_END = /[\p{L}\p{N}\p{M}]$/u;
+
+  function ruleOf(term, marks) {
+    if (!marks) return { term, kind: wordKind(term) };
+    const closers = QUOTES[term[0]];
+    if (!closers && term[0] !== "*" && term.at(-1) !== "*") return { term, kind: wordKind(term), warn: term.includes("*") ? "middleStar" : null };
+    if (ONLY_MARKS.test(term)) return { term, marked: true, empty: true, warn: "empty" };
+    if (term.length > MARKS_MAX && [...term].length > MARKS_MAX) return { term, kind: wordKind(term), warn: "tooLong" };
+    if (closers) {
+      if (term.length > 1 && closers.includes(term.at(-1))) {
+        const t = term.slice(1, -1).trim();
+        const kind = NO_SPACE_RE.test(t) ? "sub" : `${WORD_EDGE_START.test(t) ? "s" : ""}${WORD_EDGE_END.test(t) ? "e" : ""}` || "sub";
+        return { term: t, kind, marked: true, whole: true, warn: null };
+      }
+      return { term, kind: wordKind(term), warn: "unclosed" };
+    }
+    const lead = /^\*+/.exec(term)?.[0].length ?? 0;
+    const tail = /\*+$/.exec(term.slice(lead))?.[0].length ?? 0;
+    const t = term.slice(lead, term.length - tail).trim();
+    const k = wordKind(t);
+    const kind = `${k.startsWith("s") && !lead ? "s" : ""}${k.endsWith("e") && !tail ? "e" : ""}` || "sub";
+    const short = !NO_SPACE_RE.test(t) && [...t].filter((ch) => HAS_CONTENT.test(ch)).length <= SHORT_MARK;
+    return { term: t, kind, marked: true, inside: Boolean(lead), longer: Boolean(tail), warn: t.includes("*") ? "middleStar" : short ? "tooShort" : null };
   }
 
-  function compileWords(words) {
-    const byNorm = new Map();
+  function parseMarks(line, { marks = FEATURES.marks } = {}) {
+    const raw = String(line ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
+    const term = norm(raw);
+    if (!term) return { term, kind: "sub", marked: false, empty: true, warn: null, shown: raw };
+    const r = ruleOf(term, marks);
+    const lead = r.inside ? /^\*+/.exec(raw)[0].length : 0;
+    const tail = r.longer ? /\*+$/.exec(raw)[0].length : 0;
+    const shown = r.whole ? raw.slice(1, -1).trim() : raw.slice(lead, raw.length - tail).trim();
+    return { marked: false, empty: false, ...r, shown };
+  }
+
+  function readWord(line, { plain = false } = {}) {
+    const p = parseMarks(line, { marks: true });
+    if (p.marked && !p.empty) return { term: p.shown, kind: p.kind, warn: p.warn };
+    if (p.warn) return { warn: p.warn };
+    return plain && p.term ? { term: p.shown, kind: p.kind, warn: null } : null;
+  }
+
+  const KINDS = ["se", "s", "e", "sub"];
+  function wordsRegex(groups) {
+    const pre = `(?<!${WORD_CHAR})`;
+    const post = `(?!${WORD_CHAR})`;
+    const edge = { se: [pre, post], s: [pre, ""], e: ["", post], sub: ["", ""] };
+    const parts = [];
+    const order = [];
+    for (const kind of KINDS) {
+      if (!groups[kind].length) continue;
+      parts.push(`${edge[kind][0]}(${groups[kind].join("|")})${edge[kind][1]}`);
+      order.push(kind);
+    }
+    return { re: new RegExp(parts.join("|"), "v"), order };
+  }
+
+  function compileWords(words, opts) {
+    const marks = opts?.marks ?? FEATURES.marks;
+    const byKind = { se: new Map(), s: new Map(), e: new Map(), sub: new Map() };
+    let size = 0;
     for (const w of words || []) {
       if (typeof w !== "string") continue;
       const n = norm(w);
-      if (n && !byNorm.has(n)) byNorm.set(n, w);
+      if (!n) continue;
+      const p = ruleOf(n, marks);
+      if (p.empty || byKind[p.kind].has(p.term)) continue;
+      byKind[p.kind].set(p.term, w);
+      size++;
     }
-    if (!byNorm.size) return () => null;
-    const keys = [...byNorm.keys()].sort((a, b) => b.length - a.length);
-    const re = wordsRegex(keys);
+    if (!size) return () => null;
+    const groups = {};
+    for (const kind of KINDS) groups[kind] = [...byKind[kind].keys()].sort((a, b) => b.length - a.length).map(escapeWord);
+    const { re, order } = wordsRegex(groups);
     return (title) => {
       const t = norm(title);
       if (!t) return null;
       const m = re.exec(t);
       if (!m) return null;
-      const hit = m[0].replace(/\s+/g, " ");
-      return byNorm.get(hit) ?? hit;
+      const g = m.findIndex((x, i) => i > 0 && x !== undefined);
+      const hit = m[g].replace(/\s+/g, " ");
+      return byKind[order[g - 1]].get(hit) ?? hit;
     };
   }
+
+  const checkTitle = (words, title, opts) => compileWords(words, opts)(title);
 
   function slotIndex(entries) {
     const handles = new Map();
@@ -172,7 +236,7 @@
 
   function compile(stored, features = FEATURES) {
     const list = readList(stored);
-    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(list.words), size: list.channels.length + list.words.length };
+    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(list.words, features), size: list.channels.length + list.words.length };
   }
 
   function comparable(entry, slot) {
@@ -506,6 +570,87 @@
   const isSlashRegex = (s) => /^\/.*\/[a-z]*$/.test(s);
   const looksRegex = (s) => /[\\^$*+?()[\]{}|]/.test(s) || /\.[*+?]/.test(s);
 
+  const PATTERN = /^\/(.*)\/([gimsu]*)$/s;
+  const ESCAPED_LITERAL = /^[^\p{L}\p{N}\s_]$/u;
+  const REGEX_META = /^[\^$.*+?[\]{}]$/;
+  function patternTokens(src) {
+    const out = [];
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i];
+      if (c === "\\") {
+        const d = src[++i];
+        if (d === "b") out.push({ b: true });
+        else if (d !== undefined && ESCAPED_LITERAL.test(d)) out.push({ ch: d });
+        else return null;
+      } else if (c === "(") {
+        if (src[i + 1] === "?") {
+          if (src[i + 2] !== ":") return null;
+          i += 2;
+        }
+        out.push({ open: true });
+      } else if (c === ")") out.push({ close: true });
+      else if (c === "|") out.push({ or: true });
+      else if (REGEX_META.test(c)) return null;
+      else out.push({ ch: c });
+    }
+    return out;
+  }
+
+  function patternWord(tokens, outerPre, outerPost, caseless) {
+    const at = (i) => tokens[i]?.b === true;
+    const pre = at(0) || outerPre;
+    const post = (tokens.length > 1 && at(tokens.length - 1)) || outerPost;
+    const body = tokens.slice(at(0) ? 1 : 0, at(tokens.length - 1) && tokens.length > 1 ? -1 : undefined);
+    if (!body.length || body.some((t) => t.ch === undefined)) return null;
+    const x = body.map((t) => t.ch).join("");
+    const n = norm(x);
+    if (!caseless && [...x].some((ch) => ch.toLowerCase() !== ch.toUpperCase())) return null;
+    if (!n || n !== x.toLowerCase() || [...n].length > MARKS_MAX - 2 || QUOTES[n[0]] || n[0] === "*" || n.at(-1) === "*" || !HAS_CONTENT.test(n)) return null;
+    const want = `${pre ? "s" : ""}${post ? "e" : ""}` || "sub";
+    if ((pre && !WORD_EDGE_START.test(n)) || (post && !WORD_EDGE_END.test(n))) return null;
+    for (const w of pre && post ? [`"${x}"`] : [x, `${x}*`, `*${x}`, `*${x}*`]) {
+      const r = ruleOf(norm(w), true);
+      if (!r.empty && (!r.warn || r.warn === "tooShort") && r.term === n && r.kind === want) return w;
+    }
+    return null;
+  }
+
+  function patternWords(line) {
+    const m = PATTERN.exec(String(line ?? "").trim());
+    const tokens = m && patternTokens(m[1]);
+    if (!tokens?.length) return null;
+    let inner = tokens;
+    let outerPre = false;
+    let outerPost = false;
+    const opens = tokens.filter((t) => t.open).length;
+    if (opens || tokens.some((t) => t.close)) {
+      let from = 0;
+      let to = tokens.length;
+      if (tokens[0].b) {
+        outerPre = true;
+        from = 1;
+      }
+      if (to - 1 > from && tokens[to - 1].b) {
+        outerPost = true;
+        to--;
+      }
+      if (opens !== 1 || !tokens[from].open || !tokens[to - 1].close || tokens.slice(from + 1, to - 1).some((t) => t.open || t.close)) return null;
+      inner = tokens.slice(from + 1, to - 1);
+    }
+    const alts = [[]];
+    for (const t of inner) {
+      if (t.or) alts.push([]);
+      else alts.at(-1).push(t);
+    }
+    const words = [];
+    for (const alt of alts) {
+      const w = patternWord(alt, outerPre, outerPost, m[2].includes("i"));
+      if (!w) return null;
+      words.push(w);
+    }
+    return words;
+  }
+
   const JSON_START = /^\s*(?:[{[]\s*(?:["{[\]}]|$)|\[\s*(?:-?\d[\d.eE+-]*|true|false|null)\s*(?:,|\]\s*$))/;
   const BINARY = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/g;
   const SAMPLE = 8000;
@@ -519,7 +664,8 @@
   }
 
   function parseImport(text, features = FEATURES) {
-    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
+    const marks = features?.marks ?? FEATURES.marks;
+    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
     const src = String(text ?? "").replace(/^﻿/, "");
     if (src.length > IMPORT_MAX_CHARS) {
       out.format = looksBinary(src) ? "unknown" : "too-big";
@@ -580,12 +726,23 @@
       for (const t of lines(f.channelName)) {
         if (t.startsWith("//")) continue;
         if (isSlashRegex(t)) out.skipped.patterns++;
-        else pushChannel(channelFromText(t));
+        else {
+          const c = channelFromText(t);
+          if (c?.name) out.namesExact++;
+          pushChannel(c);
+        }
       }
       for (const t of lines(f.title)) {
         if (t.startsWith("//")) continue;
-        if (isSlashRegex(t)) out.skipped.patterns++;
-        else out.words.push(t);
+        const converted = marks && isSlashRegex(t) ? patternWords(t) : null;
+        if (converted) {
+          out.words.push(...converted);
+          out.converted++;
+        } else if (isSlashRegex(t)) out.skipped.patterns++;
+        else if (marks && [...t].length <= MARKS_MAX - 2) {
+          out.words.push(`"${t}"`);
+          out.titlesWhole++;
+        } else out.words.push(t);
       }
       for (const key of ["videoId", "comment"]) out.skipped.other += lines(f[key]).filter((t) => !t.startsWith("//")).length;
       if (typeof f.javascript === "string" && /return\s+(?!false\s*;?\s*\}?\s*$)/m.test(f.javascript.replace(/\/\/.*$/gm, ""))) out.skipped.other++;
@@ -618,7 +775,7 @@
         if (out.channels.length > IMPORT_MAX_ENTRIES) break;
       }
     }
-    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
+    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
     return out;
   }
 
@@ -1102,6 +1259,10 @@
     readList,
     compile,
     compileWords,
+    escapeWord,
+    parseMarks,
+    readWord,
+    checkTitle,
     matchSlot,
     learnFrom,
     collabNames,
@@ -1124,6 +1285,7 @@
     restoreWord,
     editWord,
     parseImport,
+    patternWords,
     looksBinary,
     mergeImport,
     undoImport,

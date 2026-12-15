@@ -65,7 +65,7 @@
     }
   },
   "reasonWord": {
-    "message": "Ausgeblendet: Wort \"$WORD$\"",
+    "message": "Ausgeblendet: Wort $WORD$",
     "placeholders": {
       "word": {
         "content": "$1"
@@ -210,7 +210,7 @@
     }
   },
   "importSkippedPatterns": {
-    "message": "Reguläre Ausdrücke übersprungen: $COUNT$ (Shoo nimmt nur einfache Wörter)",
+    "message": "Reguläre Ausdrücke übersprungen: $COUNT$ (Shoo kann sie nicht in Wörter umwandeln)",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -310,7 +310,7 @@
     "message": "Wort"
   },
   "listWordHint": {
-    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: \"Krypto\" trifft auch \"Kryptowährung\". Wörter mit bis zu 3 Buchstaben zählen nur ganz: \"Rad\" trifft nicht \"Radio\". Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
+    "message": "Prüft nur Videotitel. Ein Wort blendet auch Wörter aus, die damit beginnen: das Wort Krypto trifft auch Kryptowährung. Wörter mit bis zu 3 Buchstaben zählen nur ganz: das Wort Rad trifft nicht Radio. Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
   },
   "listAddMany": {
     "message": "Liste einfügen"
@@ -521,5 +521,122 @@
   },
   "allowRemovedNote": {
     "message": "Shoo hat ihn aus \"Wörter blenden diese Kanäle nicht aus\" genommen."
+  },
+  "importConvertedPatterns": {
+    "message": "Reguläre Ausdrücke in Wörter umgewandelt: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordsFineTune": {
+    "message": "Ganze Wörter, * und Titeltest"
+  },
+  "wordsExampleWhole": {
+    "message": "\"Spiel\": nur das ganze Wort, Spielzeug bleibt"
+  },
+  "wordsExampleInside": {
+    "message": "*ball: auch als Teil eines Wortes, etwa Fußball"
+  },
+  "wordsExampleLonger": {
+    "message": "gta*: auch längere Wörter, etwa GTA6"
+  },
+  "wordsExampleApostrophe": {
+    "message": "Apostrophe erkennt Shoo selbst: here's findet auch Titel mit gebogenem Apostroph"
+  },
+  "checkTitle": {
+    "message": "Titel prüfen"
+  },
+  "checkTitlePlaceholder": {
+    "message": "Videotitel einfügen"
+  },
+  "checkHidden": {
+    "message": "Ausgeblendet durch: $LINE$",
+    "placeholders": {
+      "line": {
+        "content": "$1"
+      }
+    }
+  },
+  "checkNotHidden": {
+    "message": "Kein Wort deiner Liste blendet diesen Titel aus"
+  },
+  "wordReads": {
+    "message": "Gelesen als: $READING$",
+    "placeholders": {
+      "reading": {
+        "content": "$1"
+      }
+    }
+  },
+  "readWhole": {
+    "message": "$W$, nur als ganzes Wort oder ganze Phrase",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readInside": {
+    "message": "$W$, auch irgendwo in anderen Wörtern",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "readLonger": {
+    "message": "$W$, auch am Anfang längerer Wörter",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnUnclosed": {
+    "message": "Kein schließendes Anführungszeichen: Shoo sucht das Zeichen selbst"
+  },
+  "warnMiddleStar": {
+    "message": "* wirkt nur am Anfang oder Ende, hier sucht Shoo also nach dem * selbst"
+  },
+  "warnTooLong": {
+    "message": "Länger als 200 Zeichen, daher zählen Anführungszeichen und * als normale Zeichen"
+  },
+  "importTitlesWhole": {
+    "message": "Titelwörter aus BlockTube bleiben ganze Wörter: $COUNT$. Auf deiner Liste stehen sie in Anführungszeichen, etwa \"spiel\".",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "importNamesExact": {
+    "message": "Kanalnamen aus BlockTube, die jetzt nur als ganzer Name gelten: $COUNT$. Zum Beispiel blendet central Comedy Central nicht mehr aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnEmpty": {
+    "message": "Hier gibt es nichts zu suchen, also blendet diese Zeile nichts aus"
+  },
+  "readEnd": {
+    "message": "$W$, auch am Ende längerer Wörter",
+    "placeholders": {
+      "w": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnTooShort": {
+    "message": "Nur 1 oder 2 Zeichen neben *, also blendet das womöglich sehr viele Titel aus"
+  },
+  "checkHiddenJump": {
+    "message": "Dieses Wort in deiner Liste zeigen"
+  },
+  "checkTitleNote": {
+    "message": "Prüft nur Wörter. \"Wörter blenden diese Kanäle nicht aus\" gilt hier nicht."
   }
 }

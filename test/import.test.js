@@ -7,7 +7,7 @@ const L = require("../lib.js");
 const sample = (f) => L.parseImport(fs.readFileSync(path.join(__dirname, "samples", f), "utf8"));
 const strip = (c) => Object.fromEntries(Object.entries(c).filter(([k]) => ["handle", "id", "name"].includes(k)));
 
-test("BlockTube backup: UC ids with names from context-menu comments, names, plain title words; the rest counted as skipped", () => {
+test("BlockTube backup: UC ids with names from context-menu comments, names, plain title lines as whole words, a simple title pattern converted; the rest counted as skipped", () => {
   const p = sample("blocktube_backup.json");
   assert.equal(p.format, "blocktube");
   assert.deepEqual(p.channels.map(strip), [
@@ -16,8 +16,10 @@ test("BlockTube backup: UC ids with names from context-menu comments, names, pla
     { id: "UCzyxwvutsrqponmlkjihgfe" },
     { name: "Mr Fake Facts" },
   ]);
-  assert.deepEqual(p.words, ["reaction", "10 hours"]);
-  assert.equal(p.skipped.patterns, 2, "/ai\\s*story/i in names and /\\bai\\b/i in titles");
+  assert.deepEqual(p.words, ['"reaction"', '"ai"', '"10 hours"']);
+  assert.equal(p.skipped.patterns, 1, "/ai\\s*story/i in names");
+  assert.equal(p.converted, 1, "/\\bai\\b/i in titles");
+  assert.equal(p.namesExact, 1, "Mr Fake Facts");
   assert.equal(p.skipped.other, 1, "one video id; the default JS filter returns false and is not counted");
   assert.deepEqual(p.skipped.settings, ["shorts"], "the 'hide Shorts' setting is on; the empty length filter is not");
 });
@@ -80,12 +82,12 @@ test("merge always adds, dedupes by handle, then id, then name, and counts what 
   const frozen = JSON.stringify(list);
   const r = L.mergeImport(list, L.parseImport(fs.readFileSync(path.join(__dirname, "samples", "blocktube_backup.json"), "utf8")), 100);
   assert.equal(JSON.stringify(list), frozen, "input list untouched, so Undo can put it back as it was");
-  assert.deepEqual(r.added, { channels: 3, words: 1, allow: 0 });
+  assert.deepEqual(r.added, { channels: 3, words: 3, allow: 0 });
   assert.equal(r.idOnly, 1);
   const cats = r.list.channels.filter((c) => c.name === "AI Cats Daily");
   assert.equal(cats.length, 1, "BlockTube's AI Cats Daily (id + name) merged into the name-only entry");
   assert.equal(cats[0].id, "UC0123456789abcdefghijkl");
-  assert.deepEqual(r.list.words, ["Reaction", "10 hours"]);
+  assert.deepEqual(r.list.words, ["Reaction", '"reaction"', '"ai"', '"10 hours"'], "a whole-word line is a different word from a plain one");
   const again = L.mergeImport(r.list, L.parseImport(fs.readFileSync(path.join(__dirname, "samples", "blocktube_backup.json"), "utf8")), 200);
   assert.deepEqual(again.added, { channels: 0, words: 0, allow: 0 });
   assert.deepEqual(again.list, r.list);

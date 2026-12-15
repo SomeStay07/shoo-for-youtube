@@ -43,6 +43,7 @@ const SUITES = {
     ["comments-live", "C1/C2 live", { nt: /NOT TESTABLE (live: |C1\.3 |C1-1[238] )/, timeoutMs: 30 * 60 * 1000 }],
     ["shorts-fixture", "S1/H1"],
     ["shorts-live", "S1.3", { nt: /NOT TESTABLE live: / }],
+    ["marks", "N1", { nt: /NOT TESTABLE live: / }],
   ],
   long: [
     ["stick", "3", { env: { CYCLES: "6" }, timeoutMs: 60 * 60 * 1000 }],

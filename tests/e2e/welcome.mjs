@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { launch, reporter, ROOT, getList, until, sleep, finish, consent, EXT } from "./harness.mjs";
 
 const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
+const MARKS = FEATURES.marks;
 
 const { check } = reporter("welcome");
 const sample = (f) => readFileSync(join(ROOT, "test/samples", f), "utf8");
@@ -61,7 +62,7 @@ await page.evaluate((text) => {
   zone.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
 }, sample("blocktube_backup.json"));
 const r2 = await until(result, (r) => r[0] !== r1.value[0], 3000);
-check("file drop imports a BlockTube backup and shows added and skipped, with the BlockTube setting that was on (hide all Shorts) named on its own line", r2.value[0] === ctx.msg("importResult", 3, 2) && r2.value.includes(ctx.msg("importSkippedPatterns", 2)) && r2.value.includes(ctx.msg("importSkippedOther", 1)) && r2.value.includes(ctx.msg("importSkippedSettings", ctx.msg("importSetShorts"))) && r2.value.includes(ctx.msg("importIdOnly", 1)), r2.value);
+check("file drop imports a BlockTube backup and shows added and skipped, with the BlockTube setting that was on (hide all Shorts) named on its own line; with marks on also converted patterns and whole-word titles, always channel names kept whole (needs converted/titlesWhole/namesExact in background.js's import report: red until lane A1's M2)", r2.value[0] === ctx.msg("importResult", 3, MARKS ? 3 : 2) && r2.value.includes(ctx.msg("importSkippedPatterns", MARKS ? 1 : 2)) && (!MARKS || (r2.value.includes(ctx.msg("importConvertedPatterns", 1)) && r2.value.includes(ctx.msg("importTitlesWhole", 2)))) && r2.value.includes(ctx.msg("importNamesExact", 1)) && r2.value.includes(ctx.msg("importSkippedOther", 1)) && r2.value.includes(ctx.msg("importSkippedSettings", ctx.msg("importSetShorts"))) && r2.value.includes(ctx.msg("importIdOnly", 1)), r2.value);
 await page.locator(".import-undo").click();
 const undone = await until(async () => JSON.stringify(await getList(ctx)), (s) => s === before, 3000);
 check("Undo import restores the previous list byte for byte", undone.ok && (await result()).length === 0, { before: before.length, after: undone.value.length });
