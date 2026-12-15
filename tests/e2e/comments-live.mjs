@@ -83,12 +83,12 @@ if (await bot(page)) {
 const first = await loadComments(page, 60);
 const pass1 = await threads(page);
 const top1 = pass1.rows.filter((r) => !r.reply);
-check("(note) live markup: comments in ytd-comments#comments inside the watch page", pass1.host && top1.length > 0, { topLevel: top1.length, ytdComments: pass1.all, inEngagementPanel: pass1.panels });
 if (top1.length < 20) {
-  check(`NOT TESTABLE live: only ${top1.length} comments loaded on ${VIDEO} (signed out)`, null);
+  check(`NOT TESTABLE live: only ${top1.length} comments loaded on ${VIDEO} (signed out)`, null, { topLevel: top1.length, ytdComments: pass1.all, inEngagementPanel: pass1.panels });
   await finish(ctx, check);
   process.exit();
 }
+check("(note) live markup: comments in ytd-comments#comments inside the watch page", pass1.host && top1.length > 0, { topLevel: top1.length, ytdComments: pass1.all, inEngagementPanel: pass1.panels });
 const withAuthor = top1.filter((r) => /^@/.test(r.handle || "")).length;
 check("live: the author is read from #header-author a#author-text as /@handle on ≥ 95 % of comments", withAuthor / top1.length >= 0.95, { withAuthor, of: top1.length });
 

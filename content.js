@@ -1707,6 +1707,19 @@
       if (L.identityMissing({ [surface]: counts }).length) missing.push(surface);
       else if (!revealed && matcher.size && leaks(area, surface)) missing.push(surface);
     }
+    if (fresh && COMMENTS_ON && commentsEl?.isConnected) {
+      let headers = 0;
+      let identified = 0;
+      for (const h of commentsEl.querySelectorAll("#header-author")) {
+        if (!visible(h)) continue;
+        headers++;
+        if (authorOf(h.querySelector("a#author-text"))) {
+          identified = 1;
+          break;
+        }
+      }
+      if (headers >= 5 && !identified) missing.push("comments");
+    }
     const r = L.healthStep(pending, fresh, missing);
     pending = r.state;
     if (!r.report) return;
