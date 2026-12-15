@@ -344,6 +344,15 @@
   "rateShoo": {
     "message": "Shoo im Chrome Web Store bewerten"
   },
+  "ratePrompt": {
+    "message": "Shoo ist kostenlos, Open Source und wird von einem einzelnen Entwickler gebaut. Wenn es dir hilft, erleichtert eine kurze Bewertung im Chrome Web Store anderen die Suche danach."
+  },
+  "rateAction": {
+    "message": "Bewertung schreiben"
+  },
+  "rateDismiss": {
+    "message": "Ausblenden"
+  },
   "listAllowed": {
     "message": "Wörter blenden diese Kanäle nicht aus"
   },

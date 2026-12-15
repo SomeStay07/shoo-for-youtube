@@ -11,6 +11,9 @@ const removedChannels = new Map();
 const removedWords = new Map();
 const removedAllow = new Map();
 const ALLOW = L.FEATURES.allow;
+const RATE_MIN_ITEMS = 5;
+let rateDismissed = false;
+let healthBroken = false;
 let focusAfter = null;
 let rendering = false;
 
@@ -209,6 +212,24 @@ function draw() {
       ),
   );
   $("empty").hidden = Boolean(list.channels.length || list.words.length || list.allow?.length || removedChannels.size || removedWords.size || removedAllow.size);
+  syncRateCard();
+}
+
+function hasBreakage(health) {
+  return Object.values(health || {}).some((h) => Array.isArray(h?.missing) && h.missing.length > 0);
+}
+
+function syncRateCard() {
+  const card = $("rateCard");
+  if (!card) return;
+  const enough = list.channels.length + list.words.length >= RATE_MIN_ITEMS;
+  card.hidden = rateDismissed || !enough || healthBroken;
+}
+
+function dismissRate() {
+  rateDismissed = true;
+  syncRateCard();
+  send({ type: "dismissRate" });
 }
 
 function exportFile() {
@@ -282,10 +303,17 @@ async function init() {
     });
   } else $("allowSection").remove();
   fineTune();
+  $("rateDismiss")?.addEventListener("click", dismissRate);
+  $("rateAction")?.addEventListener("click", dismissRate);
   const g0 = performance.now();
-  const { list: stored } = await chrome.storage.local.get("list");
+  const [{ list: stored, rateDismissed: dismissed }, { health }] = await Promise.all([
+    chrome.storage.local.get(["list", "rateDismissed"]),
+    chrome.storage.session.get("health").catch(() => ({})),
+  ]);
   const getMs = performance.now() - g0;
   list = L.readList(stored);
+  rateDismissed = Boolean(dismissed);
+  healthBroken = hasBreakage(health);
   render();
   document.body.dataset.getMs = getMs.toFixed(1);
   document.body.dataset.loadMs = (performance.now() - T0).toFixed(1);
@@ -383,7 +411,17 @@ function fineTune() {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes.list) return;
+  if (area === "session" && changes.health) {
+    healthBroken = hasBreakage(changes.health.newValue);
+    syncRateCard();
+    return;
+  }
+  if (area !== "local") return;
+  if (changes.rateDismissed) {
+    rateDismissed = Boolean(changes.rateDismissed.newValue);
+    syncRateCard();
+  }
+  if (!changes.list) return;
   const next = L.readList(changes.list.newValue);
   if (JSON.stringify(next) === JSON.stringify(list)) return;
   list = next;

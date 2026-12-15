@@ -70,6 +70,10 @@ const PAGE_OPS = {
     if (m.hadList === false && !L.listSize(left)) await chrome.storage.local.remove("list");
     return true;
   },
+  dismissRate: async () => {
+    await chrome.storage.local.set({ rateDismissed: true });
+    return true;
+  },
 };
 
 async function recordHealth(tabId, page, missing) {

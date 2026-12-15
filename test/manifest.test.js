@@ -115,22 +115,25 @@ test("HTML pages load nothing from outside: every src/href/srcset/data/poster/ac
   }
 });
 
-test("the only outside link is Rate Shoo in the list page footer: exact reviews URL, new tab, no opener", () => {
+test("the only outside links in HTML are the Chrome Web Store reviews links in list.html (footer + dismissible rating card): exact URL, new tab, no opener", () => {
   const outside = [];
   for (const file of pages) {
     const text = fs.readFileSync(path.join(root, file), "utf8");
     for (const [tag] of text.matchAll(/<a\b[^>]*>/g)) if (/href="(https?:)?\/\//.test(tag)) outside.push({ file, tag });
   }
-  assert.equal(outside.length, 1, JSON.stringify(outside));
-  const [{ file, tag }] = outside;
-  assert.equal(file, "list.html");
-  assert.equal(/href="([^"]+)"/.exec(tag)[1], REVIEWS);
-  assert.match(tag, /target="_blank"/);
-  assert.match(tag, /rel="noopener"/);
-  assert.match(tag, /data-i18n="rateShoo"/);
+  assert.equal(outside.length, 2, JSON.stringify(outside));
+  for (const { file, tag } of outside) {
+    assert.equal(file, "list.html");
+    assert.equal(/href="([^"]+)"/.exec(tag)[1], REVIEWS);
+    assert.match(tag, /target="_blank"/);
+    assert.match(tag, /rel="noopener"/);
+  }
+  assert.match(outside[0].tag, /id="rateAction"/);
+  assert.match(outside[0].tag, /data-i18n="rateAction"/);
+  assert.match(outside[1].tag, /data-i18n="rateShoo"/);
   const list = fs.readFileSync(path.join(root, "list.html"), "utf8");
   const footer = /<footer\b[^>]*>([\s\S]*?)<\/footer>/.exec(list);
-  assert.ok(footer && footer[1].includes(REVIEWS), "the link sits in <footer>");
+  assert.ok(footer && footer[1].includes(REVIEWS), "the footer link sits in <footer>");
   const links = [...footer[1].matchAll(/<a\b[^>]*>/g)].map(([a]) => a);
   assert.equal(links.length, 2, "footer: Report a problem · Rate Shoo");
   assert.match(links[0], /id="report"/);
@@ -141,6 +144,10 @@ test("the only outside link is Rate Shoo in the list page footer: exact reviews 
   assert.match(links[1], /data-i18n="rateShoo"/);
   assert.match(fs.readFileSync(path.join(root, "list.js"), "utf8"), /L\.reportUrl\(/);
   for (const file of shipped) assert.ok(!fs.readFileSync(path.join(root, file), "utf8").includes("rateShoo"), `${file} must not show or trigger the rate link`);
+  for (const file of shipped.filter((f) => f !== "list.js" && f !== "background.js")) {
+    const src = fs.readFileSync(path.join(root, file), "utf8");
+    assert.ok(!src.includes("ratePrompt") && !src.includes("rateCard") && !src.includes("dismissRate"), `${file} must never show or trigger the rating card`);
+  }
 });
 
 test("version 0.2.0 in manifest.json, package.json and package-lock.json", () => {

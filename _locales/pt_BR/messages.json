@@ -344,6 +344,15 @@
   "rateShoo": {
     "message": "Avaliar o Shoo na Chrome Web Store"
   },
+  "ratePrompt": {
+    "message": "O Shoo é grátis, de código aberto e feito por um único desenvolvedor. Se ele ajuda você, uma avaliação rápida na Chrome Web Store ajuda outras pessoas a encontrá-lo também."
+  },
+  "rateAction": {
+    "message": "Deixar uma avaliação"
+  },
+  "rateDismiss": {
+    "message": "Ocultar"
+  },
   "listAllowed": {
     "message": "As palavras não ocultam estes canais"
   },

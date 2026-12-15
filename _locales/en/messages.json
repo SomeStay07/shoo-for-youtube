@@ -344,6 +344,15 @@
   "rateShoo": {
     "message": "Rate Shoo in the Chrome Web Store"
   },
+  "ratePrompt": {
+    "message": "Shoo is free, open source, and built by one developer. If it's been useful, a quick rating in the Chrome Web Store helps other people find it too."
+  },
+  "rateAction": {
+    "message": "Leave a rating"
+  },
+  "rateDismiss": {
+    "message": "Dismiss"
+  },
   "listAllowed": {
     "message": "Words don't hide these channels"
   },

@@ -344,6 +344,15 @@
   "rateShoo": {
     "message": "Оценить Shoo в Интернет-магазине Chrome"
   },
+  "ratePrompt": {
+    "message": "Shoo бесплатный, без рекламы, и его делает один разработчик. Если он помогает, короткая оценка в Chrome Web Store поможет другим людям найти его."
+  },
+  "rateAction": {
+    "message": "Оставить оценку"
+  },
+  "rateDismiss": {
+    "message": "Скрыть"
+  },
   "listAllowed": {
     "message": "Слова не скрывают эти каналы"
   },

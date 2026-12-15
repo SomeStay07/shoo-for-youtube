@@ -358,5 +358,25 @@ const foot = await page.evaluate(() => {
 const rep = foot?.report?.href ? new URL(foot.report.href) : null;
 check("footer reads 'Report a problem · Rate Shoo in the Chrome Web Store'", foot?.text === `${ctx.msg("report")} · ${ctx.msg("rateShoo")}`, foot?.text);
 check("footer: Rate Shoo is a plain link to the store reviews, new tab, no opener", foot?.rate?.text === ctx.msg("rateShoo") && foot.rate.href === "https://chromewebstore.google.com/detail/pcihlbcfalicbiclgcfndjhigpeffbcl/reviews" && foot.rate.target === "_blank" && foot.rate.rel === "noopener" && foot.rate.visible, foot?.rate);
-check("footer: Report a problem opens the same prefilled form as the popup (this version, page 'list'), new tab", foot?.report?.visible && foot.report.text === ctx.msg("report") && rep?.origin === "https://docs.google.com" && rep.searchParams.get("entry.1038899811") === foot.version && rep.searchParams.get("entry.820481797") === "list" && foot.report.target === "_blank" && foot.report.rel === "noopener" && foot.outside === 2, foot?.report);
+check("footer: Report a problem opens the same prefilled form as the popup (this version, page 'list'), new tab", foot?.report?.visible && foot.report.text === ctx.msg("report") && rep?.origin === "https://docs.google.com" && rep.searchParams.get("entry.1038899811") === foot.version && rep.searchParams.get("entry.820481797") === "list" && foot.report.target === "_blank" && foot.report.rel === "noopener" && foot.outside === 3, foot?.report);
+
+// Soft rating card: hidden below 5 items, shown at >=5 when healthy, hidden when broken, permanently hidden on dismiss.
+check("rating card stays hidden on an empty list", await page.evaluate(() => document.getElementById("rateCard").hidden));
+const five = { v: 1, channels: [1, 2, 3].map((i) => ({ handle: `@rc${i}`, name: `RC ${i}`, added: i, source: "card" })), words: ["one", "two"], allow: [] };
+await setList(ctx, five);
+const shownRate = await until(() => page.evaluate(() => !document.getElementById("rateCard").hidden && document.getElementById("rateCard").checkVisibility()), Boolean, 3000);
+check("rating card appears calmly at >=5 items when healthy", shownRate.ok);
+await ctx.worker.evaluate(() => chrome.storage.session.set({ health: { 999: { page: "search", missing: ["search"], ts: Date.now() } } }));
+const hiddenBroken = await until(() => page.evaluate(() => document.getElementById("rateCard").hidden), Boolean, 3000);
+check("rating card hides immediately while breakage warning is active", hiddenBroken.ok);
+await ctx.worker.evaluate(() => chrome.storage.session.set({ health: {} }));
+const shownAgain = await until(() => page.evaluate(() => !document.getElementById("rateCard").hidden), Boolean, 3000);
+check("rating card returns once health clears", shownAgain.ok);
+await page.click("#rateDismiss");
+const hiddenAfterDismiss = await until(() => page.evaluate(() => document.getElementById("rateCard").hidden), Boolean, 3000);
+check("clicking Dismiss hides the rating card", hiddenAfterDismiss.ok);
+await page.reload();
+await page.waitForSelector('body[data-ready="1"]', { timeout: 5000 });
+check("dismissed rating card stays hidden after reload", await page.evaluate(() => document.getElementById("rateCard").hidden));
+
 await finish(ctx, check);

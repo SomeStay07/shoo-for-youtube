@@ -45,3 +45,16 @@ test(`compiling a 5,000 + 500 list: best of 3 under ${COMPILE_FAIL_MS} ms (budge
   const perCard = (performance.now() - t1) / 1000;
   assert.ok(perCard < 0.5, `${perCard.toFixed(3)} ms per card`);
 });
+
+test("dismissRate writes rateDismissed only from extension pages and leaves list untouched", async () => {
+  const { loadBackground } = require("./background-harness.js");
+  const initial = { v: 1, channels: [{ handle: "@a", name: "A", added: 1, source: "card" }], words: ["x"], allow: [] };
+  const bg = loadBackground({ list: initial });
+  const fromYt = await bg.send({ type: "dismissRate" }, { id: "shoo-test", url: "https://www.youtube.com/results" });
+  assert.equal(fromYt, undefined);
+  assert.equal(bg.store.rateDismissed, undefined);
+  const fromList = await bg.send({ type: "dismissRate" });
+  assert.equal(fromList, true);
+  assert.equal(bg.store.rateDismissed, true);
+  assert.deepEqual(bg.store.list, initial);
+});

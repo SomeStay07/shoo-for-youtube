@@ -473,3 +473,44 @@ button.secondary:focus-visible {
     border: 1px solid CanvasText;
   }
 }
+
+.rate-card {
+  padding: 14px 16px;
+  gap: 10px;
+  background: var(--chip);
+}
+
+.rate-card[hidden] {
+  display: none;
+}
+
+.rate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+a.button.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 18px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.button.secondary:hover {
+  background: var(--chip-hover);
+}
+
+a.button.secondary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
