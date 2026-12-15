@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
-import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish } from "./harness.mjs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, EXT } from "./harness.mjs";
 import { bestTiming } from "./measure.mjs";
 
 const TRIES = 3;
@@ -42,10 +44,15 @@ await page.waitForFunction(() => document.body.dataset.ready === "1");
 const load = await page.evaluate(() => ({ getMs: Number(document.body.dataset.getMs), loadMs: Number(document.body.dataset.loadMs), rows: document.querySelectorAll("#channels .row").length, words: document.querySelectorAll("#words .row").length, first: document.querySelector("#channels .row .name")?.textContent }));
 check("list page with 5,000 + 500: storage read under 50 ms, every row rendered, newest first", load.getMs < 50 && load.rows === 5000 && load.words === 500 && load.first === "Some Channel Name 4999 – Official", load);
 check("list page full render time (reported, no threshold in the spec)", true, `${load.loadMs} ms`);
+const i18nAt = () => page.evaluate(() => ({ h1: document.querySelector("h1")?.textContent ?? null, button: document.querySelector("#channels .row button")?.textContent ?? null, get: chrome.i18n.getMessage("unhideChannel"), ui: chrome.i18n.getUILanguage(), sinceLoad: Math.round(performance.now()) }));
+const i18n0 = await i18nAt();
+check("list page strings are there right after load (heading, a row's button, getMessage)", i18n0.h1 === ctx.msg("listTitle") && i18n0.button === ctx.msg("unhideChannel") && i18n0.get === ctx.msg("unhideChannel"), i18n0);
 
 await setList(ctx, { v: 1, channels: [{ handle: "@AAA", name: "Alpha Channel", added: 3, source: "card" }, { id: "UCabcdefghijklmnopqrstuv", added: 2, source: "import" }, { name: "Gamma Name", added: 1, source: "sidebar" }], words: ["alpha", "beta"] });
 await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 3, 3000);
 const rows = await page.evaluate(() => [...document.querySelectorAll("#channels .row")].map((r) => ({ name: r.querySelector(".name")?.textContent, link: r.querySelector("a")?.getAttribute("href") || null, button: r.querySelector("button")?.textContent })));
+const i18n1 = await i18nAt();
+if (rows.some((r) => !r.button)) check("diagnostic: strings went empty after a storage-driven redraw", false, { before: i18n0, now: i18n1 });
 check("rows: name, @handle or id linking to the channel, Unhide; ID-only row says the name comes later", rows[0].name === "Alpha Channel" && rows[0].link === "https://www.youtube.com/@AAA" && rows[1].name === ctx.msg("listIdOnlyRow") && rows[1].link === "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv" && rows[2].link === null && rows[0].button === ctx.msg("unhideChannel"), rows);
 
 await page.fill("#filter", "gamma");
@@ -241,6 +248,100 @@ for (const [label, act] of broken) {
   check(`${label}: nothing added, 'nothing found' line`, shown === ctx.msg("importNothing") && JSON.stringify(await getList(ctx)) === before7, { shown, list: JSON.stringify(await getList(ctx)) === before7 ? "unchanged" : (await getList(ctx)).channels.slice(-3) });
   if (await page.$("#result .import-undo")) await page.click("#result .import-undo");
   await until(async () => JSON.stringify(await getList(ctx)), (j) => j === before7, 3000);
+}
+
+const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
+if (FEATURES.allow) {
+  await setList(ctx, { v: 1, channels: [], words: ["gta"] });
+  await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 0, 3000);
+  const sec = await page.evaluate(() => {
+    const s = document.getElementById("allowSection");
+    const f = document.getElementById("addAllow");
+    return s && { visible: s.checkVisibility(), head: s.querySelector("h2")?.textContent, hint: document.getElementById("allowHint")?.textContent, field: f?.checkVisibility(), placeholder: f?.placeholder, label: f?.getAttribute("aria-label"), describedby: f?.getAttribute("aria-describedby"), button: document.getElementById("addAllowButton")?.textContent, disabled: document.getElementById("addAllowButton")?.disabled, rows: document.querySelectorAll("#allow > li").length, echo: document.getElementById("allowEcho")?.checkVisibility(), text: s.innerText.length, order: [...s.children].map((c) => c.id || c.tagName) };
+  });
+  check("A1.5: 'Words don't hide these channels' is visible while empty: heading, hint, then the add field and Add; no 'empty' sentence", sec?.visible && sec.head === ctx.msg("listAllowed") && sec.hint === ctx.msg("listAllowedHint") && sec.field && sec.placeholder === ctx.msg("listAllowedAdd") && sec.label === ctx.msg("listAllowedAdd") && sec.describedby === "allowHint" && sec.button === ctx.msg("importAdd") && sec.disabled && sec.rows === 0 && JSON.stringify(sec.order) === '["allowHead","allowHint","addAllowForm","allowEcho","allow"]' && !sec.echo, sec);
+  const adds = [["@ShooFav", (e) => e.handle === "@ShooFav" && !e.name, "addedAsHandle"], ["https://www.youtube.com/@shoolinked/videos", (e) => e.handle === "@shoolinked", "addedAsHandle"], ["https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", (e) => e.id === "UCabcdefghijklmnopqrstuv", "addedAsLink"], ["Some Name Only", (e) => e.name === "Some Name Only" && !e.handle && !e.id, "addedAsName"]];
+  for (const [typed, ok, echoKey] of adds) {
+    await page.fill("#addAllow", typed);
+    await page.press("#addAllow", "Enter");
+    const got = await until(() => getList(ctx), (l) => (l.allow || []).some(ok), 3000);
+    const after = await page.evaluate(() => ({ focus: document.activeElement?.id, value: document.getElementById("addAllow").value, rows: document.querySelectorAll("#allow > li.row:not(.removed)").length }));
+    const echo = (await until(() => page.evaluate(() => document.querySelector("#allowEcho .echo")?.textContent ?? null), (x) => x === ctx.msg(echoKey), 2000)).value;
+    check(`A1-02: typing '${typed}' and pressing Add (Enter) creates a row; focus stays in the field, which is cleared; the echo line says how it was read (${echoKey})`, got.ok && after.focus === "addAllow" && after.value === "" && after.rows === (got.value.allow || []).length && echo === ctx.msg(echoKey), { allow: got.value.allow?.map((e) => e.handle || e.id || e.name), after, echo });
+  }
+  await page.fill("#addAllow", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await page.press("#addAllow", "Enter");
+  const vid = await until(() => page.evaluate(() => ({ echo: document.querySelector("#allowEcho .echo")?.textContent, value: document.getElementById("addAllow").value })), (v) => v.echo === ctx.msg("allowVideoLink"), 2000);
+  check("UX W1: a video link in the field says so (allowVideoLink) and keeps the text; nothing is added", vid.ok && vid.value.value.includes("watch?v=") && (await getList(ctx)).allow.length === 4, vid.value);
+  await page.fill("#addAllow", "");
+  const withBlocked = await getList(ctx);
+  await setList(ctx, { ...withBlocked, channels: [{ handle: "@dustclips", name: "Dust", added: Date.now(), source: "card" }] });
+  await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 1, 3000);
+  await page.fill("#addAllow", "Dust");
+  await page.press("#addAllow", "Enter");
+  const moved = await until(async () => ({ list: await getList(ctx), line: await page.evaluate(() => document.querySelector("#allowEcho .moved")?.innerText.replace(/\s+/g, " ").trim() ?? null) }), (v) => v.line && !v.list.channels.length, 3000);
+  check("UX C1 + r2 S2: typing a hidden channel's name into the section moves it with its @handle, and says so: 'Dust was hidden. Shoo shows its videos now. · Undo'", moved.ok && moved.value.line === `${ctx.msg("allowMovedFromHidden", "Dust")} ${ctx.msg("undo")}` && moved.value.list.allow.some((c) => c.name === "Dust" && c.handle === "@dustclips") && (await page.evaluate(() => document.querySelector("#allowEcho .echo")?.textContent)) === ctx.msg("addedAsHandle"), moved.value);
+  await page.click("#allowEcho .moved button");
+  const unmoved = await until(() => getList(ctx), (l) => l.channels.some((c) => c.handle === "@dustclips") && !l.allow.some((c) => c.name === "Dust"), 3000);
+  const after = await page.evaluate(() => ({ focus: document.activeElement?.id, status: [...document.querySelectorAll("#allowEcho p")].map((p) => p.textContent) }));
+  check("UX C1 + r2 S4: its Undo takes the channel out of the section and hides it again (block restored, @handle kept), focus back in the field, and a status line says it's hidden", unmoved.ok && after.focus === "addAllow" && JSON.stringify(after.status) === JSON.stringify([ctx.msg("cardHidden", "Dust")]), { channels: unmoved.value.channels, allow: unmoved.value.allow?.map((c) => c.name || c.handle), after });
+  await setList(ctx, withBlocked);
+  await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 0, 3000);
+  await page.fill("#addAllow", "Typing here");
+  const listed = await getList(ctx);
+  await setList(ctx, { ...listed, allow: listed.allow.map((e) => (e.handle === "@ShooFav" ? { ...e, name: "Fav Renamed" } : e)) });
+  await until(() => page.evaluate(() => [...document.querySelectorAll("#allow .row .name")].map((n) => n.textContent)), (n) => n.includes("Fav Renamed"), 3000);
+  const typedKept = await page.evaluate(() => ({ value: document.getElementById("addAllow").value, focus: document.activeElement?.id }));
+  const bareRows = await page.evaluate(() => [...document.querySelectorAll("#allow .row:not(.removed)")].map((r) => ({ name: r.querySelector(".name")?.textContent, link: r.querySelector(".name a")?.getAttribute("href") ?? null, metaLinks: r.querySelectorAll(".meta a").length })));
+  check("A1.5: a section row without a name shows its @handle or ID as a link, never the blocked list's 'No name yet… hide one of its videos' advice", bareRows.every((r) => r.name !== ctx.msg("listIdOnlyRow")) && bareRows.some((r) => r.name === "@shoolinked" && r.link === "https://www.youtube.com/@shoolinked" && r.metaLinks === 0) && bareRows.some((r) => r.name === "UCabcdefghijklmnopqrstuv"), bareRows);
+  check("A1.5: typed input in the add field survives a storage change (a YouTube tab learning a name)", typedKept.value === "Typing here" && typedKept.focus === "addAllow", typedKept);
+  await page.fill("#addAllow", "");
+  const before = (await getList(ctx)).allow;
+  await page.click('#allow .row[data-key="n:some name only"] button');
+  const gone = await until(() => page.evaluate(() => document.querySelector("#allow .removed")?.textContent || null), Boolean, 3000);
+  const l1 = await getList(ctx);
+  const rowBtn = await page.evaluate(() => document.querySelector("#allow .row:not(.removed) button")?.textContent);
+  check("A1-12: 'Let words hide it again' turns the row into 'Removed from the list: X · Undo', focus on Undo", rowBtn === ctx.msg("unallowChannel") && gone.value === ctx.msg("listRemoved", "Some Name Only") + ctx.msg("undo") && l1.allow.length === before.length - 1 && (await page.evaluate(() => document.activeElement?.closest("#allow .removed") !== null)), { gone: gone.value, rowBtn, left: l1.allow.length });
+  await page.click("#allow .removed button");
+  const l2 = await until(() => getList(ctx), (l) => JSON.stringify(l.allow) === JSON.stringify(before), 3000);
+  check("A1-12: Undo restores the row in its place", l2.ok, l2.value.allow?.map((e) => e.handle || e.id || e.name));
+  const pre4 = await getList(ctx);
+  await page.click('#allow .row[data-key="h:shoolinked"] button');
+  await until(() => page.evaluate(() => document.querySelector("#allow .removed")?.textContent || null), Boolean, 3000);
+  const gone4 = await getList(ctx);
+  await setList(ctx, { ...gone4, channels: [...gone4.channels, { handle: "@shoolinked", added: Date.now(), source: "card" }] });
+  const dropped = await until(() => page.evaluate(() => document.querySelectorAll("#allow .removed").length), (n) => n === 0, 3000);
+  check("code r2 #4: a section row removed with 'Let words hide it again', then hidden from another tab: the 'Removed · Undo' row goes (no dead Undo)", dropped.ok, dropped.value);
+  await setList(ctx, pre4);
+  await until(() => page.evaluate(() => document.querySelectorAll('#allow .row[data-key="h:shoolinked"]').length), (n) => n === 1, 3000);
+  await page.fill("#filter", "shoolinked");
+  const filteredAllow = await page.evaluate(() => document.querySelectorAll("#allow .row").length);
+  await page.fill("#filter", "");
+  check("the filter also narrows the section's rows", filteredAllow === 1, { filteredAllow });
+  const pre5 = await getList(ctx);
+  await page.click('#allow .row[data-key="h:shoolinked"] button');
+  await until(() => page.evaluate(() => document.querySelector("#allow .removed")?.textContent || null), Boolean, 3000);
+  await page.evaluate(() => {
+    const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+    window.__realSend = real;
+    chrome.runtime.sendMessage = (m) => (m?.type === "restoreAllow" ? Promise.resolve(null) : real(m));
+  });
+  await page.evaluate(() => (document.getElementById("result").textContent = ""));
+  await page.click("#allow .removed button");
+  const refused = await until(() => page.evaluate(() => ({ result: document.getElementById("result").textContent, row: Boolean(document.querySelector("#allow .removed button")) })), (v) => v.result, 3000);
+  check("hardening: when the background refuses an Undo on the list page, it says 'Not saved…' and the Undo row stays", refused.ok && refused.value.result === ctx.msg("cardNotSaved") && refused.value.row, refused.value);
+  await page.evaluate(() => (chrome.runtime.sendMessage = window.__realSend));
+  await page.click("#allow .removed button");
+  const back5 = await until(() => getList(ctx), (l) => JSON.stringify(l.allow) === JSON.stringify(pre5.allow), 3000);
+  check("…and the next Undo goes through", back5.ok, back5.value.allow?.map((c) => c.handle || c.id || c.name));
+  const hp = await ctx.context.newPage();
+  await hp.goto(`chrome-extension://${ctx.extId}/list.html#allowSection`);
+  await hp.waitForFunction(() => document.body.dataset.ready === "1");
+  const hashed = await hp.evaluate(() => ({ focus: document.activeElement?.id, top: Math.round(document.getElementById("allowHead").getBoundingClientRect().top), vh: innerHeight }));
+  check("UX r2 S3: list.html#allowSection opens with the section in view and its heading focused", hashed.focus === "allowHead" && hashed.top >= 0 && hashed.top < hashed.vh, hashed);
+  await hp.close();
+} else {
+  check("A1-20 [F]: flag off: no 'Words don't hide these channels' section on the list page", !(await page.$("#allowSection, #addAllow")));
 }
 
 await setList(ctx, null);

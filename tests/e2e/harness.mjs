@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stripTestHooks } from "../../scripts/ship.mjs";
+import { attachI18nProbe, i18nVerdict, readExtPage, PROBE_KEY } from "./ext-page-probe.mjs";
 
 export const ROOT = new URL("../..", import.meta.url).pathname;
 export const EXT = process.env.EXT || join(ROOT, "dist/chrome");
@@ -68,6 +69,7 @@ export async function launch({ name, extension = true, width = 1280, height = 90
     const stale = distStale(ext);
     if (stale.length) throw new Error(`dist/chrome is older than the sources (${stale.slice(0, 5).join(", ")}); run npm run build`);
   }
+  const probes = { startedAt: Date.now(), loadedAt: null, pages: [], blank: [], skipped: [] };
   const profile = join(OUT, `profile-${name}`);
   if (!keep) rmSync(profile, { recursive: true, force: true });
   rmSync(join(profile, "DevToolsActivePort"), { force: true });
@@ -104,6 +106,7 @@ export async function launch({ name, extension = true, width = 1280, height = 90
   };
   context.pages().forEach(watchPage);
   context.on("page", watchPage);
+  if (extension) attachI18nProbe(context, probes);
   context.on("request", (req) => {
     const url = req.url();
     if (url.startsWith("chrome-extension://") || url.startsWith("data:") || url.startsWith("blob:")) return;
@@ -113,11 +116,12 @@ export async function launch({ name, extension = true, width = 1280, height = 90
     } catch {}
     if (origin.startsWith("chrome-extension://")) extRequests.push({ from: origin.slice(0, 80), url: url.slice(0, 120) });
   });
-  const ctx = { context, errors, extRequests, port, name };
+  const ctx = { context, errors, extRequests, port, name, probes, profile, keep };
   if (!extension) return ctx;
   let [worker] = context.serviceWorkers();
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
   ctx.worker = worker;
+  probes.loadedAt = Date.now();
   ctx.extId = worker.url().split("/")[2];
   context.on("serviceworker", (w) => {
     if (w.url().includes(ctx.extId)) ctx.worker = w;
@@ -187,10 +191,22 @@ export async function searchCards(page) {
   });
 }
 
+export async function openExtensionPage(ctx, path, page = null) {
+  const p = page || (await ctx.context.newPage());
+  await p.goto(`chrome-extension://${ctx.extId}/${path}`, { waitUntil: "load" });
+  const raw = await p.evaluate(readExtPage, PROBE_KEY);
+  const now = Date.now();
+  const verdict = i18nVerdict({ ...raw, sinceLoadMs: ctx.probes.loadedAt ? now - ctx.probes.loadedAt : null, sinceLaunchMs: now - ctx.probes.startedAt });
+  if (verdict) throw new Error(verdict);
+  return p;
+}
+
 export async function finish(ctx, check) {
+  if (ctx.probes && ctx.extId) check("extension pages showed their chrome.i18n strings (key, h1, lang, runtime id, time since load recorded per page)", ctx.probes.blank.length === 0, ctx.probes.blank.length ? ctx.probes.blank.slice(0, 3) : { pages: ctx.probes.pages.length, skipped: ctx.probes.skipped.length });
   check("no extension errors", ctx.errors.length === 0, ctx.errors.slice(0, 5));
   check("no network requests from the extension", ctx.extRequests.length === 0, ctx.extRequests.slice(0, 5));
   await ctx.context.close().catch(() => {});
+  if (ctx.profile && !ctx.keep && !process.env.KEEP_PROFILES) rmSync(ctx.profile, { recursive: true, force: true });
 }
 
 class RawPage {

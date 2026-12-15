@@ -3,7 +3,7 @@
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/";
   const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = false;
-  const FEATURES = Object.freeze({ allow: false, marks: false, comments: false, commentButton: false, shortsSkip: true });
+  const FEATURES = Object.freeze({ allow: true, marks: false, comments: true, commentButton: true, shortsSkip: true });
   const CARD_SURFACES = ["search", "subs", "home", "sidebar"];
   const surfacesFor = (features) => [...CARD_SURFACES, ...(features?.shortsSkip ? ["shorts"] : []), ...(features?.comments ? ["comments"] : [])];
   const SURFACES = Object.freeze(surfacesFor(FEATURES));
@@ -56,7 +56,7 @@
   }
 
   const ENTRY_KEYS = ["handle", "id", "name", "added", "source"];
-  const LIST_KEYS = ["v", "channels", "words"];
+  const LIST_KEYS = ["v", "channels", "words", "allow"];
   const EXTRA_MAX = 1024;
   const ADDED_MAX = 8.64e15;
   const IMPORT_EXTRA_MAX = 256 * 1024;
@@ -89,11 +89,16 @@
     return extras(raw, ENTRY_KEYS, e, EXTRA_MAX);
   }
 
+  const cleanEntries = (v) => (Array.isArray(v) ? v.map(cleanEntry).filter(Boolean) : []);
+
+  function shaped(list, allow = list.allow || []) {
+    return extras(list, LIST_KEYS, { v: list.v, channels: list.channels, words: list.words, ...(allow.length ? { allow } : {}) });
+  }
+
   function readList(stored) {
     const s = stored && typeof stored === "object" ? stored : {};
-    const channels = Array.isArray(s.channels) ? s.channels.map(cleanEntry).filter(Boolean) : [];
     const words = Array.isArray(s.words) ? s.words.filter((w) => typeof w === "string" && norm(w)) : [];
-    return extras(s, LIST_KEYS, { v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels, words });
+    return shaped({ ...s, v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels: cleanEntries(s.channels), words }, cleanEntries(s.allow));
   }
 
   const NO_SPACE_SCRIPTS = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}";
@@ -149,12 +154,11 @@
     };
   }
 
-  function compile(stored) {
-    const list = readList(stored);
+  function slotIndex(entries) {
     const handles = new Map();
     const ids = new Map();
     const names = new Map();
-    for (const e of list.channels) {
+    for (const e of entries) {
       if (e.handle) handles.set(normHandle(e.handle), e);
       if (e.id) ids.set(e.id, e);
       if (e.name) {
@@ -163,7 +167,12 @@
         names.get(n).push(e);
       }
     }
-    return { list, handles, ids, names, words: compileWords(list.words), size: list.channels.length + list.words.length };
+    return { handles, ids, names };
+  }
+
+  function compile(stored, features = FEATURES) {
+    const list = readList(stored);
+    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(list.words), size: list.channels.length + list.words.length };
   }
 
   function comparable(entry, slot) {
@@ -188,11 +197,12 @@
     return null;
   }
 
-  function learnFrom(entry, slot, by) {
+  function learnFrom(entry, slot, by, { rehandle = false } = {}) {
     if (by !== "handle" && by !== "id") return null;
     const patch = {};
     if (slot.name && norm(slot.name) && !/^@\S+$/.test(slot.name.trim()) && norm(slot.name) !== norm(entry.name)) patch.name = slot.name.trim();
     if (slot.handle && !entry.handle) patch.handle = slot.handle;
+    else if (rehandle && by === "id" && slot.handle && normHandle(slot.handle) !== normHandle(entry.handle)) Object.assign(patch, { handle: slot.handle, was: entry.handle });
     if (slot.id && !entry.id) patch.id = slot.id;
     return Object.keys(patch).length ? patch : null;
   }
@@ -260,15 +270,19 @@
       if (r && !skip(r)) return found(r, i === 0 && firstSlot ? firstSlot : slot);
     }
     const word = card.title ? m.words(card.title) : null;
-    if (word) return { kind: "word", word };
-    return null;
+    if (!word) return null;
+    if (!m.allow) return { kind: "word", word };
+    const channels = cardChannels(card);
+    if (channels.some((c) => matchSlot(m.allow, c))) return null;
+    return { kind: "word", word, channel: channels[0] && !matchSlot(m, channels[0]) ? channels[0] : null };
   }
 
-  function findIndex(list, key) {
-    const exact = list.channels.findIndex((e) => entryKey(e) === key);
+  function findIn(entries, key) {
+    const exact = entries.findIndex((e) => entryKey(e) === key);
     if (exact >= 0 || typeof key !== "string" || !key.startsWith("i:")) return exact;
-    return list.channels.findIndex((e) => Boolean(e.id) && e.id === key.slice(2));
+    return entries.findIndex((e) => Boolean(e.id) && e.id === key.slice(2));
   }
+  const findIndex = (list, key) => findIn(list.channels, key);
 
   function keyIndex(keys) {
     const byHandle = new Map();
@@ -288,7 +302,8 @@
     if (!res?.key) return null;
     const mine = local?.list?.channels?.[local.index];
     const own = Boolean(res.prev && mine && SAME_FIELDS.every((k) => res.prev[k] === mine[k]) && (local.prev || Number(res.prev.added) >= sentAt));
-    return own ? { key: res.key, prev: local.prev, index: local.index } : { key: res.key, prev: res.prev, index: res.index };
+    const from = own ? local : res;
+    return { key: res.key, prev: from.prev, index: from.index, allowTaken: Array.isArray(res.allowTaken) ? res.allowTaken : [] };
   }
 
   function findDuplicate(channels, c) {
@@ -326,21 +341,98 @@
     return extras(e, ENTRY_KEYS, knownOf(e), EXTRA_MAX);
   }
 
-  function addChannel(stored, slot, source, now) {
+  function upsert(entries, c, slot) {
+    const out = [...entries];
+    const i = findDuplicate(out, c);
+    if (i >= 0) {
+      const prev = out[i];
+      out[i] = fillEntry(prev, c);
+      if (slot.name && norm(slot.name) && norm(slot.name) !== norm(prev.name)) out[i] = orderEntry({ ...out[i], name: slot.name.trim() });
+      return { entries: out, key: entryKey(out[i]), prev, index: i };
+    }
+    out.push(orderEntry(c));
+    return { entries: out, key: entryKey(out[out.length - 1]), prev: null, index: out.length - 1 };
+  }
+
+  function takeOut(entries, c) {
+    const taken = [];
+    const out = [];
+    entries.forEach((entry, index) => (findDuplicate([entry], c) === 0 ? taken.push({ entry, index }) : out.push(entry)));
+    return { entries: out, taken };
+  }
+
+  function putBackAll(entries, taken) {
+    let out = entries;
+    for (const t of Array.isArray(taken) ? [...taken].sort((a, b) => a?.index - b?.index) : []) if (t?.entry) out = putBack(out, t.entry, t.index);
+    return out;
+  }
+
+  function addChannel(stored, slot, source, now, features = FEATURES) {
     const list = readList(stored);
     const c = cleanEntry({ ...slot, added: now, source });
     if (!c) return { list, key: null, prev: null };
-    const channels = [...list.channels];
-    const i = findDuplicate(channels, c);
-    if (i >= 0) {
-      const prev = channels[i];
-      channels[i] = fillEntry(prev, c);
-      if (slot.name && norm(slot.name) && norm(slot.name) !== norm(prev.name)) channels[i] = orderEntry({ ...channels[i], name: slot.name.trim() });
-      return { list: { ...list, channels }, key: entryKey(channels[i]), prev, index: i };
+    const r = upsert(list.channels, c, slot);
+    const res = { list: { ...list, channels: r.entries }, key: r.key, prev: r.prev, index: r.index };
+    if (!features.allow || !list.allow) return res;
+    const out = takeOut(list.allow, c);
+    if (!out.taken.length) return res;
+    return { ...res, list: shaped(res.list, out.entries), allowTaken: out.taken };
+  }
+
+  function allowChannel(stored, slot, source, now) {
+    const list = readList(stored);
+    const typed = cleanEntry({ ...slot, added: now, source });
+    if (!typed) return { list, key: null, prev: null };
+    const blocked = takeOut(list.channels, typed);
+    const c = blocked.taken.length === 1 ? fillEntry(typed, blocked.taken[0].entry) : typed;
+    const r = upsert(list.allow || [], c, slot);
+    return { list: shaped({ ...list, channels: blocked.entries }, r.entries), key: r.key, prev: r.prev, index: r.index, blockTaken: blocked.taken };
+  }
+
+  function putBack(entries, entry, index) {
+    const clean = cleanEntry(entry);
+    if (!clean) return entries;
+    const out = entries.filter((e) => entryKey(e) !== entryKey(clean));
+    out.splice(Number.isInteger(index) && index >= 0 && index <= out.length ? index : out.length, 0, orderEntry(clean));
+    return out;
+  }
+
+  const readAs = (c) => (c?.handle ? "handle" : c?.id ? "link" : "name");
+
+  const blockedNow = (list, e) => findDuplicate(list.channels, e) >= 0;
+
+  function restoreAllow(stored, entry, index) {
+    const list = readList(stored);
+    const clean = cleanEntry(entry);
+    if (!clean || blockedNow(list, clean)) return list;
+    return shaped(list, putBack(list.allow || [], clean, index));
+  }
+
+  function restoreBlocks(list, taken) {
+    let out = { ...list, channels: putBackAll(list.channels, taken) };
+    for (const t of Array.isArray(taken) ? taken : []) {
+      const c = cleanEntry(t?.entry);
+      if (c && out.allow) out = shaped(out, takeOut(out.allow, c).entries);
     }
-    const entry = orderEntry(c);
-    channels.push(entry);
-    return { list: { ...list, channels }, key: entryKey(entry), prev: null, index: channels.length - 1 };
+    return out;
+  }
+
+  function unallow(stored, { key, prev = null, index, blockTaken = [] } = {}) {
+    const list = readList(stored);
+    const allow = [...(list.allow || [])];
+    const i = findIn(allow, key);
+    if (i < 0) return { list, removed: null, index: -1 };
+    const [removed] = allow.splice(i, 1);
+    const kept = prev ? putBack(allow, prev, index) : allow;
+    const out = shaped(list, kept);
+    return { list: blockTaken?.length ? restoreBlocks(out, blockTaken) : out, removed, index: i };
+  }
+
+  function undoBlock(stored, { key, prev = null, index, allowTaken = [] } = {}) {
+    const { list } = removeChannel(stored, key);
+    const back = prev ? restoreChannel(list, prev, index) : list;
+    const free = (Array.isArray(allowTaken) ? allowTaken : []).filter((t) => t?.entry && cleanEntry(t.entry) && !blockedNow(back, cleanEntry(t.entry)));
+    return free.length ? shaped(back, putBackAll(back.allow || [], free)) : back;
   }
 
   function removeChannel(stored, key) {
@@ -352,27 +444,29 @@
     return { list: { ...list, channels }, removed, index };
   }
 
-  function restoreChannel(stored, entry, index) {
+  function restoreChannelTaken(stored, entry, index) {
     const list = readList(stored);
     const clean = cleanEntry(entry);
-    if (!clean) return list;
-    const channels = list.channels.filter((e) => entryKey(e) !== entryKey(clean));
-    const at = Number.isInteger(index) && index >= 0 && index <= channels.length ? index : channels.length;
-    channels.splice(at, 0, orderEntry(clean));
-    return { ...list, channels };
+    if (!clean) return { list, taken: [] };
+    const out = { ...list, channels: putBack(list.channels, clean, index) };
+    if (!out.allow) return { list: out, taken: [] };
+    const t = takeOut(out.allow, clean);
+    return { list: shaped(out, t.entries), taken: t.taken };
   }
+  const restoreChannel = (stored, entry, index) => restoreChannelTaken(stored, entry, index).list;
 
-  function patchChannel(stored, key, patch) {
+  function patchChannel(stored, key, patch, field = "channels") {
     const list = readList(stored);
-    const i = findIndex(list, key);
+    const entries = field === "allow" ? list.allow || [] : list.channels;
+    const i = findIn(entries, key);
     if (i < 0 || !patch) return list;
-    const next = { ...list.channels[i] };
+    const next = { ...entries[i] };
     if (typeof patch.name === "string" && norm(patch.name)) next.name = patch.name.trim();
-    if (typeof patch.handle === "string" && !next.handle) next.handle = patch.handle;
+    if (typeof patch.handle === "string" && normHandle(patch.handle) && (!next.handle || rehandles(list, next, patch))) next.handle = patch.handle.trim();
     if (typeof patch.id === "string" && UC.test(patch.id) && !next.id) next.id = patch.id;
-    const channels = [...list.channels];
-    channels[i] = orderEntry(next);
-    return { ...list, channels };
+    const out = [...entries];
+    out[i] = orderEntry(next);
+    return field === "allow" ? shaped(list, out) : { ...list, channels: out };
   }
 
   const addWord = (stored, word) => restoreWord(stored, word);
@@ -424,8 +518,8 @@
     return samples(String(src)).some((part) => part.includes("\u0000") || (part.match(BINARY)?.length || 0) > part.length * 0.1);
   }
 
-  function parseImport(text) {
-    const out = { format: null, channels: [], words: [], skipped: { patterns: 0, other: 0, settings: [] } };
+  function parseImport(text, features = FEATURES) {
+    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
     const src = String(text ?? "").replace(/^﻿/, "");
     if (src.length > IMPORT_MAX_CHARS) {
       out.format = looksBinary(src) ? "unknown" : "too-big";
@@ -438,29 +532,33 @@
       parsed = true;
     } catch {}
     const object = Boolean(json && typeof json === "object" && !Array.isArray(json));
-    const pushChannel = (c, extra = {}) => {
+    const pushChannel = (c, extra = {}, into = out.channels) => {
       if (!c) return;
       if (c.skip) {
         out.skipped.other++;
         return;
       }
-      out.channels.push({ ...c, ...extra });
+      into.push({ ...c, ...extra });
     };
     if (object && json.format === EXPORT_FORMAT) {
       out.format = "shoo";
       let room = IMPORT_EXTRA_MAX;
-      for (const e of Array.isArray(json.channels) ? json.channels : []) {
-        const c = cleanEntry(e);
-        if (!c) continue;
-        const more = extras(c, ENTRY_KEYS);
-        const size = Object.keys(more).length ? JSON.stringify(more).length : 0;
-        if (size > room) {
-          out.channels.push(knownOf(c));
-          continue;
+      const entries = (v, into) => {
+        for (const e of Array.isArray(v) ? v : []) {
+          const c = cleanEntry(e);
+          if (!c) continue;
+          const more = extras(c, ENTRY_KEYS);
+          const size = Object.keys(more).length ? JSON.stringify(more).length : 0;
+          if (size > room) {
+            into.push(knownOf(c));
+            continue;
+          }
+          room -= size;
+          into.push(orderEntry(c));
         }
-        room -= size;
-        out.channels.push(orderEntry(c));
-      }
+      };
+      entries(json.channels, out.channels);
+      if (features.allow) entries(json.allow, out.allow);
       for (const w of Array.isArray(json.words) ? json.words : []) if (typeof w === "string" && norm(w)) out.words.push(w);
     } else if (object && json.filterData) {
       out.format = "blocktube";
@@ -506,7 +604,9 @@
       }
       out.skipped.patterns += keys(old ? json["2"] : json.blockedChannelsRegExp).length;
       out.skipped.other += keys(old ? json["3"] : json.blockedComments).length;
-      out.skipped.other += keys(old ? json["4"] : json.excludedChannels).length;
+      const excluded = keys(old ? json["4"] : json.excludedChannels);
+      if (features.allow) for (const c of excluded) pushChannel(channelFromText(c), {}, out.allow);
+      else out.skipped.other += excluded.length;
     } else if ((parsed && json && typeof json === "object") || JSON_START.test(src) || looksBinary(src)) {
       out.format = "unknown";
     } else {
@@ -518,18 +618,15 @@
         if (out.channels.length > IMPORT_MAX_ENTRIES) break;
       }
     }
-    if (out.channels.length + out.words.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], skipped: { patterns: 0, other: 0, settings: [] } };
+    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] } };
     return out;
   }
 
-  function mergeImport(stored, parsed, now) {
-    const list = readList(stored);
-    const channels = [...list.channels];
-    const known = channels.length;
+  function entryIndex(entries) {
     const byHandle = new Map();
     const byId = new Map();
     const byName = new Map();
-    const index = (e, i) => {
+    const add = (e, i) => {
       if (e.handle && !byHandle.has(normHandle(e.handle))) byHandle.set(normHandle(e.handle), i);
       if (e.id && !byId.has(e.id)) byId.set(e.id, i);
       if (e.name) {
@@ -539,7 +636,7 @@
         else if (!at.includes(i)) at.push(i);
       }
     };
-    channels.forEach(index);
+    entries.forEach(add);
     const find = (c) => {
       if (c.handle) {
         const i = byHandle.get(normHandle(c.handle));
@@ -550,72 +647,105 @@
         if (i !== undefined) return i;
       }
       let best = -1;
-      if (c.name) for (const i of byName.get(norm(c.name)) || []) if ((best < 0 || i < best) && (!hasLink(channels[i]) || !hasLink(c))) best = i;
+      if (c.name) for (const i of byName.get(norm(c.name)) || []) if ((best < 0 || i < best) && (!hasLink(entries[i]) || !hasLink(c))) best = i;
       return best;
     };
-    const added = { channels: 0, words: 0 };
-    const addedAt = [];
-    const filled = new Map();
+    return { add, find };
+  }
+
+  function mergeImport(stored, parsed, now, features = FEATURES) {
+    const list = readList(stored);
+    const lists = { channels: [...list.channels], allow: [...(list.allow || [])] };
+    const index = { channels: entryIndex(lists.channels), allow: entryIndex(lists.allow) };
+    const other = { channels: "allow", allow: "channels" };
+    const added = { channels: 0, words: 0, allow: 0 };
+    const undo = { channels: [], words: [], filled: [], allow: [], allowFilled: [] };
     let idOnly = 0;
-    for (const raw of parsed.channels || []) {
-      const c = cleanEntry({ added: now, source: "import", ...raw });
-      if (!c) continue;
-      const i = find(c);
-      if (i >= 0) {
-        const next = fillEntry(channels[i], c);
-        if (JSON.stringify(next) !== JSON.stringify(channels[i])) {
-          if (i < known && !filled.has(i)) filled.set(i, channels[i]);
-          channels[i] = next;
-          index(next, i);
+    let nameOnly = 0;
+    const conflicts = { hidden: { names: [], count: 0 }, allowed: { names: [], count: 0 } };
+    const conflict = (into, c) => {
+      into.count++;
+      if (into.names.length < 3) into.names.push(c.name || c.handle || c.id);
+    };
+    for (const kind of ["allow", "channels"]) {
+      const entries = lists[kind];
+      const known = entries.length;
+      const filled = new Map();
+      const addedAt = [];
+      for (const raw of parsed[kind] || []) {
+        const c = cleanEntry({ added: now, source: "import", ...raw });
+        if (!c) continue;
+        const i = index[kind].find(c);
+        if (i >= 0) {
+          const next = fillEntry(entries[i], c);
+          if (JSON.stringify(next) !== JSON.stringify(entries[i])) {
+            if (i < known && !filled.has(i)) filled.set(i, entries[i]);
+            entries[i] = next;
+            index[kind].add(next, i);
+          }
+          continue;
         }
-        continue;
+        if (features.allow && index[other[kind]].find(c) >= 0) {
+          conflict(kind === "allow" ? conflicts.hidden : conflicts.allowed, c);
+          continue;
+        }
+        const entry = orderEntry(c);
+        entries.push(entry);
+        index[kind].add(entry, entries.length - 1);
+        addedAt.push(entries.length - 1);
+        added[kind]++;
+        if (kind === "channels" && !c.handle && !c.id) nameOnly++;
+        if (kind === "channels" && c.id && !c.handle && !c.name) idOnly++;
       }
-      const entry = orderEntry(c);
-      channels.push(entry);
-      index(entry, channels.length - 1);
-      addedAt.push(channels.length - 1);
-      added.channels++;
-      if (c.id && !c.handle && !c.name) idOnly++;
+      undo[kind] = addedAt.map((i) => entryKey(entries[i]));
+      undo[kind === "channels" ? "filled" : "allowFilled"] = [...filled].map(([i, before]) => ({ key: entryKey(entries[i]), before }));
     }
     const words = [...list.words];
     const seen = new Set(words.map(norm));
-    const addedWords = [];
     for (const w of parsed.words || []) {
       const t = String(w).trim();
       const n = norm(t);
       if (!n || seen.has(n)) continue;
       seen.add(n);
       words.push(t);
-      addedWords.push(t);
+      undo.words.push(t);
       added.words++;
     }
-    const undo = { channels: addedAt.map((i) => entryKey(channels[i])), words: addedWords, filled: [...filled].map(([i, before]) => ({ key: entryKey(channels[i]), before })) };
-    return { list: { ...list, channels, words }, added, idOnly, undo };
+    return { list: shaped({ ...list, channels: lists.channels, words }, lists.allow), added, idOnly, nameOnly, conflicts, undo };
+  }
+
+  function undoEntries(entries, added, filled) {
+    const drop = keyIndex(Array.isArray(added) ? added : []);
+    const restore = new Map((Array.isArray(filled) ? filled : []).map((f) => [f?.key, cleanEntry(f?.before)]).filter(([k, e]) => typeof k === "string" && e));
+    const restoreKey = keyIndex([...restore.keys()]);
+    const out = [];
+    for (const e of entries) {
+      if (drop(e)) continue;
+      const key = restoreKey(e);
+      out.push(key ? orderEntry(restore.get(key)) : e);
+    }
+    return out;
   }
 
   function undoImport(stored, undo) {
     const list = readList(stored);
-    const drop = keyIndex(Array.isArray(undo?.channels) ? undo.channels : []);
-    const restore = new Map((Array.isArray(undo?.filled) ? undo.filled : []).map((f) => [f?.key, cleanEntry(f?.before)]).filter(([k, e]) => typeof k === "string" && e));
-    const restoreKey = keyIndex([...restore.keys()]);
     const dropWords = new Set((Array.isArray(undo?.words) ? undo.words : []).map(norm));
-    const channels = [];
-    for (const e of list.channels) {
-      if (drop(e)) continue;
-      const key = restoreKey(e);
-      channels.push(key ? orderEntry(restore.get(key)) : e);
-    }
-    return { ...list, channels, words: list.words.filter((w) => !dropWords.has(norm(w))) };
+    const channels = undoEntries(list.channels, undo?.channels, undo?.filled);
+    return shaped({ ...list, channels, words: list.words.filter((w) => !dropWords.has(norm(w))) }, undoEntries(list.allow || [], undo?.allow, undo?.allowFilled));
   }
 
   const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"];
   const count = (v) => (Array.isArray(v) ? v.length : 0);
   const listSize = (list) => count(list?.channels) + count(list?.words) + count(list?.allow);
-  const shrinks = (op, before, next) => !SHRINK_OPS.includes(op) && listSize(next) < listSize(before);
+  function shrinks(op, before, next, moved = null) {
+    if (SHRINK_OPS.includes(op)) return false;
+    const room = (field) => (moved && moved.from === field && Number.isInteger(moved.count) && moved.count > 0 ? moved.count : 0);
+    return ["channels", "words", "allow"].some((field) => count(next?.[field]) < count(before?.[field]) - (field === "words" ? 0 : room(field)));
+  }
 
   function exportList(stored) {
     const list = readList(stored);
-    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words };
+    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words, ...(list.allow ? { allow: list.allow } : {}) };
   }
 
   function healthStep(pending, fresh, missing) {
@@ -826,42 +956,61 @@
   const AVATAR_MIN = 24;
   const AVATAR_MAX = 48;
   const AVATAR_RISE = 4;
-  function avatarBeside(m, row, { rtl = false, head = null } = {}) {
+  const STACK_WIDE = 1.6;
+  function avatarBeside(m, row, { rtl = false, head = null, stack = false } = {}) {
     const w = m.right - m.left;
     const h = m.bottom - m.top;
-    if (w < AVATAR_MIN || w > AVATAR_MAX || Math.abs(w - h) > 2) return false;
+    if (stack ? h < AVATAR_MIN || h > AVATAR_MAX || w < AVATAR_MIN || w > h * STACK_WIDE : w < AVATAR_MIN || w > AVATAR_MAX || Math.abs(w - h) > 2) return false;
     if (Number.isFinite(head) && m.top < head - AVATAR_RISE) return false;
     return rtl ? m.left >= row.right : m.right <= row.left;
   }
-  function pinSpot({ rtl = false, box, row, end, avatar = null, foot = null, next = null, buttons = [], below = 0 }) {
-    const clear = (s) => buttons.every((b) => rectGap(s, b) >= PIN_CLEAR);
+  const WRAP_SLACK = 2;
+  function wraps(outer, inner) {
+    return outer.left >= inner.left - WRAP_SLACK && outer.top >= inner.top - WRAP_SLACK && outer.right <= inner.right + WRAP_SLACK && outer.bottom <= inner.bottom + WRAP_SLACK;
+  }
+  const PIN_REMINDER = 12;
+  const EDGE = 0.5;
+  function pinSpot({ rtl = false, box, row, end, avatar = null, foot = null, next = null, buttons = [], below = 0, footLast = false }) {
+    const clear = (s, reminders = false) => buttons.every((b) => rectGap(s, b) >= (reminders && b.top >= row.bottom - EDGE && (rtl ? b.right <= row.right + EDGE : b.left >= row.left - EDGE) ? PIN_REMINDER : PIN_CLEAR));
     const out = (s) => (rtl ? { kind: "pin", right: Math.round(box.right - s.right), top: Math.round(s.top - box.top) } : { kind: "pin", left: Math.round(s.left - box.left), top: Math.round(s.top - box.top) });
+    const gap = Number.isFinite(below) ? below : 0;
     if (avatar) {
       const left = Math.round(avatar.left + (avatar.right - avatar.left - PIN_SIZE) / 2);
       const top = Math.round(avatar.bottom + PIN_UNDER);
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-      const spill = Math.max(PIN_SPILL, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
-      if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s)) return out(s);
+      const spill = Math.max(PIN_SPILL, gap - PIN_ROW_CLEAR);
+      if (s.left >= box.left && s.right <= box.right && s.bottom <= box.bottom + spill && clear(s, true)) return out(s);
     }
-    if (foot) {
-      const spill = Math.max(0, (Number.isFinite(below) ? below : 0) - PIN_ROW_CLEAR);
-      const top = Math.round(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
+    const underText = () => {
+      if (!foot) return null;
+      const spill = Math.max(0, gap - PIN_ROW_CLEAR);
+      const top = Math.floor(Math.min(foot.bottom + PIN_AFTER, box.bottom + spill - PIN_SIZE));
       const left = Math.round(rtl ? foot.right - PIN_SIZE : foot.left);
       const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-      if (top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s)) return { ...out(s), foot: true };
+      return top >= foot.bottom - 1 && s.left >= box.left && s.right <= box.right && clear(s) ? { ...out(s), foot: true } : null;
+    };
+    const afterName = () => {
+      const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
+      const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
+      const s = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
+      const roomy = !next || (rtl ? s.left - PIN_AFTER >= next.right : s.right + PIN_AFTER <= next.left);
+      return s.left >= box.left && s.right <= box.right && roomy && clear(s) ? out(s) : null;
+    };
+    for (const spot of footLast ? [afterName, underText] : [underText, afterName]) {
+      const s = spot();
+      if (s) return s;
     }
-    const top = Math.round((row.top + row.bottom) / 2 - PIN_SIZE / 2);
-    const left = rtl ? Math.max(end.left, row.left) - PIN_AFTER - PIN_SIZE : Math.min(end.right, row.right) + PIN_AFTER;
-    const spot = { left, right: left + PIN_SIZE, top, bottom: top + PIN_SIZE };
-    const roomy = !next || (rtl ? spot.left - PIN_AFTER >= next.right : spot.right + PIN_AFTER <= next.left);
-    if (spot.left >= box.left && spot.right <= box.right && roomy && clear(spot)) return out(spot);
     return { kind: "none" };
   }
 
   function channelOfPage(pathname, { docPath = "", metaId = "", headerHandle = "" } = {}) {
     const fromPath = channelOfPath(pathname);
-    if (fromPath?.id) return fromPath;
     const root = channelRoot(pathname);
+    if (fromPath?.id) {
+      const own = String(headerHandle).trim();
+      const full = root === channelRoot(docPath) && String(metaId) === fromPath.id && /^@\S+$/.test(own);
+      return full ? { ...fromPath, ...parseChannelHref(`/${own}`) } : fromPath;
+    }
     const id = root && root === channelRoot(docPath) && UC.test(String(metaId)) ? String(metaId) : null;
     if (!fromPath && !id) {
       const own = String(headerHandle).trim();
@@ -892,6 +1041,34 @@
       brand = named[0] ? `${named[0].brand} ${named[0].version}` : (ua.match(/(Edg|OPR|YaBrowser|Chrome)\/[\d]+/)?.[0] ?? "");
     } catch {}
     return `${brand} / ${lang}`;
+  }
+
+  function rehandles(list, entry, patch) {
+    if (typeof patch.was !== "string" || !entry.id || normHandle(patch.was) !== normHandle(entry.handle)) return false;
+    const h = normHandle(patch.handle);
+    return !list.channels.some((e) => e !== entry && e.handle && normHandle(e.handle) === h);
+  }
+
+  function linkPatch(entry, slot) {
+    if (!entry || hasLink(entry) || !slot?.handle || !normHandle(slot.handle)) return null;
+    return { handle: slot.handle, ...(slot.id && UC.test(slot.id) ? { id: slot.id } : {}) };
+  }
+
+  function commentFits({ btn, row, box = null, menu = null, text = null }) {
+    if (!btn || !row || !(btn.right > btn.left)) return false;
+    const mid = (btn.top + btn.bottom) / 2;
+    if (mid < row.top || mid > row.bottom) return false;
+    if (box && (btn.left < box.left || btn.right > box.right)) return false;
+    if (menu && menu.right > menu.left && rectGap(btn, menu) < PIN_CLEAR) return false;
+    if (text && text.right > text.left && btn.left < text.right && btn.right > text.left && btn.top < text.bottom && btn.bottom > text.top) return false;
+    return true;
+  }
+
+  function commentVerdict(m, author) {
+    if (!author || (!author.handle && !author.id)) return null;
+    const r = matchSlot(m, { handle: author.handle, id: author.id });
+    if (!r || (m.allow && matchSlot(m.allow, { handle: author.handle, id: author.id }))) return null;
+    return { kind: "comment", entry: r.entry, by: r.by, slot: { ...(author.handle ? { handle: author.handle } : {}), ...(author.id ? { id: author.id } : {}) } };
   }
 
   const api = {
@@ -932,8 +1109,14 @@
     cardChannels,
     cardVerdict,
     addChannel,
+    allowChannel,
+    readAs,
+    unallow,
+    restoreAllow,
+    undoBlock,
     removeChannel,
     restoreChannel,
+    restoreChannelTaken,
     settleBlock,
     patchChannel,
     addWord,
@@ -962,9 +1145,13 @@
     pinSpot,
     menuSlot,
     avatarBeside,
+    wraps,
     translator,
     localizeDocument,
     browserLabel,
+    commentVerdict,
+    commentFits,
+    linkPatch,
   };
 
   root.ShooLib = api;

@@ -43,7 +43,7 @@ test("Channel Blocker 1.0 .save: display names, a typed @handle read as a handle
   assert.deepEqual(p.channels.map(strip), [{ name: "Slop Farm TV" }, { name: "AI Cats Daily" }, { handle: "@HandleSomeoneTyped" }]);
   assert.deepEqual(p.words, ["reaction"]);
   assert.equal(p.skipped.patterns, 2, "^\\d+ hours? and the channel pattern AI .*Stories");
-  assert.equal(p.skipped.other, 2, "one excluded channel, one comment filter");
+  assert.equal(p.skipped.other, L.FEATURES.allow ? 1 : 2, L.FEATURES.allow ? "one comment filter; the excluded channel goes to 'Words don't hide' (test/allow.test.js)" : "one excluded channel, one comment filter");
 });
 
 test("Channel Blocker old numeric-key format", () => {
@@ -52,7 +52,7 @@ test("Channel Blocker old numeric-key format", () => {
   assert.deepEqual(p.channels.map((c) => c.name), ["Slop Farm TV", "Old Name Only"]);
   assert.deepEqual(p.words, ["reaction", "Minecraft"]);
   assert.equal(p.skipped.patterns, 1);
-  assert.equal(p.skipped.other, 1);
+  assert.equal(p.skipped.other, L.FEATURES.allow ? 0 : 1, "key 4 (exceptions) goes to 'Words don't hide' with the allow flag on");
 });
 
 test("plain lines: @handle, UC id, channel URLs, names; # lines and blanks ignored", () => {
@@ -80,14 +80,14 @@ test("merge always adds, dedupes by handle, then id, then name, and counts what 
   const frozen = JSON.stringify(list);
   const r = L.mergeImport(list, L.parseImport(fs.readFileSync(path.join(__dirname, "samples", "blocktube_backup.json"), "utf8")), 100);
   assert.equal(JSON.stringify(list), frozen, "input list untouched, so Undo can put it back as it was");
-  assert.deepEqual(r.added, { channels: 3, words: 1 });
+  assert.deepEqual(r.added, { channels: 3, words: 1, allow: 0 });
   assert.equal(r.idOnly, 1);
   const cats = r.list.channels.filter((c) => c.name === "AI Cats Daily");
   assert.equal(cats.length, 1, "BlockTube's AI Cats Daily (id + name) merged into the name-only entry");
   assert.equal(cats[0].id, "UC0123456789abcdefghijkl");
   assert.deepEqual(r.list.words, ["Reaction", "10 hours"]);
   const again = L.mergeImport(r.list, L.parseImport(fs.readFileSync(path.join(__dirname, "samples", "blocktube_backup.json"), "utf8")), 200);
-  assert.deepEqual(again.added, { channels: 0, words: 0 });
+  assert.deepEqual(again.added, { channels: 0, words: 0, allow: 0 });
   assert.deepEqual(again.list, r.list);
   const h = L.mergeImport({ v: 1, channels: [{ handle: "@slopfarmtv", added: 1, source: "card" }], words: [] }, L.parseImport("@SlopFarmTV"), 5);
   assert.equal(h.added.channels, 0, "handles compare case-insensitively");

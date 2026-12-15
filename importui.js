@@ -62,12 +62,34 @@
         return;
       }
       const lines = [el("p", {}, res.found ? t("importResult", n(res.added.channels), n(res.added.words)) : t("importNothingToAdd"))];
+      const allowed = res.added?.allow || 0;
+      if (allowed) {
+        const said = String(res.format).startsWith("channelblocker") ? t("importAllowedChannelBlocker", n(allowed)) : t("importAllowed", n(allowed));
+        const section = document.getElementById("allowSection");
+        lines.push(el("p", {}, section ? el("a", { href: "#allowSection", class: "to-allow", onclick: (e) => {
+          e.preventDefault();
+          section.scrollIntoView({ block: "start" });
+          document.getElementById("allowHead")?.focus({ preventScroll: true });
+        } }, said) : el("a", { href: "list.html#allowSection", class: "to-allow", target: "_blank", rel: "noopener" }, said)));
+      }
+      const names = (c) => (c.count > c.names.length ? t("importConflictsMore", c.names.join(", "), n(c.count - c.names.length)) : c.names.join(", "));
+      if (res.conflicts?.hidden?.count) lines.push(el("p", { class: "muted" }, t("importConflictsHidden", names(res.conflicts.hidden))));
+      if (res.conflicts?.allowed?.count) lines.push(el("p", { class: "muted" }, t("importConflictsAllowed", names(res.conflicts.allowed))));
       const settings = (res.skipped.settings || []).map((s) => SETTINGS[s]?.()).filter(Boolean);
       if (settings.length) lines.push(el("p", { class: "muted" }, t("importSkippedSettings", settings.join(", "))));
       if (res.skipped.patterns) lines.push(el("p", { class: "muted" }, t("importSkippedPatterns", n(res.skipped.patterns))));
       if (res.skipped.other) lines.push(el("p", { class: "muted" }, t("importSkippedOther", n(res.skipped.other))));
-      if (res.idOnly) lines.push(el("p", { class: "muted" }, t("importIdOnly", n(res.idOnly))));
-      if (res.added.channels || res.added.words) {
+      const F = globalThis.ShooLib.FEATURES;
+      if (res.one === "handle") lines.push(el("p", { class: "muted" }, t("addedAsHandle")));
+      else if (res.one === "link") lines.push(el("p", { class: "muted" }, t("addedAsLink")));
+      else if (res.one === "name") {
+        const why = F.shortsSkip && F.comments ? t("addedAsNameShortsComments") : F.shortsSkip ? t("addedAsNameShorts") : F.comments ? t("addedAsNameComments") : "";
+        lines.push(el("p", { class: "muted" }, why ? `${t("addedAsName")} ${why}` : t("addedAsName")));
+      } else {
+        if (res.nameOnly) lines.push(el("p", { class: "muted" }, F.shortsSkip && F.comments ? t("importNoLinkShortsComments", n(res.nameOnly)) : F.shortsSkip ? t("importNoLinkShorts", n(res.nameOnly)) : F.comments ? t("importNoLinkComments", n(res.nameOnly)) : t("importNoLink", n(res.nameOnly))));
+        if (res.idOnly) lines.push(el("p", { class: "muted" }, t("importIdOnly", n(res.idOnly))));
+      }
+      if (res.added.channels || res.added.words || allowed) {
         lines.push(
           el("button", { type: "button", class: "link import-undo", onclick: async () => {
             await chrome.runtime.sendMessage({ type: "undoImport", undo: res.undo, hadList: res.hadList }).catch(() => null);

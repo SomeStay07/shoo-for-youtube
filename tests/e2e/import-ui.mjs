@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, OUT } from "./harness.mjs";
+import { createRequire } from "node:module";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, OUT, EXT, ROOT } from "./harness.mjs";
 
 const { check } = reporter("import-ui");
 const ctx = await launch({ name: "import-ui", colorScheme: "light" });
@@ -87,6 +88,68 @@ const txt = join(OUT, "import-ui-big.txt");
 writeFileSync(txt, Buffer.alloc(21_000_000, 0x61));
 const r7 = await file(txt);
 check("a text file over the size cap still says 'too long'", r7[0] === ctx.msg("importTooBig") && JSON.stringify(await getList(ctx)) === base, r7);
+const FEATURES = createRequire(import.meta.url)(join(process.env.EXT || EXT, "lib.js")).FEATURES;
+const cbSample = join(ROOT, "test/samples/ChannelBlocker-2026-11-15.save");
+await setList(ctx, SEED);
+const cb = await file(cbSample);
+const cbList = await getList(ctx);
+if (FEATURES.allow) {
+  check("A1-06: the Channel Blocker sample reports one exception added to 'Words don't hide these channels', no conflict line, skipped 1", cb.includes(ctx.msg("importAllowedChannelBlocker", "1")) && !cb.some((l) => l.startsWith(ctx.msg("importConflictsHidden", "").replace(/:\s*$/, "")) || l.startsWith(ctx.msg("importConflictsAllowed", "").replace(/:\s*$/, ""))) && cb.includes(ctx.msg("importSkippedOther", "1")) && cbList.allow?.length === 1 && cbList.allow[0].name === "Good Channel", { cb, allow: cbList.allow });
+  await lp.click("#result .import-undo");
+  await until(() => getList(ctx), (l) => JSON.stringify(l) === base, 3000);
+  await setList(ctx, { ...SEED, channels: [...SEED.channels, { name: "Good Channel", added: 6, source: "card" }] });
+  const cb2 = await file(cbSample);
+  const l2 = await getList(ctx);
+  check("A1-06 / UX W3: when the exception is already a hidden channel: the conflict line names it, nothing moved", cb2.includes(ctx.msg("importConflictsHidden", "Good Channel")) && !l2.allow && l2.channels.some((c) => c.name === "Good Channel"), { cb2, allow: l2.allow });
+  await lp.click("#result .import-undo");
+  await until(() => getList(ctx), (l) => !(l.channels || []).some((c) => c.name === "Slop Farm TV"), 3000);
+  await setList(ctx, SEED);
+  const inFile = join(OUT, "import-ui-cb-both.save");
+  writeFileSync(inFile, JSON.stringify({ version: "1.0", blockedChannels: ["Both A", "Both B", "Both C", "Both D", "Only Hidden"], excludedChannels: ["Both A", "Both B", "Both C", "Both D"], blockedVideoTitles: {}, blockedChannelsRegExp: {}, blockedComments: {} }));
+  const both = await file(inFile);
+  const lb = await getList(ctx);
+  check("UX W3: a channel in both lists of one Channel Blocker file goes to 'Words don't hide' (its exception wins); the line names 3 and counts the rest", both.includes(ctx.msg("importConflictsAllowed", ctx.msg("importConflictsMore", "Both A, Both B, Both C", "1"))) && lb.allow?.length === 4 && lb.channels.some((c) => c.name === "Only Hidden") && !lb.channels.some((c) => c.name?.startsWith("Both")), { both, allow: lb.allow?.map((c) => c.name) });
+  const link = await lp.$("#result a.to-allow");
+  if (link) await link.click();
+  const focused = await until(() => lp.evaluate(() => ({ id: document.activeElement?.id, top: Math.round(document.getElementById("allowHead").getBoundingClientRect().top), vh: innerHeight })), (v) => v.id === "allowHead", 2000);
+  check("UX W5: the 'added to Words don't hide' line links to the section: a click brings its heading into view and focuses it", Boolean(link) && focused.ok && focused.value.top >= 0 && focused.value.top < focused.value.vh - 100, focused.value);
+  await undoAll();
+  await setList(ctx, SEED);
+  const shooFile = join(OUT, "import-ui-shoo-allow.json");
+  writeFileSync(shooFile, JSON.stringify({ format: "shoo-list", version: 1, channels: [], words: [], allow: [{ handle: "@shooallowimport" }] }));
+  const sh = await file(shooFile);
+  check("A1-06: Shoo's own export: 'Added to \"Words don't hide these channels\": 1', and Undo import is offered", sh.includes(ctx.msg("importAllowed", "1")) && Boolean(await lp.$("#result .import-undo")), sh);
+  await lp.click("#result .import-undo");
+  const un = await until(() => getList(ctx), (l) => JSON.stringify(l) === base, 3000);
+  check("A1-17 [F]: Undo import takes the section entry away again", un.ok, un.value);
+} else {
+  check("flag off: the Channel Blocker exception stays counted in 'Other entries skipped' (2), no section line", cb.includes(ctx.msg("importSkippedOther", "2")) && !cbList.allow, cb);
+}
+async function undoAll() {
+  if (await lp.$("#result .import-undo")) await lp.click("#result .import-undo");
+  await until(() => getList(ctx), (l) => JSON.stringify(l) === base, 3000);
+}
+const noLinkKey = FEATURES.shortsSkip && FEATURES.comments ? "importNoLinkShortsComments" : FEATURES.shortsSkip ? "importNoLinkShorts" : FEATURES.comments ? "importNoLinkComments" : "importNoLink";
+await setList(ctx, SEED);
+const btLines = await file(join(ROOT, "test/samples/blocktube_backup.json"));
+check(`BlockTube sample: one line per channel: '${noLinkKey}' counts the 1 name-only channel, 'importIdOnly' the 1 bare UC ID; the two UC ids with a name are on neither`, btLines.includes(ctx.msg(noLinkKey, "1")) && btLines.includes(ctx.msg("importIdOnly", "1")), btLines);
+await undoAll();
+if (FEATURES.allow) {
+  const cbOnly = join(OUT, "import-ui-cb-exceptions-only.save");
+  writeFileSync(cbOnly, JSON.stringify({ version: "1.0", blockedChannels: [], excludedChannels: ["Dust", "somecreator"], blockedVideoTitles: {}, blockedChannelsRegExp: {}, blockedComments: {} }));
+  const ex = await file(cbOnly);
+  check("Channel Blocker file with only exceptions: they go to the section, and neither the by-name nor the by-ID line shows", ex.includes(ctx.msg("importAllowedChannelBlocker", "2")) && !ex.some((l) => l === ctx.msg(noLinkKey, "2") || l === ctx.msg("importIdOnly", "2")) && ex.length === 2, ex);
+  await undoAll();
+}
+const why = FEATURES.shortsSkip && FEATURES.comments ? "addedAsNameShortsComments" : FEATURES.shortsSkip ? "addedAsNameShorts" : FEATURES.comments ? "addedAsNameComments" : null;
+for (const [text, want] of [["Solo Name Channel", why ? `${ctx.msg("addedAsName")} ${ctx.msg(why)}` : ctx.msg("addedAsName")], ["https://www.youtube.com/@solohandle", ctx.msg("addedAsHandle")], ["https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", ctx.msg("addedAsLink")]]) {
+  const got = await pasteAdd(text);
+  check(`L1-07 'Paste a list' with one channel (${text}): the echo line says how it was read, no count line`, got[0] === ctx.msg("importResult", "1", "0") && got[1] === want && !got.some((l) => l.startsWith(ctx.msg(noLinkKey, "").split(":")[0])), got);
+  await undoAll();
+}
+const two = await pasteAdd("Solo Name One\nSolo Name Two");
+check(`'Paste a list' with several names: the count line '${noLinkKey}' instead of an echo per entry`, two.includes(ctx.msg(noLinkKey, "2")) && !two.includes(ctx.msg("addedAsName")), two);
+await undoAll();
 await setList(ctx, null);
 await finish(ctx, check);
 
