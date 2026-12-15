@@ -13,7 +13,7 @@ const localeDirs = (dir) =>
 const locales = localeDirs(path.join(root, "_locales"));
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const messages = Object.fromEntries(locales.map((loc) => [loc, JSON.parse(read(`_locales/${loc}/messages.json`))]));
-const SCRIPTS = ["content.js", "popup.js", "welcome.js", "list.js", "background.js", "importui.js"];
+const SCRIPTS = ["content.js", "shorts.js", "popup.js", "welcome.js", "list.js", "background.js", "importui.js"];
 const PAGES = ["popup.html", "welcome.html", "list.html"];
 
 function usedKeys() {

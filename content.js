@@ -1723,6 +1723,7 @@
     const r = L.healthStep(pending, fresh, missing);
     pending = r.state;
     if (!r.report) return;
+    if (page === "shorts" && L.FEATURES.shortsSkip) return;
     const sig = `${page}:${r.report.join(",")}`;
     if (sig === lastSent) return;
     lastSent = sig;

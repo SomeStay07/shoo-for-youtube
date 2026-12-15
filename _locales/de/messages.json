@@ -143,6 +143,31 @@
   "surfaceSidebar": {
     "message": "neben dem Player"
   },
+  "surfaceShorts": {
+    "message": "im Shorts-Feed"
+  },
+  "surfaceComments": {
+    "message": "in Kommentaren unter Videos"
+  },
+  "shortSkippedFirst": {
+    "message": "Shoo hat ein Short-Video von $CHANNEL$ auf deiner Liste übersprungen. Zum Ansehen nach oben scrollen.",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortSkippedShort": {
+    "message": "Shoo hat $CHANNEL$ übersprungen",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortsStopped": {
+    "message": "Shoo hört nach 3 Short-Videos in Folge von Kanälen auf deiner Liste auf zu überspringen. Es macht weiter ab einem Short-Video von einem Kanal außerhalb deiner Liste oder wenn du Shorts neu öffnest."
+  },
   "report": {
     "message": "Problem melden"
   },

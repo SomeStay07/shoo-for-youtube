@@ -40,10 +40,12 @@
       ],
       "js": [
         "lib.js",
-        "content.js"
+        "content.js",
+        "shorts.js"
       ],
       "css": [
-        "block.css"
+        "block.css",
+        "shorts.css"
       ],
       "run_at": "document_start"
     }

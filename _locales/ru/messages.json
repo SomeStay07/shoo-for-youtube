@@ -143,6 +143,31 @@
   "surfaceSidebar": {
     "message": "рядом с плеером"
   },
+  "surfaceShorts": {
+    "message": "в ленте Shorts"
+  },
+  "surfaceComments": {
+    "message": "в комментариях под видео"
+  },
+  "shortSkippedFirst": {
+    "message": "Shoo пропустил Short канала $CHANNEL$ из вашего списка. Прокрутите вверх, чтобы посмотреть.",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortSkippedShort": {
+    "message": "Shoo пропустил Short $CHANNEL$",
+    "placeholders": {
+      "channel": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortsStopped": {
+    "message": "Shoo перестал пропускать после 3 Shorts подряд от каналов из вашего списка. Начнёт снова после Short канала не из списка или когда вы снова откроете Shorts."
+  },
   "report": {
     "message": "Сообщить о проблеме"
   },
