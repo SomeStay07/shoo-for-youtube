@@ -44,6 +44,7 @@ const SURFACES = [
   { key: "shelf of rich lockups (/podcasts)", url: "https://www.youtube.com/podcasts", html: shelfPage(shelf), cards: ["s000000000a", "s000000000b", "s000000000c", "s000000000d", "s000000000e", "s000000000f", "s000000000g"], after: ["s000000000c", "s000000000d"], none: ["s000000000a", "s000000000b", "s000000000f", "s000000000g"], click: ["s000000000c", "@vox"] },
   { key: "watch-page grid (kevlar_watch_grid)", url: "https://www.youtube.com/watch?v=fixturegrid", html: watchGridPage(watch), cards: ["w000000000a", "w000000000b", "w000000000c"], after: ["w000000000b", "w000000000c"], none: ["w000000000a"], click: ["w000000000b", "@aha"] },
   { key: "R1-03 /podcasts shelf in two rows, 40 px between them", url: "https://www.youtube.com/podcasts?shoo-rows=2", html: shelfPage(shelfRows, { rowGap: 40, width: 760 }), cards: ["f00000000a", "f00000000b", "f10000000a", "f10000000b", "f20000000a", "f30000000b"], after: [], foot: ["f00000000a", "f00000000b", "f10000000a", "f10000000b"], none: ["f20000000a", "f30000000b"], click: ["f00000000b", "@goodmythicala"] },
+  { key: "R1-03 /podcasts carousel that clips everything below its one row (live), next shelf 40 px below", url: "https://www.youtube.com/podcasts?shoo-clip=1", html: shelfPage(shelfRows.slice(0, 2), { clip: true }), cards: ["f00000000a", "f00000000b"], after: [], none: ["f00000000a", "f00000000b"], click: null },
   { key: "R1-03 watch-page grid in two rows, 32 px between them (live 1280 px)", url: "https://www.youtube.com/watch?v=fixturegrid2", html: watchGridPage(watchRows, { rowGap: 32, width: 1500 }), cards: ["x00000000a", "x00000000b", "x10000000a"], after: ["x00000000b"], foot: ["x00000000a"], none: ["x10000000a"], click: ["x00000000a", "@scatman0"] },
 ];
 for (const s of SURFACES) await serve(ctx.context, s.url, s.html);
@@ -135,6 +136,7 @@ for (const s of SURFACES) {
     const shift = Math.max(0, ...before.xy.flatMap((p, i) => p.map((x, j) => Math.abs(x - (during.xy[i]?.[j] ?? Infinity)))));
     check(`${s.key}, "${title}": showing ⊘ on hover moves no text (0 px) and keeps the card height`, shift === 0 && before.xy.length === during.xy.length && before.height === during.height, { shift, before: before.height, during: during.height });
   }
+  if (!s.click) continue;
   const [vid, handle] = s.click;
   await page.mouse.move(1, 1);
   await sleep(150);

@@ -142,10 +142,11 @@ export function shelfLockup({ vid, title, handle, name, badge = true, rest = ["U
   <div class="menu" style="right:-10px;top:-6px">${menu ? '<button class="kebab" aria-label="More actions">⋮</button>' : ""}</div></yt-lockup-metadata-view-model></div></yt-lockup-view-model></div></ytd-rich-item-renderer>`;
 }
 
-const rows = ({ rowGap = null, width = null } = {}) => (rowGap === null && width === null ? "" : `<style>.grid{${rowGap === null ? "" : `row-gap:${rowGap}px;`}${width === null ? "" : `width:${width}px;`}}</style>`);
+const rows = ({ rowGap = null, width = null, clip = false } = {}) => (rowGap === null && width === null && !clip ? "" : `<style>.grid{${rowGap === null ? "" : `row-gap:${rowGap}px;`}${width === null ? "" : `width:${width}px;`}${clip ? "overflow:hidden;padding-bottom:0;" : ""}}</style>`);
 
 export function shelfPage(cards, opts) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${META}${rows(opts)}</head><body><ytd-app><ytd-page-manager><ytd-browse><ytd-rich-shelf-renderer><div class="grid">${cards.join("\n")}</div></ytd-rich-shelf-renderer></ytd-browse></ytd-page-manager></ytd-app></body></html>`;
+  const next = opts?.clip ? '<ytd-rich-shelf-renderer><div style="height:60px;margin-top:40px;background:#555">next shelf</div></ytd-rich-shelf-renderer>' : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${META}${rows(opts)}</head><body><ytd-app><ytd-page-manager><ytd-browse><ytd-rich-shelf-renderer><div class="grid">${cards.join("\n")}</div></ytd-rich-shelf-renderer>${next}</ytd-browse></ytd-page-manager></ytd-app></body></html>`;
 }
 
 export function watchGridLockup({ vid, title, handle, name, badge = true, rest = ["1.2M views • 3 years ago"], width = 283 }) {
@@ -227,7 +228,7 @@ ytd-rich-item-renderer:hover .kebab{opacity:1}
 export function sideLockup({ vid, title, handle, name, rest = ["1.2M views", "3 years ago"], lines = 2 }) {
   return `<yt-lockup-view-model data-qa="${vid}" style="display:block;position:relative;margin-bottom:8px"><div style="display:flex">
   <a href="/watch?v=${vid}" class="thumb" style="flex:none;width:168px;height:94px;margin-right:8px;border-radius:8px" aria-hidden="true">thumb</a>
-  <yt-lockup-metadata-view-model style="flex:1;min-width:0;padding-right:24px"><div class="text">
+  <yt-lockup-metadata-view-model style="flex:1;min-width:0;padding-right:24px;align-items:flex-start"><div class="text">
   <h3 title="${esc(title)}" style="font-size:14px;line-height:20px;max-height:${lines * 20}px;overflow:hidden"><a href="/watch?v=${vid}"><span role="text">${esc(title)}</span></a></h3>
   <a href="/${handle}" hidden>channel</a>
   <yt-content-metadata-view-model style="font-size:12px">${metaRows({ name, badge: false, rest: [rest.join(" • ")] })}</yt-content-metadata-view-model></div>

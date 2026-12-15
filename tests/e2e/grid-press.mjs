@@ -237,9 +237,9 @@ check("…a shelf card with a visible channel name still gets its ⊘, off the t
 
 const SUBS_R1 = "https://www.youtube.com/feed/subscriptions?shoo-r1=1";
 await serve(ctx.context, SUBS_R1, subsPage([
-  subsLockup({ vid: "q000000000a", title: "В гостях", handle: "@nastyachak", name: "Настя Чак", gap: 32 }),
-  subsLockup({ vid: "q000000000b", title: "Совместное видео", handle: "@trichtv", name: "Трич Тв и Трич", collab: true, gap: 32 }),
   subsLockup({ vid: "q000000000c", title: "Премьера", handle: "@premiere", name: "Премьерный канал", views: "Премьера", when: "8 дек. 2026 г., 18:00", gap: 32, notify: true }),
+  subsLockup({ vid: "q000000000b", title: "Совместное видео", handle: "@trichtv", name: "Трич Тв и Трич", collab: true, gap: 32 }),
+  subsLockup({ vid: "q000000000a", title: "В гостях", handle: "@nastyachak", name: "Настя Чак", gap: 32 }),
   subsLockup({ vid: "q000000000d", title: "Ещё одно видео", handle: "@trichtv", name: "Трич Тв", gap: 32 }),
 ]));
 async function openSubs() {
@@ -282,6 +282,7 @@ async function pressShown(vid) {
   return g.value;
 }
 async function undo(vid) {
+  await page.locator(`${card(vid)} .shoo-line button`).scrollIntoViewIfNeeded().catch(() => {});
   const b = await page.locator(`${card(vid)} .shoo-line button`).boundingBox();
   if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   return Boolean(b);

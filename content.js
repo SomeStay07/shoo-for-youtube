@@ -627,13 +627,24 @@
   const GAP_STOP = `${SIDEBAR}, ytd-page-manager`;
   function gapBelow(box) {
     const k = box.getBoundingClientRect();
+    let min = Infinity;
     for (let n = box; n && !n.matches(GAP_STOP); n = n.parentElement) {
       for (let next = n.nextElementSibling; next; next = next.nextElementSibling) {
         const r = next.getBoundingClientRect();
-        if (r.height && r.top >= k.bottom - 1 && r.left < k.right && r.right > k.left) return r.top - k.bottom;
+        if (r.height && r.top >= k.bottom - 1 && r.left < k.right && r.right > k.left) min = Math.min(min, r.top - k.bottom);
       }
+      if (Number.isFinite(min)) return min;
     }
     return 0;
+  }
+  function clipBelow(box) {
+    const bottom = box.getBoundingClientRect().bottom;
+    let min = Infinity;
+    for (let n = box.parentElement; n && !n.matches(GAP_STOP); n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.overflowY !== "visible" || cs.overflowX !== "visible" || /paint|strict|content/.test(cs.contain)) min = Math.min(min, n.getBoundingClientRect().bottom - bottom);
+    }
+    return min;
   }
   function pin(btn, box, p, keep = false) {
     const { row, after } = p;
@@ -652,7 +663,7 @@
       const m = slot.getBoundingClientRect();
       if (!m.width && !m.height && getComputedStyle(slot).position === "absolute") buttons.push(L.menuSlot(m, rtl));
     }
-    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: a, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? gapBelow(box) : 0, footLast: !p.side });
+    const spot = L.pinSpot({ rtl, box: box.getBoundingClientRect(), row: r, end: after.getBoundingClientRect(), avatar: a, foot: p.foot?.getBoundingClientRect() ?? null, next: nextIn(after, r, rtl), buttons, below: touchOnly.matches ? 0 : avatar ? parseFloat(getComputedStyle(box).marginBottom) : p.foot ? Math.min(gapBelow(box), clipBelow(box)) : 0, footLast: !p.side });
     if (spot.kind === "pin") setKind(btn, "shoo-lockup", spot);
     else if (keep) placeLate = true;
     else setKind(btn, "shoo-none");
