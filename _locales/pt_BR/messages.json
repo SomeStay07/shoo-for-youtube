@@ -286,7 +286,7 @@
     "message": "Pronto"
   },
   "welcomeHowTo": {
-    "message": "Para ocultar um canal, passe o mouse por um dos vídeos dele e clique em ⊘. Para adicionar palavras ou voltar a mostrar um canal, abra o menu do Shoo e clique em \"Editar lista\". O Shoo também pula os Shorts dos canais que você ocultou e oculta os comentários deles embaixo dos vídeos, se conhecer o @identificador deles. Para adicionar um canal que você vê nos Shorts, abra a página dele e clique em \"Ocultar vídeos deste canal\". Para ocultar o canal de quem comentou, passe o mouse no comentário e clique em ⊘ depois do @identificador."
+    "message": "Para ocultar um canal, passe o mouse por um dos vídeos dele e clique em ⊘. Para adicionar palavras ou voltar a mostrar um canal, abra o menu do Shoo e clique em \"Editar lista\". O Shoo também pula os Shorts dos canais que você ocultou e oculta os comentários deles embaixo dos vídeos, se conhecer o @identificador deles. Nos Shorts, clique em ⊘ ao lado do @identificador (ou abra o canal e clique em \"Ocultar vídeos deste canal\"). Para ocultar o canal de quem comentou, passe o mouse no comentário e clique em ⊘ depois do @identificador."
   },
   "welcomeOpenYouTube": {
     "message": "Abrir o YouTube"
@@ -310,7 +310,7 @@
     "message": "Palavra"
   },
   "listWordHint": {
-    "message": "Só olha os títulos dos vídeos. Não vale no feed de Shorts. Uma palavra oculta também as que começam com ela: a palavra alfa oculta também alfas. Palavras de até 3 letras contam só inteiras: a palavra sol não oculta soldado. Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
+    "message": "Olha títulos de vídeos, playlists e mixes (não vale no feed de Shorts). Uma palavra oculta também as que começam com ela: a palavra alfa oculta também alfas. Palavras de até 3 letras contam só inteiras: a palavra sol não oculta soldado. Para manter os vídeos de um canal, adicione-o em \"As palavras não ocultam estes canais\"."
   },
   "listAddMany": {
     "message": "Colar uma lista"
@@ -649,7 +649,7 @@
     "message": "Só testa palavras. \"As palavras não ocultam estes canais\" não vale aqui."
   },
   "listMissesFeeds": {
-    "message": "No feed de Shorts, o Shoo pula só os Shorts de canais da sua lista cujo @identificador ele conhece. Ele nunca pula um Short que você abriu, por um link ou uma miniatura. As palavras não valem no feed de Shorts. Você pode ver e ouvir por um instante um Short de um canal da sua lista antes de o Shoo pulá-lo. O Shoo oculta comentários só embaixo dos vídeos, não nos Shorts, nas postagens nem no chat ao vivo, e só de canais da sua lista cujo @identificador ele conhece. Se um desses canais começa uma conversa, o Shoo oculta a conversa inteira. Se ele responde na conversa de outra pessoa, o Shoo oculta só essa resposta, e o resto da conversa continua visível. As palavras não ocultam comentários. Se um canal da sua lista tem ID mas não tem @identificador, abra-o por esta página: na página do canal, o Shoo descobre o @identificador."
+    "message": "No feed de Shorts, o Shoo pula só os Shorts de canais da sua lista cujo @identificador ele conhece. Ele nunca pula um Short que você abriu, por um link ou uma miniatura. As palavras não valem no feed de Shorts. Você pode ver e ouvir por um instante um Short de um canal da sua lista antes de o Shoo pulá-lo. O Shoo oculta comentários só embaixo dos vídeos, não nos Shorts, nas postagens nem no chat ao vivo, e só de canais da sua lista cujo @identificador ele conhece. Se um desses canais começa uma conversa, o Shoo oculta a conversa inteira. Se ele responde na conversa de outra pessoa, o Shoo oculta só essa resposta, e o resto da conversa continua visível. As palavras só ocultam comentários se você marcar a caixa acima. Se um canal da sua lista tem ID mas não tem @identificador, abra-o por esta página: na página do canal, o Shoo descobre o @identificador."
   },
   "popupShortsSkipped": {
     "message": "Pulados nesta sessão de Shorts:"

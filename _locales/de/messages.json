@@ -286,7 +286,7 @@
     "message": "Neu geladen"
   },
   "welcomeHowTo": {
-    "message": "Um einen Kanal auszublenden, fahr mit der Maus über eines seiner Videos und klick auf ⊘. Für Wörter oder zum Rückgängigmachen öffne das Shoo-Menü und klick auf \"Liste bearbeiten\". Shoo überspringt auch Shorts von Kanälen, die du ausgeblendet hast, und blendet ihre Kommentare unter Videos aus, sofern es ihr @Handle kennt. Einen Kanal aus Shorts fügst du hinzu, indem du seine Seite öffnest und auf \"Videos dieses Kanals ausblenden\" klickst. Kanal hinter einem Kommentar ausblenden: Maus über den Kommentar, dann ⊘ nach dem @Handle klicken."
+    "message": "Um einen Kanal auszublenden, fahr mit der Maus über eines seiner Videos und klick auf ⊘. Für Wörter oder zum Rückgängigmachen öffne das Shoo-Menü und klick auf \"Liste bearbeiten\". Shoo überspringt auch Shorts von Kanälen, die du ausgeblendet hast, und blendet ihre Kommentare unter Videos aus, sofern es ihr @Handle kennt. Bei Shorts klick auf ⊘ neben dem @Handle (oder öffne den Kanal und klick auf \"Videos dieses Kanals ausblenden\"). Kanal hinter einem Kommentar ausblenden: Maus über den Kommentar, dann ⊘ nach dem @Handle klicken."
   },
   "welcomeOpenYouTube": {
     "message": "YouTube öffnen"
@@ -310,7 +310,7 @@
     "message": "Wort"
   },
   "listWordHint": {
-    "message": "Prüft nur Videotitel. Nicht im Shorts-Feed. Ein Wort blendet auch Wörter aus, die damit beginnen: Das Wort Krypto trifft auch Kryptowährung. Wörter mit bis zu 3 Buchstaben zählen nur ganz: Das Wort Rad trifft nicht Radio. Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
+    "message": "Prüft Titel von Videos, Playlists und Mixen (nicht im Shorts-Feed). Ein Wort blendet auch Wörter aus, die damit beginnen: Das Wort Krypto trifft auch Kryptowährung. Wörter mit bis zu 3 Buchstaben zählen nur ganz: Das Wort Rad trifft nicht Radio. Sollen die Videos eines Kanals trotzdem bleiben, füg ihn unter \"Wörter blenden diese Kanäle nicht aus\" hinzu."
   },
   "listAddMany": {
     "message": "Liste einfügen"
@@ -649,7 +649,7 @@
     "message": "Prüft nur Wörter. \"Wörter blenden diese Kanäle nicht aus\" gilt hier nicht."
   },
   "listMissesFeeds": {
-    "message": "Im Shorts-Feed überspringt Shoo nur Shorts von Kanälen auf deiner Liste, deren @Handle es kennt. Ein Short-Video, das du selbst über einen Link oder ein Vorschaubild öffnest, überspringt Shoo nie. Wörter wirken im Shorts-Feed nicht. Ein Short-Video von einem Kanal auf deiner Liste siehst und hörst du vielleicht kurz, bevor Shoo es überspringt. Kommentare blendet Shoo nur unter Videos aus, nicht unter Shorts, in Beiträgen oder im Livechat, und nur von Kanälen auf deiner Liste, deren @Handle es kennt. Beginnt so ein Kanal einen Kommentar-Thread, blendet Shoo den ganzen Thread aus. Antwortet er im Thread von jemand anderem, blendet Shoo nur diese Antwort aus, der Rest des Threads bleibt. Wörter blenden keine Kommentare aus. Hat ein Kanal auf deiner Liste eine ID, aber kein @Handle, öffne ihn von dieser Seite aus: Auf der Kanalseite erfährt Shoo das @Handle."
+    "message": "Im Shorts-Feed überspringt Shoo nur Shorts von Kanälen auf deiner Liste, deren @Handle es kennt. Ein Short-Video, das du selbst über einen Link oder ein Vorschaubild öffnest, überspringt Shoo nie. Wörter wirken im Shorts-Feed nicht. Ein Short-Video von einem Kanal auf deiner Liste siehst und hörst du vielleicht kurz, bevor Shoo es überspringt. Kommentare blendet Shoo nur unter Videos aus, nicht unter Shorts, in Beiträgen oder im Livechat, und nur von Kanälen auf deiner Liste, deren @Handle es kennt. Beginnt so ein Kanal einen Kommentar-Thread, blendet Shoo den ganzen Thread aus. Antwortet er im Thread von jemand anderem, blendet Shoo nur diese Antwort aus, der Rest des Threads bleibt. Wörter blenden Kommentare nur aus, wenn das Häkchen oben gesetzt ist. Hat ein Kanal auf deiner Liste eine ID, aber kein @Handle, öffne ihn von dieser Seite aus: Auf der Kanalseite erfährt Shoo das @Handle."
   },
   "popupShortsSkipped": {
     "message": "In diesem Shorts-Feed übersprungen:"

@@ -44,7 +44,7 @@ const SUITES = {
     ["shorts-fixture", "S1/H1"],
     ["shorts-live", "S1.3", { nt: /NOT TESTABLE live: / }],
     ["marks", "N1", { nt: /NOT TESTABLE live: / }],
-    ["upgrade", "0.1.1→0.2.0", { nt: /NOT TESTABLE: git tag/ }],
+    ["upgrade", "0.2.0→0.3.0", { nt: /NOT TESTABLE: git tag/ }],
   ],
   long: [
     ["stick", "3", { env: { CYCLES: "6" }, timeoutMs: 60 * 60 * 1000 }],

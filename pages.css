@@ -166,8 +166,8 @@ ol {
 
 /* words edit in place: borderless until pointed at or focused */
 .row.word input {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 140px;
+  min-width: 140px;
   margin-inline-start: -10px;
   border-color: transparent;
   background: transparent;
@@ -391,6 +391,7 @@ button.secondary:focus-visible {
 
 .row.word {
   flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .row.word .reads {
