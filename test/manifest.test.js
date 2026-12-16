@@ -150,10 +150,10 @@ test("the only outside links in HTML are the Chrome Web Store reviews links in l
   }
 });
 
-test("version 0.2.0 in manifest.json, package.json and package-lock.json", () => {
+test("version 0.3.0 in manifest.json, package.json and package-lock.json", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
-  assert.equal(manifest.version, "0.2.0");
+  assert.equal(manifest.version, "0.3.0");
   assert.equal(pkg.version, manifest.version);
   assert.equal(lock.version, manifest.version);
   assert.equal(lock.packages[""].version, manifest.version);
