@@ -656,5 +656,44 @@
   },
   "listCommentWords": {
     "message": "También ocultar comentarios bajo videos que contengan estas palabras"
+  },
+  "wordUntilLabel": {
+    "message": "Cuánto tiempo mantener esta palabra"
+  },
+  "wordUntilKeep": {
+    "message": "Siempre"
+  },
+  "wordUntil7d": {
+    "message": "Durante 7 días"
+  },
+  "wordUntil30d": {
+    "message": "Durante 30 días"
+  },
+  "wordUntilDate": {
+    "message": "Hasta el $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordExpiredNotice": {
+    "message": "Caducadas y quitadas de tu lista: $WORDS$",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "listFindOnYouTube": {
+    "message": "Buscar en YouTube"
+  },
+  "linkSaveHandle": {
+    "message": "Guardar $HANDLE$",
+    "placeholders": {
+      "handle": {
+        "content": "$1"
+      }
+    }
   }
 }

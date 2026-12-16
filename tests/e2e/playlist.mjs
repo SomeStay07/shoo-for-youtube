@@ -1,4 +1,4 @@
-import { launch, reporter, closeWelcome, setList, until, sleep, finish, consent } from "./harness.mjs";
+import { launch, reporter, closeWelcome, setList, getList, until, sleep, finish, consent } from "./harness.mjs";
 import { lockup, serve } from "./fixtures.mjs";
 
 const { check } = reporter("playlist");
@@ -65,7 +65,7 @@ check("fixture playlist page: no item hidden (the listed channel's included), no
 
 // R7 (0.3.0): playlist & mix cards in search and next to the player hide by channel and by title word.
 const plCard = (qa, href, author, title, tag = "ytd-playlist-renderer") =>
-  `<${tag} data-qa="${qa}"><h3><a id="video-title" href="/playlist?list=${qa}">${title}</a></h3><ytd-channel-name><a href="${href}">${author}</a></ytd-channel-name></${tag}>`;
+  `<${tag} data-qa="${qa}"><h3><a id="video-title" href="/playlist?list=${qa}">${title}</a></h3><ytd-channel-name><yt-formatted-string id="text"><a href="${href}">${author}</a></yt-formatted-string></ytd-channel-name></${tag}>`;
 const FX_R7_SEARCH = "https://www.youtube.com/results?search_query=shoo-r7-playlists";
 await serve(
   ctx.context,
@@ -81,6 +81,18 @@ await setList(ctx, { v: 1, channels: [{ handle: "@listedpl", name: "Listed PL", 
 await page.goto(FX_R7_SEARCH, { waitUntil: "domcontentloaded" });
 const r7 = await until(qa, (s) => s.r7ch?.hidden && s.r7wd?.hidden && s.r7mix?.hidden && !s.r7ok?.hidden, 4000);
 check("R7: playlist & mix cards in search hide by listed channel and by title keyword while clean playlist stays visible", r7.ok, r7.value);
+
+// L2 (0.3.0): revealed card hidden by name-only entry offers one-click "Save @handle".
+await setList(ctx, { v: 1, channels: [{ name: "Listed PL", added: 1, source: "import" }], words: [] });
+const r7Tab = await tabOf();
+await ctx.worker.evaluate((id) => chrome.tabs.sendMessage(id, { type: "reveal", on: true }), r7Tab);
+const linkBtn = await until(() => page.evaluate(() => document.querySelector('[data-qa="r7ch"] .shoo-link')?.textContent || null), Boolean, 4000);
+check("L2: revealed name-only card offers 'Save @handle' button", linkBtn.ok && linkBtn.value === ctx.msg("linkSaveHandle", "@listedpl"), linkBtn.value);
+await page.click('[data-qa="r7ch"] .shoo-link');
+const savedHandle = await until(() => getList(ctx), (l) => l.channels.some((c) => c.handle === "@listedpl"), 4000);
+const linkGone = await until(() => page.evaluate(() => !document.querySelector('[data-qa="r7ch"] .shoo-link')), Boolean, 3000);
+check("L2: clicking 'Save @handle' patches the entry with @handle and removes the link button", savedHandle.ok && linkGone.ok, savedHandle.value?.channels);
+await ctx.worker.evaluate((id) => chrome.tabs.sendMessage(id, { type: "reveal", on: false }), r7Tab);
 
 await ctx.context.unrouteAll({ behavior: "ignoreErrors" });
 await setList(ctx, { v: 1, channels: [{ handle: "@veritasium", name: "Veritasium", added: 1, source: "card" }], words: [] });

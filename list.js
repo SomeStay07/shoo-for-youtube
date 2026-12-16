@@ -43,6 +43,9 @@ function channelRow(e, kind = ROWS.channels) {
   main.append(e.name ? el("span", { class: "name" }, e.name) : bare ? el("span", { class: "name" }, link()) : el("span", { class: "name muted" }, t("listIdOnlyRow")));
   const meta = el("div", { class: "meta muted" });
   if ((e.handle || e.id) && !bare) meta.append(link());
+  if (L.FEATURES.nameLinkHelper && kind === ROWS.channels && !e.handle && !e.id && e.name) {
+    meta.append(el("a", { class: "find-yt", href: `https://www.youtube.com/results?search_query=${encodeURIComponent(e.name)}&sp=EgIQAg%3D%3D`, target: "_blank", rel: "noopener" }, t("listFindOnYouTube")));
+  }
   if (e.added) meta.append(el("span", {}, dateFmt.format(new Date(e.added))));
   main.append(meta);
   const unhide = el("button", { type: "button", class: "secondary", onclick: async () => {
@@ -57,8 +60,9 @@ function channelRow(e, kind = ROWS.channels) {
 }
 
 async function removeWord(word, index, focusUndo = () => true) {
+  const until = list.wordUntil?.[L.norm(word)] ?? null;
   await send({ type: "removeWord", word });
-  removedWords.set(L.norm(word), { word, index });
+  removedWords.set(L.norm(word), { word, index, until });
   if (focusUndo()) focusAfter = `removedw-${L.norm(word)}`;
   render();
 }
@@ -117,10 +121,29 @@ function wordRow(word) {
     document.addEventListener("pointerup", up, true);
     document.addEventListener("pointercancel", up, true);
   });
-  return el("li", { class: "row word", "data-word": word }, input, remove, ...wordReading(word, input));
+  let expiry = null;
+  if (L.FEATURES.wordExpiry) {
+    const until = list.wordUntil?.[L.norm(word)] || 0;
+    const opts = [
+      ...(until > 0 ? [el("option", { value: "current" }, t("wordUntilDate", dateFmt.format(new Date(until))))] : []),
+      el("option", { value: "" }, t("wordUntilKeep")),
+      el("option", { value: "7d" }, t("wordUntil7d")),
+      el("option", { value: "30d" }, t("wordUntil30d")),
+    ];
+    expiry = el("select", { class: "word-until", "aria-label": t("wordUntilLabel") }, ...opts);
+    expiry.value = until > 0 ? "current" : "";
+    expiry.addEventListener("change", () => {
+      const v = expiry.value;
+      if (v === "current") return;
+      const DAY = 86_400_000;
+      const nextUntil = v === "7d" ? Date.now() + 7 * DAY : v === "30d" ? Date.now() + 30 * DAY : null;
+      send({ type: "setWordUntil", word: current, until: nextUntil });
+    });
+  }
+  return el("li", { class: "row word", "data-word": word }, input, ...(expiry ? [expiry] : []), remove, ...wordReading(word, input));
 }
 
-const FOCUSABLE = "a, button, input";
+const FOCUSABLE = "a, button, input, select";
 const rowId = (row) => row.dataset.key ?? row.dataset.word ?? row.id;
 function focusState() {
   const a = document.activeElement;
@@ -207,7 +230,7 @@ function draw() {
           ? removedRow(w, async () => {
               const r = removedWords.get(removed);
               removedWords.delete(removed);
-              await send({ type: "restoreWord", word: r.word, index: r.index });
+              await send({ type: "restoreWord", word: r.word, index: r.index, ...(r.until ? { until: r.until } : {}) });
             }, `removedw-${removed}`)
           : wordRow(w),
       ),
@@ -335,6 +358,20 @@ async function init() {
   list = L.readList(stored);
   rateDismissed = Boolean(dismissed);
   healthBroken = hasBreakage(health);
+  if (L.FEATURES.wordExpiry && list.wordUntil && Object.values(list.wordUntil).some((ts) => ts <= Date.now())) {
+    const pruned = await send({ type: "pruneExpiredWords" });
+    if (pruned?.expired?.length) {
+      list = L.pruneExpiredWords(list, Date.now()).list;
+      const names = pruned.expired.map((x) => x.word).join(", ");
+      const undo = el("button", { type: "button", class: "link", onclick: async () => {
+        for (const item of [...pruned.expired].sort((a, b) => a.index - b.index)) {
+          await send({ type: "restoreWord", word: item.word, index: item.index });
+        }
+        $("result").replaceChildren();
+      } }, t("undo"));
+      $("result").replaceChildren(el("p", { class: "expired-note", role: "status" }, el("span", {}, t("wordExpiredNotice", names)), " ", undo));
+    }
+  }
   render();
   document.body.dataset.getMs = getMs.toFixed(1);
   document.body.dataset.loadMs = (performance.now() - T0).toFixed(1);
@@ -405,15 +442,17 @@ function fineTune() {
   const field = el("input", { type: "text", id: "checkTitle", placeholder: t("checkTitlePlaceholder"), autocomplete: "off", spellcheck: "false" });
   const answer = el("p", { id: "checkAnswer", role: "status", "aria-live": "polite" });
   let words = null;
+  let untils = null;
   let match = null;
   const update = () => {
     if (!L.norm(field.value)) {
       answer.textContent = "";
       return;
     }
-    if (words !== list.words) {
+    if (words !== list.words || untils !== list.wordUntil) {
       words = list.words;
-      match = L.compileWords(words);
+      untils = list.wordUntil;
+      match = L.compile(list).words;
     }
     const hit = match(field.value);
     if (hit === null) {

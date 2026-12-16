@@ -64,3 +64,58 @@ test("titles only: a word in the channel name or description never hides the car
   assert.equal(L.cardVerdict(m, { links: [], nameText: "Slop Farm TV", title: "Nice video", description: "slop slop" }), null);
   assert.equal(L.cardVerdict(m, { links: [], nameText: "Nice", title: "Slop compilation" })?.word, "slop");
 });
+
+test("E1: temporary spoiler words (wordUntil) compile, edit, remove/restore, export/import, and prune cleanly", async () => {
+  const { loadBackground } = require("./background-harness.js");
+  const now = 1_700_000_000_000;
+  const future = now + 7 * 86_400_000;
+  const past = now - 1000;
+
+  // setWordUntil + clean orphan pruning + absence when empty
+  let l = L.readList({ v: 1, channels: [], words: ["Spoiler", "KeepMe"] });
+  assert.equal("wordUntil" in l, false, "absent when empty");
+  l = L.setWordUntil(l, "spoiler", future);
+  assert.deepEqual(l.wordUntil, { spoiler: future });
+
+  // compile respects expiry time
+  const active = L.compile(l, L.FEATURES, now);
+  assert.equal(active.words("Big spoiler ahead"), "Spoiler");
+  const expiredCompile = L.compile(l, L.FEATURES, future + 1);
+  assert.equal(expiredCompile.words("Big spoiler ahead"), null, "expired word stops matching immediately");
+  assert.equal(expiredCompile.words("KeepMe here"), "KeepMe");
+
+  // editWord migrates wordUntil to the renamed key
+  const edited = L.editWord(l, "Spoiler", "Finale");
+  assert.deepEqual(edited.wordUntil, { finale: future });
+
+  // removeWord cleans orphan wordUntil, restoreWord restores it
+  const removed = L.removeWord(edited, "Finale");
+  assert.equal("wordUntil" in removed, false);
+  const restored = L.restoreWord(removed, "Finale", 0, future);
+  assert.deepEqual(restored.wordUntil, { finale: future });
+
+  // exportList + parseImport + mergeImport carry wordUntil
+  const exported = JSON.stringify(L.exportList(restored));
+  const parsed = L.parseImport(exported, L.FEATURES);
+  assert.deepEqual(parsed.wordUntil, { finale: future });
+  const merged = L.mergeImport(L.emptyList(), parsed, now, L.FEATURES);
+  assert.deepEqual(merged.list.wordUntil, { finale: future });
+
+  // pruneExpiredWords removes only expired words and returns them
+  const mixed = L.readList({ v: 1, channels: [], words: ["OldSpoiler", "ActiveSpoiler", "Permanent"], wordUntil: { oldspoiler: past, activespoiler: future, orphan: past } });
+  assert.equal("orphan" in mixed.wordUntil, false, "readList strips orphan keys");
+  const pruned = L.pruneExpiredWords(mixed, now);
+  assert.deepEqual(pruned.list.words, ["ActiveSpoiler", "Permanent"]);
+  assert.deepEqual(pruned.list.wordUntil, { activespoiler: future });
+  assert.equal(pruned.expired.length, 1);
+  assert.equal(pruned.expired[0].word, "OldSpoiler");
+
+  // background PAGE_OPS setWordUntil + pruneExpiredWords + onStartup
+  const bg = loadBackground({ list: { v: 1, channels: [], words: ["Gone", "Stays"], wordUntil: { gone: 1000, stays: Date.now() + 86_400_000 } } });
+  const res = await bg.send({ type: "pruneExpiredWords" });
+  assert.equal(res.expired.length, 1);
+  assert.equal(res.expired[0].word, "Gone");
+  assert.deepEqual(bg.store.list.words, ["Stays"]);
+  await bg.send({ type: "setWordUntil", word: "Stays", until: null });
+  assert.equal("wordUntil" in bg.store.list, false);
+});

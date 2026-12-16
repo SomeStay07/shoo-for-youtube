@@ -530,3 +530,25 @@ a.button.secondary:focus-visible {
   margin: 0;
   accent-color: var(--accent);
 }
+
+.word-until {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--control);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.word-until:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.expired-note {
+  color: var(--muted);
+}

@@ -462,7 +462,7 @@ html[data-shoo-reveal] [data-shoo-done] {
   position: relative;
 }
 
-.shoo-reason .shoo-acts {
+.shoo-reason :is(.shoo-acts, .shoo-link-acts) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -470,7 +470,7 @@ html[data-shoo-reveal] [data-shoo-done] {
   min-height: 24px;
 }
 
-.shoo-reason .shoo-acts button {
+.shoo-reason :is(.shoo-acts, .shoo-link-acts) button {
   flex: 0 1 auto;
   min-width: 0;
   text-align: start;

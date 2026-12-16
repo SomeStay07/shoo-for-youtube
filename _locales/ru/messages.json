@@ -656,5 +656,44 @@
   },
   "listCommentWords": {
     "message": "Также скрывать комментарии под видео с этими словами"
+  },
+  "wordUntilLabel": {
+    "message": "Срок действия слова"
+  },
+  "wordUntilKeep": {
+    "message": "Без срока"
+  },
+  "wordUntil7d": {
+    "message": "На 7 дней"
+  },
+  "wordUntil30d": {
+    "message": "На 30 дней"
+  },
+  "wordUntilDate": {
+    "message": "До $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordExpiredNotice": {
+    "message": "Срок истёк, убраны из списка: $WORDS$",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "listFindOnYouTube": {
+    "message": "Найти на YouTube"
+  },
+  "linkSaveHandle": {
+    "message": "Сохранить $HANDLE$",
+    "placeholders": {
+      "handle": {
+        "content": "$1"
+      }
+    }
   }
 }

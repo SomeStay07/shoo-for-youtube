@@ -50,10 +50,10 @@ check("list page strings are there right after load (heading, a row's button, ge
 
 await setList(ctx, { v: 1, channels: [{ handle: "@AAA", name: "Alpha Channel", added: 3, source: "card" }, { id: "UCabcdefghijklmnopqrstuv", added: 2, source: "import" }, { name: "Gamma Name", added: 1, source: "sidebar" }], words: ["alpha", "beta"] });
 await until(() => page.evaluate(() => document.querySelectorAll("#channels .row").length), (n) => n === 3, 3000);
-const rows = await page.evaluate(() => [...document.querySelectorAll("#channels .row")].map((r) => ({ name: r.querySelector(".name")?.textContent, link: r.querySelector("a")?.getAttribute("href") || null, button: r.querySelector("button")?.textContent })));
+const rows = await page.evaluate(() => [...document.querySelectorAll("#channels .row")].map((r) => ({ name: r.querySelector(".name")?.textContent, link: r.querySelector("a:not(.find-yt)")?.getAttribute("href") || null, findYt: r.querySelector("a.find-yt")?.getAttribute("href") || null, button: r.querySelector("button")?.textContent })));
 const i18n1 = await i18nAt();
 if (rows.some((r) => !r.button)) check("diagnostic: strings went empty after a storage-driven redraw", false, { before: i18n0, now: i18n1 });
-check("rows: name, @handle or id linking to the channel, Unhide; ID-only row says the name comes later", rows[0].name === "Alpha Channel" && rows[0].link === "https://www.youtube.com/@AAA" && rows[1].name === ctx.msg("listIdOnlyRow") && rows[1].link === "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv" && rows[2].link === null && rows[0].button === ctx.msg("unhideChannel"), rows);
+check("rows: name, @handle or id linking to the channel, Unhide; ID-only row says the name comes later; name-only row has Find on YouTube", rows[0].name === "Alpha Channel" && rows[0].link === "https://www.youtube.com/@AAA" && rows[0].findYt === null && rows[1].name === ctx.msg("listIdOnlyRow") && rows[1].link === "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv" && rows[1].findYt === null && rows[2].link === null && rows[2].findYt === "https://www.youtube.com/results?search_query=Gamma%20Name&sp=EgIQAg%3D%3D" && rows[0].button === ctx.msg("unhideChannel"), rows);
 
 await page.fill("#filter", "gamma");
 const filtered = await page.evaluate(() => ({ ch: document.querySelectorAll("#channels .row").length, w: document.querySelectorAll("#words .row").length }));
@@ -386,5 +386,21 @@ check("clicking Dismiss hides the rating card", hiddenAfterDismiss.ok);
 await page.reload();
 await page.waitForSelector('body[data-ready="1"]', { timeout: 5000 });
 check("dismissed rating card stays hidden after reload", await page.evaluate(() => document.getElementById("rateCard").hidden));
+
+// E1: temporary spoiler words — set 7d expiry, auto-prune expired on open with Undo.
+await setList(ctx, { v: 1, channels: [], words: ["spoiler7", "expiredword"], wordUntil: { expiredword: 1000 } });
+const ep = await ctx.context.newPage();
+await ep.goto(`chrome-extension://${ctx.extId}/list.html`);
+await ep.waitForSelector('body[data-ready="1"]', { timeout: 5000 });
+const expNote = await ep.evaluate(() => document.querySelector("#result .expired-note")?.textContent || "");
+const afterPrune = await getList(ctx);
+check("E1: expired word pruned on list open with calm Undo notice", expNote.includes("expiredword") && !afterPrune.words.includes("expiredword") && afterPrune.words.includes("spoiler7"), { expNote, words: afterPrune.words });
+await ep.click("#result .expired-note button");
+const afterUndoExp = await until(() => getList(ctx), (l) => l.words.includes("expiredword"), 3000);
+check("E1: Undo restores the expired word without expiry", afterUndoExp.ok && !afterUndoExp.value.wordUntil?.expiredword, afterUndoExp.value);
+await ep.selectOption('#words .row[data-word="spoiler7"] select.word-until', "7d");
+const with7d = await until(() => getList(ctx), (l) => Number(l.wordUntil?.spoiler7) > Date.now(), 3000);
+check("E1: selecting 7 days saves wordUntil timestamp", with7d.ok, with7d.value?.wordUntil);
+await ep.close();
 
 await finish(ctx, check);

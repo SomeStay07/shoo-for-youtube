@@ -19,6 +19,7 @@ function loadBackground({ lib = require("../lib.js"), list, uninstall = async ()
       getURL: (p = "") => EXT + p,
       onMessage: event("message"),
       onInstalled: event("installed"),
+      onStartup: event("startup"),
       setUninstallURL: (url) => {
         calls.uninstallUrls.push(url);
         return uninstall(url);

@@ -9,6 +9,8 @@ export const FOOTPRINT = {
   shortsSkip: { ui: [".shoo-toast"], observers: { ...none, MutationObserver: 1 } },
   shortsButton: { ui: [".shoo-short-btn", "#shortsSkippedList"], observers: { ...none } },
   commentWords: { ui: ["#commentWordsRow"], observers: { ...none } },
+  wordExpiry: { ui: [".word-until", ".expired-note"], observers: { ...none } },
+  nameLinkHelper: { ui: ["a.find-yt", "button.shoo-link", ".shoo-link-acts"], observers: { ...none } },
 };
 
 export function expectedObservers(features) {

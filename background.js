@@ -52,7 +52,7 @@ const OPS = {
     }).then(() => true),
   addWord: (m) => mutate(m, (l) => ({ list: L.addWord(l, m.word) })).then(() => true),
   removeWord: (m) => mutate(m, (l) => ({ list: L.removeWord(l, m.word) })).then(() => true),
-  restoreWord: (m) => mutate(m, (l) => ({ list: L.restoreWord(l, m.word, m.index) })).then(() => true),
+  restoreWord: (m) => mutate(m, (l) => ({ list: L.restoreWord(l, m.word, m.index, m.until) })).then(() => true),
 };
 
 const PAGE_OPS = {
@@ -79,6 +79,8 @@ const PAGE_OPS = {
       const next = L.readList({ ...l, commentWords: Boolean(m.on) });
       return { list: next };
     }).then(() => true),
+  setWordUntil: (m) => mutate(m, (l) => ({ list: L.setWordUntil(l, m.word, m.until) })).then(() => true),
+  pruneExpiredWords: (m) => mutate(m, (l) => L.pruneExpiredWords(l, Date.now())).then((r) => ({ expired: r.expired || [] })),
 };
 
 async function recordHealth(tabId, page, missing) {
@@ -140,6 +142,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 chrome.runtime.onInstalled.addListener((details) => {
   chrome.runtime.setUninstallURL(L.BYE_URL).catch(() => {});
   if (details.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+});
+
+chrome.runtime.onStartup?.addListener(() => {
+  if (!L.FEATURES.wordExpiry) return;
+  enqueue(() => mutate({ type: "pruneExpiredWords" }, (l) => ({ list: L.pruneExpiredWords(l, Date.now()).list })).catch(() => {}));
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => enqueue(() => dropHealth(tabId)));

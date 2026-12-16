@@ -45,7 +45,7 @@ test("ops that may not shrink the list are refused when they would; the five tha
 test("shrinks(): which ops may make channels + words + allow shorter", () => {
   const two = L.readList(LIST);
   const one = { ...two, words: ["spoiler"] };
-  for (const op of ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"]) assert.equal(L.shrinks(op, two, one), false, op);
+  for (const op of ["unhide", "removeWord", "undoImport", "undoBlock", "unallow", "pruneExpiredWords"]) assert.equal(L.shrinks(op, two, one), false, op);
   for (const op of ["learnMany", "block", "restore", "addWord", "restoreWord", "editWord", "import", "anything"]) assert.equal(L.shrinks(op, two, one), true, op);
   assert.equal(L.shrinks("learnMany", two, two), false, "same size");
   assert.equal(L.shrinks("block", one, two), false, "growing");

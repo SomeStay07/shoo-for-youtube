@@ -656,5 +656,44 @@
   },
   "listCommentWords": {
     "message": "Auch Kommentare unter Videos mit diesen Wörtern ausblenden"
+  },
+  "wordUntilLabel": {
+    "message": "Wie lange dieses Wort behalten"
+  },
+  "wordUntilKeep": {
+    "message": "Unbegrenzt"
+  },
+  "wordUntil7d": {
+    "message": "Für 7 Tage"
+  },
+  "wordUntil30d": {
+    "message": "Für 30 Tage"
+  },
+  "wordUntilDate": {
+    "message": "Bis $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "wordExpiredNotice": {
+    "message": "Abgelaufen und aus deiner Liste entfernt: $WORDS$",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "listFindOnYouTube": {
+    "message": "Auf YouTube suchen"
+  },
+  "linkSaveHandle": {
+    "message": "$HANDLE$ speichern",
+    "placeholders": {
+      "handle": {
+        "content": "$1"
+      }
+    }
   }
 }

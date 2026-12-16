@@ -843,6 +843,10 @@
         if (!r.removed) return null;
         return { name: labelOf(r.removed), next: r.list, message: { type: "unhide", key }, undo: { next: () => L.restoreChannel(list, r.removed, r.index), message: { type: "restore", entry: r.removed, index: r.index } } };
       },
+      link: L.FEATURES.nameLinkHelper ? {
+        patch: (v) => (v.by === "name" ? L.linkPatch(v.entry, v.slot) : null),
+        label: (v, p) => (p ? t("linkSaveHandle", p.handle) : ""),
+      } : null,
     },
     word: {
       text: (v) => t("reasonWord", v.word),
@@ -852,7 +856,8 @@
         const index = list.words.findIndex((w) => L.norm(w) === L.norm(v.word));
         if (index < 0) return null;
         const word = list.words[index];
-        return { name: word, next: L.removeWord(list, word), message: { type: "removeWord", word }, undo: { next: () => L.restoreWord(list, word, index), message: { type: "restoreWord", word, index } } };
+        const until = list.wordUntil?.[L.norm(word)] ?? null;
+        return { name: word, next: L.removeWord(list, word), message: { type: "removeWord", word }, undo: { next: () => L.restoreWord(list, word, index, until), message: { type: "restoreWord", word, index, ...(until ? { until } : {}) } } };
       },
       spare: L.FEATURES.allow ? {
         label: (v) => (v.channel ? t("allowByWords", labelOf(v.channel)) : ""),
@@ -934,6 +939,15 @@
     box.append(removedLine(box, state));
   }
 
+  function linkRevealEntry(box, v, patch) {
+    if (!alive()) return showReload(box);
+    clearFailed(box);
+    const key = L.entryKey(v.entry);
+    const next = L.patchChannel(list, key, patch);
+    localChange(next);
+    write({ type: "learnMany", patches: [{ key, patch }] }, box);
+  }
+
   const refocus = new WeakSet();
   function syncReason(box, v) {
     const kind = REVEAL[v.kind];
@@ -941,11 +955,17 @@
     const current = box.querySelector(":scope > .shoo-reason");
     const state = removed.get(box);
     const spare = kind.spare?.label(v) || "";
-    const label = `${kind.text(v)}|${kind.id(v)}|${spare}|${v.channel ? L.entryKey(v.channel) : ""}|${state?.name ?? ""}`;
+    const linkPatch = kind.link?.patch(v) || null;
+    const linkLabel = linkPatch ? kind.link.label(v, linkPatch) : "";
+    const label = `${kind.text(v)}|${kind.id(v)}|${spare}|${linkLabel}|${v.channel ? L.entryKey(v.channel) : ""}|${state?.name ?? ""}`;
     if (current?.dataset.label === label) return;
     current?.remove();
     const action = button(t(kind.action), () => unhideEntry(box, v));
-    const acts = spare ? el("div", { class: "shoo-acts" }, action, button(spare, () => spareEntry(box, v), { class: "shoo-allow" })) : null;
+    const acts = spare
+      ? el("div", { class: "shoo-acts" }, action, button(spare, () => spareEntry(box, v), { class: "shoo-allow" }))
+      : linkLabel
+        ? el("div", { class: "shoo-link-acts" }, action, button(linkLabel, () => linkRevealEntry(box, v, linkPatch), { class: "shoo-link" }))
+        : null;
     const line = stopAll(el("div", { class: "shoo-reason" }, el("div", { class: "shoo-row" }, el("span", {}, kind.text(v)), ...(acts ? [] : [action]))));
     if (acts) line.append(acts);
     if (state) line.append(removedLine(box, state));

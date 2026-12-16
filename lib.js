@@ -3,7 +3,7 @@
   const BREAKAGE_URL = "https://somestay07.github.io/errand-for-youtube/breakage/#shoo";
   const BYE_URL = "https://somestay07.github.io/errand-for-youtube/shoo/bye/";
   const BREAKAGE_LISTS_SHOO = true;
-  const FEATURES = Object.freeze({ allow: true, marks: true, comments: true, commentButton: true, shortsSkip: true, shortsButton: true, commentWords: true });
+  const FEATURES = Object.freeze({ allow: true, marks: true, comments: true, commentButton: true, shortsSkip: true, shortsButton: true, commentWords: true, wordExpiry: true, nameLinkHelper: true });
   const CARD_SURFACES = ["search", "subs", "home", "sidebar"];
   const surfacesFor = (features) => [...CARD_SURFACES, ...(features?.shortsSkip ? ["shorts"] : []), ...(features?.comments ? ["comments"] : [])];
   const SURFACES = Object.freeze(surfacesFor(FEATURES));
@@ -58,7 +58,7 @@
   }
 
   const ENTRY_KEYS = ["handle", "id", "name", "added", "source"];
-  const LIST_KEYS = ["v", "channels", "words", "allow", "commentWords"];
+  const LIST_KEYS = ["v", "channels", "words", "allow", "commentWords", "wordUntil"];
   const EXTRA_MAX = 1024;
   const ADDED_MAX = 8.64e15;
   const IMPORT_EXTRA_MAX = 256 * 1024;
@@ -93,14 +93,27 @@
 
   const cleanEntries = (v) => (Array.isArray(v) ? v.map(cleanEntry).filter(Boolean) : []);
 
+  function cleanWordUntil(raw, words) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const valid = new Set((words || []).map(norm).filter(Boolean));
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (k === "__proto__") continue;
+      const n = norm(k);
+      if (n && valid.has(n) && Number.isFinite(v) && v > 0 && v <= ADDED_MAX) out[n] = Math.floor(v);
+    }
+    return out;
+  }
+
   function shaped(list, allow = list.allow || []) {
-    return extras(list, LIST_KEYS, { v: list.v, channels: list.channels, words: list.words, ...(allow.length ? { allow } : {}), ...(list.commentWords ? { commentWords: true } : {}) });
+    const wordUntil = cleanWordUntil(list.wordUntil, list.words);
+    return extras(list, LIST_KEYS, { v: list.v, channels: list.channels, words: list.words, ...(allow.length ? { allow } : {}), ...(list.commentWords ? { commentWords: true } : {}), ...(Object.keys(wordUntil).length ? { wordUntil } : {}) });
   }
 
   function readList(stored) {
     const s = stored && typeof stored === "object" ? stored : {};
     const words = Array.isArray(s.words) ? s.words.filter((w) => typeof w === "string" && norm(w)) : [];
-    return shaped({ ...s, v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels: cleanEntries(s.channels), words, commentWords: Boolean(s.commentWords) }, cleanEntries(s.allow));
+    return shaped({ ...s, v: Number.isInteger(s.v) && s.v > 0 ? s.v : 1, channels: cleanEntries(s.channels), words, commentWords: Boolean(s.commentWords), wordUntil: s.wordUntil }, cleanEntries(s.allow));
   }
 
   const NO_SPACE_SCRIPTS = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}";
@@ -234,9 +247,10 @@
     return { handles, ids, names };
   }
 
-  function compile(stored, features = FEATURES) {
+  function compile(stored, features = FEATURES, now = Date.now()) {
     const list = readList(stored);
-    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(list.words, features), commentWords: Boolean(features.commentWords && list.commentWords), size: list.channels.length + list.words.length };
+    const activeWords = features.wordExpiry && list.wordUntil ? list.words.filter((w) => !(list.wordUntil[norm(w)] <= now)) : list.words;
+    return { list, ...slotIndex(list.channels), allow: features.allow ? slotIndex(list.allow || []) : null, words: compileWords(activeWords, features), commentWords: Boolean(features.commentWords && list.commentWords), size: list.channels.length + activeWords.length };
   }
 
   function comparable(entry, slot) {
@@ -537,23 +551,58 @@
 
   function removeWord(stored, word) {
     const list = readList(stored);
-    return { ...list, words: list.words.filter((x) => norm(x) !== norm(word)) };
+    return shaped({ ...list, words: list.words.filter((x) => norm(x) !== norm(word)) });
   }
 
-  function restoreWord(stored, word, index) {
+  function restoreWord(stored, word, index, until = null) {
     const list = readList(stored);
     const w = String(word ?? "").trim();
-    if (!norm(w) || list.words.some((x) => norm(x) === norm(w))) return list;
+    const n = norm(w);
+    if (!n || list.words.some((x) => norm(x) === n)) return list;
     const words = [...list.words];
     words.splice(Number.isInteger(index) && index >= 0 && index <= words.length ? index : words.length, 0, w);
-    return { ...list, words };
+    const wordUntil = { ...(list.wordUntil || {}) };
+    if (Number.isFinite(until) && until > 0 && until <= ADDED_MAX) wordUntil[n] = Math.floor(until);
+    return shaped({ ...list, words, wordUntil });
   }
 
   function editWord(stored, from, to) {
     const list = readList(stored);
     const w = String(to ?? "").trim();
-    if (!norm(w) || (norm(w) !== norm(from) && list.words.some((x) => norm(x) === norm(w)))) return list;
-    return { ...list, words: list.words.map((x) => (norm(x) === norm(from) ? w : x)) };
+    const nFrom = norm(from);
+    const nTo = norm(w);
+    if (!nTo || (nTo !== nFrom && list.words.some((x) => norm(x) === nTo))) return list;
+    const words = list.words.map((x) => (norm(x) === nFrom ? w : x));
+    const wordUntil = list.wordUntil ? { ...list.wordUntil } : undefined;
+    if (wordUntil && nFrom in wordUntil && nFrom !== nTo) {
+      wordUntil[nTo] = wordUntil[nFrom];
+      delete wordUntil[nFrom];
+    }
+    return shaped({ ...list, words, wordUntil });
+  }
+
+  function setWordUntil(stored, word, until) {
+    const list = readList(stored);
+    const n = norm(word);
+    if (!n || !list.words.some((x) => norm(x) === n)) return list;
+    const wordUntil = { ...(list.wordUntil || {}) };
+    if (Number.isFinite(until) && until > 0 && until <= ADDED_MAX) wordUntil[n] = Math.floor(until);
+    else delete wordUntil[n];
+    return shaped({ ...list, wordUntil });
+  }
+
+  function pruneExpiredWords(stored, now = Date.now()) {
+    const list = readList(stored);
+    if (!list.wordUntil) return { list, expired: [] };
+    const expired = [];
+    const kept = [];
+    for (const [index, w] of list.words.entries()) {
+      const until = list.wordUntil[norm(w)];
+      if (until && until <= now) expired.push({ word: w, index, until });
+      else kept.push(w);
+    }
+    if (!expired.length) return { list, expired: [] };
+    return { list: shaped({ ...list, words: kept }), expired };
   }
 
   function channelFromText(raw) {
@@ -665,7 +714,7 @@
 
   function parseImport(text, features = FEATURES) {
     const marks = features?.marks ?? FEATURES.marks;
-    const out = { format: null, channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
+    const out = { format: null, channels: [], words: [], allow: [], wordUntil: {}, skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
     const src = String(text ?? "").replace(/^﻿/, "");
     if (src.length > IMPORT_MAX_CHARS) {
       out.format = looksBinary(src) ? "unknown" : "too-big";
@@ -706,6 +755,7 @@
       entries(json.channels, out.channels);
       if (features.allow) entries(json.allow, out.allow);
       for (const w of Array.isArray(json.words) ? json.words : []) if (typeof w === "string" && norm(w)) out.words.push(w);
+      if (features.wordExpiry && json.wordUntil && typeof json.wordUntil === "object" && !Array.isArray(json.wordUntil)) out.wordUntil = cleanWordUntil(json.wordUntil, out.words);
     } else if (object && json.filterData) {
       out.format = "blocktube";
       const f = json.filterData;
@@ -775,7 +825,7 @@
         if (out.channels.length > IMPORT_MAX_ENTRIES) break;
       }
     }
-    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
+    if (out.channels.length + out.words.length + out.allow.length > IMPORT_MAX_ENTRIES) return { format: "too-big", channels: [], words: [], allow: [], wordUntil: {}, skipped: { patterns: 0, other: 0, settings: [] }, converted: 0, namesExact: 0, titlesWhole: 0 };
     return out;
   }
 
@@ -858,6 +908,7 @@
       undo[kind === "channels" ? "filled" : "allowFilled"] = [...filled].map(([i, before]) => ({ key: entryKey(entries[i]), before }));
     }
     const words = [...list.words];
+    const wordUntil = { ...(list.wordUntil || {}) };
     const seen = new Set(words.map(norm));
     for (const w of parsed.words || []) {
       const t = String(w).trim();
@@ -865,10 +916,11 @@
       if (!n || seen.has(n)) continue;
       seen.add(n);
       words.push(t);
+      if (features.wordExpiry && parsed.wordUntil && Number.isFinite(parsed.wordUntil[n]) && parsed.wordUntil[n] > 0) wordUntil[n] = Math.floor(parsed.wordUntil[n]);
       undo.words.push(t);
       added.words++;
     }
-    return { list: shaped({ ...list, channels: lists.channels, words }, lists.allow), added, idOnly, nameOnly, conflicts, undo };
+    return { list: shaped({ ...list, channels: lists.channels, words, wordUntil }, lists.allow), added, idOnly, nameOnly, conflicts, undo };
   }
 
   function undoEntries(entries, added, filled) {
@@ -891,7 +943,7 @@
     return shaped({ ...list, channels, words: list.words.filter((w) => !dropWords.has(norm(w))) }, undoEntries(list.allow || [], undo?.allow, undo?.allowFilled));
   }
 
-  const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow"];
+  const SHRINK_OPS = ["unhide", "removeWord", "undoImport", "undoBlock", "unallow", "pruneExpiredWords"];
   const count = (v) => (Array.isArray(v) ? v.length : 0);
   const listSize = (list) => count(list?.channels) + count(list?.words) + count(list?.allow);
   function shrinks(op, before, next, moved = null) {
@@ -902,7 +954,7 @@
 
   function exportList(stored) {
     const list = readList(stored);
-    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words, ...(list.allow ? { allow: list.allow } : {}), ...(list.commentWords ? { commentWords: true } : {}) };
+    return { ...extras(list, LIST_KEYS), format: EXPORT_FORMAT, version: 1, channels: list.channels, words: list.words, ...(list.allow ? { allow: list.allow } : {}), ...(list.commentWords ? { commentWords: true } : {}), ...(list.wordUntil ? { wordUntil: list.wordUntil } : {}) };
   }
 
   function healthStep(pending, fresh, missing) {
@@ -1291,6 +1343,8 @@
     removeWord,
     restoreWord,
     editWord,
+    setWordUntil,
+    pruneExpiredWords,
     parseImport,
     patternWords,
     looksBinary,
